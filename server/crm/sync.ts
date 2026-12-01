@@ -101,7 +101,7 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
     const base = email.slice(0, at).split('+')[0];
     if (at < 0 || !base) return null;
     const want = canonicalEmail(email);
-    // ponytail: a failed tag-variant lookup is swallowed, same as today: a new Person
+    // ponytail: a failed tag-variant lookup is swallowed, so a new Person is created
     return client
       .findPersonByEmailLike(`${base}%${email.slice(at)}`, (p) => validEmail(p) !== null && canonicalEmail(p) === want)
       .catch(() => null);
