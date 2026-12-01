@@ -308,7 +308,7 @@ const baseReport = (req: AuditRequest, mockCase: MockCase): AuditReport => {
   const health = healthChecks();
   const thin = mockCase === 'thin';
   return {
-    auditId: `mock-${mockCase}-${Math.random().toString(16).slice(2)}`,
+    auditId: `mock-${mockCase}-${crypto.randomUUID()}`,
     auditedAt: new Date().toISOString(),
     url: req.url,
     domain,
@@ -358,7 +358,7 @@ export const createMockTransport = (search: string): Transport => {
   /** session → auditId, and the mock's saved snapshots. */
   const sessions = new Map<string, string>();
   const shares = new Map<string, SharedReport>();
-  const randomId = () => Array.from({ length: 22 }, () => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 56)]).join('');
+  const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(22)), (b) => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 56]).join('');
   const expired = { status: 410, body: { code: 'session_expired', error: '[Sample] Session expired.' } };
   console.info(`[mock api] ${MOCK_MARKER} case=${mockCase}`);
 

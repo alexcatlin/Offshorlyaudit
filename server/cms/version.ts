@@ -9,7 +9,7 @@ import { isWordPressGenerator } from './detect.js';
 /** "6.4" → [6,4,0]; "1.2.3-beta" → [1,2,3]; garbage → null. */
 export const parseVersion = (v: string | null | undefined): number[] | null => {
   if (!v) return null;
-  const m = v.trim().match(/^v?(\d+(?:\.\d+){0,3})(?:[-+_ ]?[0-9a-z.]*)?$/i);
+  const m = v.trim().match(/^v?(\d+(?:\.\d+){0,3})[-+_ ]?[0-9a-z.]*$/i);
   if (!m) return null;
   const parts = m[1]!.split('.').map(Number);
   if (parts.some((p) => !Number.isFinite(p))) return null;

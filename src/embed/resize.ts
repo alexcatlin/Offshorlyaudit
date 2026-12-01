@@ -18,13 +18,22 @@ export const isEmbedded = (): boolean => {
 
 const inFrame = (): boolean => window.parent !== window;
 
-/**
- * Messages carry no visitor data (a height, or a scroll request), so they are posted with
- * targetOrigin '*': the host's origin is not known inside the iframe. The receiving side checks origin and source.
- */
+/** The host page's origin: ?host= from embed.js, else the referrer. Null when neither is a valid origin. */
+export const hostOrigin = (search: string, referrer: string): string | null => {
+  const raw = new URLSearchParams(search).get('host') || referrer;
+  try {
+    const { protocol, origin } = new URL(raw);
+    return protocol === 'https:' || protocol === 'http:' ? origin : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Messages go only to the host's origin; with no known host they are not sent (the frame keeps its min-height). */
 const post = (msg: Record<string, unknown>): void => {
   if (!inFrame()) return;
-  window.parent.postMessage(msg, '*');
+  const target = hostOrigin(window.location.search, document.referrer);
+  if (target) window.parent.postMessage(msg, target);
 };
 
 let lastHeight = 0;

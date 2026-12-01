@@ -9,7 +9,7 @@
     if (host.getAttribute('data-offshorly-mounted')) return;
     host.setAttribute('data-offshorly-mounted', '1');
     var iframe = document.createElement('iframe');
-    iframe.src = toolOrigin + '/?embed=1';
+    iframe.src = toolOrigin + '/?embed=1&host=' + encodeURIComponent(window.location.origin);
     iframe.title = 'Website and AI audit';
     iframe.loading = 'eager';
     iframe.setAttribute('scrolling', 'no');

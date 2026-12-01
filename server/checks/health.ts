@@ -212,12 +212,13 @@ export const jsonLdTypes = (html: string): string[] => {
 const safeTypes = (types: string[]): string[] =>
   [...new Set(types.filter((t) => /^[A-Za-z][A-Za-z0-9]{0,40}$/.test(t)))].slice(0, 3);
 
-const BUSINESS_TYPE =
-  /Organization|Corporation|LocalBusiness|ProfessionalService|LegalService|AccountingService|Attorney|Consult|Agency|FinancialService|Store|Service$/i;
+// A listed type anywhere in the name, or any type ending in "Service".
+const BUSINESS_TYPE = /Organization|Corporation|LocalBusiness|ProfessionalService|LegalService|AccountingService|Attorney|Consult|Agency|FinancialService|Store/i;
+const isBusinessType = (t: string): boolean => BUSINESS_TYPE.test(t) || /Service$/i.test(t);
 
 export const checkStructured = (types: string[]): CheckResult => {
   if (!types.length) return { id: 'geo-structured', status: 'fail', detail: 'No structured data (JSON-LD) on the homepage.' };
-  const biz = types.filter((t) => BUSINESS_TYPE.test(t));
+  const biz = types.filter(isBusinessType);
   if (biz.length) {
     return { id: 'geo-structured', status: 'pass', detail: `Structured data describes the business${safeTypes(biz).length ? ` (${safeTypes(biz).join(', ')})` : ''}.` };
   }

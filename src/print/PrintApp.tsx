@@ -21,6 +21,7 @@ export const PrintApp = () => {
     }
     const origin = window.location.origin;
     const onMessage = (ev: MessageEvent) => {
+      if (ev.origin !== origin) return;
       const payload = parseDataMessage(ev, { origin, opener });
       if (!payload) return;
       window.removeEventListener('message', onMessage);

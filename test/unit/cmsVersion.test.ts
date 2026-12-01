@@ -28,6 +28,16 @@ describe('version maths', () => {
     expect(compareVersions('x', '1.0')).toBeNull();
   });
   it('4-part versions', () => expect(compareVersions('1.5.1.3', '1.5.1.2')).toBe(1));
+  it('suffix forms parse as before', () => {
+    expect(parseVersion('v6.4')).toEqual([6, 4, 0]);
+    expect(parseVersion(' 6.4.1 ')).toEqual([6, 4, 1]);
+    expect(parseVersion('5.0+build.7')).toEqual([5, 0, 0]);
+    expect(parseVersion('2.1_rc1')).toEqual([2, 1, 0]);
+    expect(parseVersion('3.2 beta')).toEqual([3, 2, 0]);
+    expect(parseVersion('7rc')).toEqual([7, 0, 0]);
+    expect(parseVersion('1.2--x')).toBeNull();
+    expect(parseVersion('1.2/x')).toBeNull();
+  });
 });
 
 describe('core version', () => {
