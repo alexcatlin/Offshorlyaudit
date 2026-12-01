@@ -209,9 +209,9 @@ export const quoteHtml = (text: string): string =>
   `<table ${TABLE}><tr><td width="4" bgcolor="${C.purple}" style="width:4px;background:${C.purple};font-size:0;line-height:0;${EXACT}">&nbsp;</td>` +
   `<td style="padding:2px 0 2px 14px;font-family:${FONT};font-size:19px;line-height:1.4;font-weight:500;color:${C.dark};word-break:break-word">&ldquo;${e(text)}&rdquo;</td></tr></table>`;
 
-export const footerHtml = (strong: string, rest: string): string =>
+export const footerHtml = (strong: string, ...lines: string[]): string =>
   `<p style="margin:0;font-family:${BODY_FONT};font-size:12px;line-height:1.6;color:${C.muted}">` +
-  `<span style="font-family:${FONT};font-size:13px;font-weight:700;color:${C.text}">${e(strong)}</span><br>${e(rest)}</p>`;
+  `<span style="font-family:${FONT};font-size:13px;font-weight:700;color:${C.muted}">${e(strong)}</span><br>${lines.map(e).join('<br>')}</p>`;
 
 export interface ShellInput {
   title: string;
@@ -245,7 +245,7 @@ export const shellHtml = ({ title, preheader, tag, blocks, footer, fontOrigin }:
     `<tr><td height="4" bgcolor="${C.purple}" style="height:4px;line-height:4px;font-size:0;${EXACT};background:${C.purple};${GRAD}">&nbsp;</td></tr>`,
     `<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid ${C.border};border-top:0;border-radius:0 0 16px 16px;padding:28px 20px 24px">${blocks[0] ?? ''}</td></tr>`,
     ...blocks.slice(1).map((b) => `<tr><td style="padding-top:12px">${b}</td></tr>`),
-    `<tr><td style="padding:20px 20px 0">${footer}</td></tr>`,
+    `<tr><td style="padding-top:28px"><table ${TABLE}><tr><td align="center" style="border-top:1px solid ${C.border};padding:20px 20px 0;text-align:center">${footer}</td></tr></table></td></tr>`,
     '</table>',
     '<!--[if mso]></td></tr></table><![endif]-->',
     '</td></tr></table></body></html>',
