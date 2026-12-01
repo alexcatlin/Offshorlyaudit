@@ -308,7 +308,7 @@ const baseReport = (req: AuditRequest, mockCase: MockCase): AuditReport => {
   const health = healthChecks();
   const thin = mockCase === 'thin';
   return {
-    auditId: `mock-${mockCase}-${crypto.randomUUID()}`,
+    auditId: `mock-${mockCase}-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('')}`,
     auditedAt: new Date().toISOString(),
     url: req.url,
     domain,
