@@ -72,7 +72,7 @@ export interface Config {
   mailReplyTo: string | null;
   /** Report emails per UTC day across all visitors. */
   mailDailyMax: number;
-  /** One line at the foot of the report email (registered company details). */
+  /** Company name line at the foot of the report email (registered details are built in). */
   mailFooterLine: string;
   salesAlertTo: string | null;
   /**
@@ -140,7 +140,7 @@ const list = (env: Env, key: string): string[] | null => {
   return raw === null ? null : raw.split(/[\s,]+/).filter(Boolean);
 };
 
-/** Default footer line of the report email until MAIL_FOOTER_LINE gives the registered details. */
+/** Company name line of the email footer until MAIL_FOOTER_LINE overrides it. */
 export const DEFAULT_MAIL_FOOTER = 'Offshorly Ltd';
 export const MAIL_FOOTER_MAX = 200;
 const MAIL_NAME_RE = /^[^<>"\\\x00-\x1f\x7f]{1,64}$/;

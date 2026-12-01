@@ -108,11 +108,11 @@ describe('Phase 4: POST /api/share/email', () => {
 
   it('uses MAIL_FOOTER_LINE when set', async () => {
     const m = fakeMailer();
-    app = await build({ mailer: m.mailer }, { mailFooterLine: 'Offshorly Ltd, registered in England no. 00000000' });
+    app = await build({ mailer: m.mailer }, { mailFooterLine: 'Offshorly Test Ltd' });
     const email = nextEmail();
     const r = await start(app, email);
     await sendEmail(app, r.session, email);
-    expect(m.sent[0]!.text).toContain('Offshorly Ltd, registered in England no. 00000000');
+    expect(m.sent[0]!.text).toContain('Offshorly Test Ltd\nRegistered in England and Wales · Company no. 10575851');
   });
 
   it('403 for a different email (the recipient can only be the gate address); gate canonicalisation applies', async () => {

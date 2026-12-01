@@ -97,7 +97,7 @@ services:
       # A monitored inbox.
       - key: MAIL_REPLY_TO
         sync: false
-      # Registered company details for the email footer (≤200 chars); blank → "Offshorly Ltd".
+      # Company name line of the email footer (≤200 chars); blank → "Offshorly Ltd". Registered details are built in.
       - key: MAIL_FOOTER_LINE
         sync: false
       # Resend free tier: 100/day, 3,000/month.

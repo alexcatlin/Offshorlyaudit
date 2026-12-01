@@ -40,7 +40,7 @@ describe('reportEmail', () => {
         'Audited 20 November 2026\nCustomer fit: 62/100 (Credible, with gaps this customer will notice)\nSecurity: 45/100\nWebsite health: 83/100\nAI ideas for your business: 3',
         "Your report stays online until 20 December 2026. Anyone with the link can open it, so share it only with people you'd want to see it.",
         `${BOOKING_HEADING}. ${bookingText('acme.example')}\n${CTA.consultation.label}: ${BOOKING}`,
-        'Offshorly Ltd\nWe sent this once, because you asked us to email your audit report. Got a question? Just reply to this email.',
+        'Offshorly Ltd\nRegistered in England and Wales · Company no. 10575851\nRegistered office: 10 Foundry Road, Stamford, Lincs, PE9 2PY\n\nWe sent this once, because you asked us to email your audit report. Got a question? Just reply to this email.',
       ].join('\n\n') + '\n',
     );
   });
@@ -81,10 +81,11 @@ describe('reportEmail', () => {
     expect(count(html, URL_)).toBe(1);
   });
 
-  it('merged footer: line one bold Urbanist, break, then the note; no rule', () => {
+  it('footer: centred under a border-top hairline; name bold Urbanist muted, registered lines, blank line, then the note; no spacer rule', () => {
     const html = buildReportEmail(input()).html;
+    expect(html).toContain('<td align="center" style="border-top:1px solid #dfe1e5;padding:20px 20px 0;text-align:center"><p style="margin:0;');
     expect(html).toContain(
-      '<span style="font-family:\'Urbanist\',Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;color:#2f3037">Offshorly Ltd</span><br>We sent this once, because you asked us to email your audit report. Got a question? Just reply to this email.</p>',
+      '<span style="font-family:\'Urbanist\',Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;color:#64646e">Offshorly Ltd</span><br>Registered in England and Wales · Company no. 10575851<br>Registered office: 10 Foundry Road, Stamford, Lincs, PE9 2PY<br><br>We sent this once, because you asked us to email your audit report. Got a question? Just reply to this email.</p>',
     );
     expect(html).not.toContain('height="1"');
     expect(html).not.toContain("one-off email");
@@ -274,6 +275,7 @@ describe('mail layout', () => {
     expect(html).toContain('<td height="4" bgcolor="#7f67f6" style="height:4px;line-height:4px;font-size:0;mso-line-height-rule:exactly');
     expect(html).toContain('padding:28px 20px 24px">BODY</td>');
     expect(html).toContain('<tr><td style="padding-top:12px">CARD</td></tr>');
+    expect(html).toContain('<tr><td style="padding-top:28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="border-top:1px solid #dfe1e5;padding:20px 20px 0;text-align:center">FOOT</td></tr></table></td></tr>');
     expect(html).toContain('<meta name="color-scheme" content="light">');
     expect(html.match(/&zwnj;&nbsp;/g)).toHaveLength(30);
     expect(html).toContain('&lt;p&gt;&zwnj;&nbsp;');

@@ -60,6 +60,7 @@ export const bookingText = (domain: string): string =>
 export const AI_SECTION_HEADING = 'Where AI can help';
 const ideasTitle = (n: number): string => `AI ${n === 1 ? 'idea' : 'ideas'} for your business`;
 const FOOTER_NOTE = 'We sent this once, because you asked us to email your audit report. Got a question? Just reply to this email.';
+const FOOTER_LINES = ['Registered in England and Wales · Company no. 10575851', 'Registered office: 10 Foundry Road, Stamford, Lincs, PE9 2PY', '', FOOTER_NOTE];
 
 interface EmailCtx {
   domain: string;
@@ -86,7 +87,7 @@ const textPart = (input: ReportEmailInput, ctx: EmailCtx): string =>
     factLines(input, ctx).join('\n'),
     ctx.smallPrint,
     ...(ctx.booking ? [`${BOOKING_HEADING}. ${bookingText(ctx.domain)}\n${CTA.consultation.label}: ${ctx.booking}`] : []),
-    `${ctx.footer}\n${FOOTER_NOTE}`,
+    [ctx.footer, ...FOOTER_LINES].join('\n'),
   ].join('\n\n') + '\n';
 
 const preheaderOf = (input: ReportEmailInput, domain: string): string => {
@@ -149,7 +150,7 @@ export const buildReportEmail = (input: ReportEmailInput): ReportEmail => {
     preheader: preheaderOf(input, domain),
     tag: 'Website audit',
     blocks: [mainBlock(input, ctx), ...(bookingCard ? [bookingCard] : [])],
-    footer: footerHtml(ctx.footer, FOOTER_NOTE),
+    footer: footerHtml(ctx.footer, ...FOOTER_LINES),
     fontOrigin: input.fontOrigin ?? null,
   });
   return { subject, text: textPart(input, ctx), html };
