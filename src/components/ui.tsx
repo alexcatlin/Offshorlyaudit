@@ -32,8 +32,8 @@ export const ExternalLink = ({
   );
 };
 
-export const Spinner = ({ label, small }: { label?: string; small?: boolean }) => (
-  <span class={small ? 'oa-spinner oa-spinner--small' : 'oa-spinner'} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} />
+export const Spinner = ({ small }: { small?: boolean }) => (
+  <span class={small ? 'oa-spinner oa-spinner--small' : 'oa-spinner'} aria-hidden="true" />
 );
 
 export const ActionTags = ({ impact, effort, owner }: { impact: Lvl; effort: Lvl; owner: Owner }) => (
@@ -44,15 +44,10 @@ export const ActionTags = ({ impact, effort, owner }: { impact: Lvl; effort: Lvl
   </ul>
 );
 
-/** Pending placeholder with grey bars and the "still reading" line. */
-export const Skeleton = ({ lines = 3, text, dark }: { lines?: number; text: string; dark?: boolean }) => (
-  <div class={dark ? 'oa-skeleton oa-skeleton--dark' : 'oa-skeleton'} aria-busy="true">
-    <p class="oa-skeleton__text">
-      <Spinner small />
-      <span>{text}</span>
-    </p>
+export const Skeleton = ({ lines = 3, dark }: { lines?: number; dark?: boolean }) => (
+  <div class={dark ? 'oa-skeleton oa-skeleton--dark' : 'oa-skeleton'} aria-hidden="true">
     {Array.from({ length: lines }, (_, i) => (
-      <span key={i} class="oa-skeleton__bar" style={{ width: `${92 - i * 17}%` }} aria-hidden="true" />
+      <span key={i} class="oa-skeleton__bar" style={{ width: `${92 - i * 17}%` }} />
     ))}
   </div>
 );

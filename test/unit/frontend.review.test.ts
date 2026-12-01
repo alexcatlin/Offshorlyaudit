@@ -91,6 +91,11 @@ describe('"The detail" in two groups', () => {
     const none = renderToString(h(Report, { report: report({ buyerFitStatus: 'unavailable', buyerFit: undefined }), request }));
     expect(groups(none).msg).toBe(-1);
     expect(groups(none).tech).toBeGreaterThan(-1);
+    expect(none).not.toContain('oa-working');
+    expect(none).not.toContain('oa-skeleton');
+    const thin = renderToString(h(Report, { report: report({ buyerFitStatus: 'thin', buyerFit: undefined }), request }));
+    expect(thin).not.toContain('oa-working');
+    expect(thin).not.toContain('oa-skeleton');
     const printed = renderToString(h(Report, { report: report(), request, mode: 'print' }));
     expect(groups(printed).msg).toBeGreaterThan(-1);
     expect(groups(printed).tech).toBeGreaterThan(groups(printed).msg);
@@ -333,9 +338,11 @@ describe('§5 security intro, §7 PDF hint', () => {
       'We checked the security settings your site shows to every visitor, and whether your domain stops other people sending fake emails in your name. We did not try to break in.',
     );
     const busy = renderToString(h(ReportActions, { report: report({ aiStatus: 'pending' }), mode: 'live', onPdf: () => undefined }));
-    expect(busy).toContain('<span class="oa-actions__hint">Available when the report has finished loading.</span>');
+    expect(busy).toContain('oa-actions__hint');
+    expect(busy).toContain(COPY.actions.preparing(false, true));
     const idle = renderToString(h(ReportActions, { report: report(), mode: 'live', onPdf: () => undefined }));
-    expect(idle).not.toContain('oa-actions__hint');
+    expect(idle).not.toContain('oa-spinner');
+    expect(idle).toContain(COPY.actions.done);
   });
 });
 
@@ -415,11 +422,19 @@ describe('§8 general', () => {
     expect(COPY.whatWeRead.searched('agencies')).toBe('We also searched the web for examples from agencies. Nothing about you or your site was sent.');
   });
 
-  it('while customer fit is pending, "Still reading your pages…" shows in the score card only', () => {
-    const html = renderToString(h(Report, { report: report({ buyerFitStatus: 'pending', buyerFit: undefined }), request }));
+  it('pending report: one spinner, one sentence and shimmer bars per section', () => {
+    const pending = report({ buyerFitStatus: 'pending', buyerFit: undefined, aiStatus: 'pending', ai: undefined });
+    const html = renderToString(
+      h(Report, { report: pending, request, actions: h(ReportActions, { report: pending, mode: 'live', onPdf: () => undefined }) }),
+    );
     const header = html.slice(0, html.indexOf('role="tablist"'));
+    expect(header).not.toContain(COPY.verdict.pending);
     expect(header).not.toContain(COPY.report.pending);
-    expect(html.slice(html.indexOf('oa-verdict'))).toContain(COPY.report.pending);
+    expect(html.slice(html.indexOf('oa-verdict'))).toContain(COPY.verdict.pending);
+    expect(html).toContain(COPY.whatsWorking.pending);
+    expect(html).toContain(`>${COPY.report.tabAiPending}</span>`);
+    expect(html).toContain('oa-skeleton');
+    expect(html.split('class="oa-spinner')).toHaveLength(2);
   });
 
   it('"Optional" in sentence case everywhere; 44px tap targets on touch screens', () => {

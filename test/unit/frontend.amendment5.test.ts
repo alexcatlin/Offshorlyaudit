@@ -221,10 +221,12 @@ describe('FeedbackButtons', () => {
 });
 
 describe('ReportActions', () => {
-  it('disabled with the waiting hint while buyer fit or AI is pending', () => {
+  it('hidden with the preparing hint while buyer fit or AI is pending', () => {
     const html = renderToString(h(ReportActions, { report: report({ aiStatus: 'pending' }), mode: 'live', onPdf: () => undefined, features, session: 'S'.repeat(22) }));
-    expect(html).toContain(COPY.actions.waiting);
-    expect(html.match(/disabled/g)?.length).toBe(2);
+    expect(html).toContain(COPY.actions.preparing(false, true));
+    expect(html).toContain('<output class="oa-actions__hint"');
+    expect(html).not.toContain('<button');
+    expect(html).not.toContain(COPY.actions.pdf);
     expect(isReportSettled(report({ buyerFitStatus: 'pending' }))).toBe(false);
     expect(isReportSettled(report())).toBe(true);
   });
@@ -235,7 +237,7 @@ describe('ReportActions', () => {
     expect(on).toContain(COPY.actions.copyLink);
     // Idle: nothing beside the buttons; the PDF hint only appears in the status line after a click.
     expect(on).not.toContain(COPY.actions.pdfHint);
-    expect(on).not.toContain('oa-actions__hint');
+    expect(on).not.toContain('oa-spinner');
     expect(on).not.toContain('disabled');
     expect(on.match(/oa-actions__row/g)).toHaveLength(1);
     expect(on).not.toContain(COPY.actions.email); // Phase 4 not built

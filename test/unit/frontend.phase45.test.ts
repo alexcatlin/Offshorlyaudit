@@ -81,9 +81,9 @@ describe('Phase 4: email action', () => {
     expect(renderToString(h(ReportActions, { report: r, mode: 'shared', onPdf: () => undefined, features, session: 's', email: 'jo@acme.example' }))).not.toContain(COPY.actions.email);
   });
 
-  it('disabled until the report settles', () => {
+  it('hidden until the report settles', () => {
     const pending = renderToString(h(ReportActions, { report: report({ aiStatus: 'pending' }), mode: 'live', onPdf: () => undefined, features, session: 's', email: 'jo@acme.example' }));
-    expect(pending).toMatch(new RegExp(`<button[^>]*disabled[^>]*>${COPY.actions.email}`));
+    expect(pending).not.toContain(COPY.actions.email);
   });
 
   it('maskEmail: first character, dots, domain; the full address is never shown', () => {

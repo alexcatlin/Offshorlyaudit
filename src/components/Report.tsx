@@ -17,7 +17,6 @@ import { ScoreTiles } from './ScoreTiles.js';
 import { VerdictCard } from './VerdictCard.js';
 import { WhatWeRead, ReportFooter } from './WhatWeRead.js';
 import { WhatsWorking } from './WhatsWorking.js';
-import { Spinner } from './ui.js';
 
 const TABS = ['website', 'ai'] as const;
 type Tab = (typeof TABS)[number];
@@ -103,6 +102,7 @@ export const Report = ({ report, request, mode = 'live', onRestart, initialTab =
   const voteHandler = mode === 'live' ? onVote : undefined;
   const hint = (t: Tab, selected: boolean): string => {
     if (t === 'website') return selected ? COPY.report.tabWebsiteHint : COPY.report.tabWebsiteAction;
+    if (report.aiStatus === 'pending') return COPY.report.tabAiPending;
     return !selected && count ? COPY.report.tabAiAction(count) : COPY.report.tabAiHint;
   };
 
@@ -160,11 +160,6 @@ export const Report = ({ report, request, mode = 'live', onRestart, initialTab =
                   >
                     <span class="oa-tab__label">
                       {t === 'website' ? COPY.report.tabWebsite : COPY.report.tabAi}
-                      {t === 'ai' && report.aiStatus === 'pending' && (
-                        <span class="oa-tab__status">
-                          <Spinner small label={COPY.report.tabAiPending} />
-                        </span>
-                      )}
                       {t === 'ai' && count !== null && count > 0 && (
                         <span class="oa-tab__badge" aria-label={COPY.report.tabAiCount(count)}>
                           {count}

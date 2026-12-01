@@ -13,6 +13,7 @@ html {
 
 body {
   margin: 0;
+  overflow-anchor: none;
   font-family: var(--oa-font-body);
   font-weight: 400;
   font-size: 16px;
@@ -483,13 +484,16 @@ button {
   gap: 10px;
 }
 
-.oa-skeleton__text {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  color: var(--oa-muted-strong);
-  margin-bottom: 4px;
+p + .oa-skeleton {
+  margin-top: 12px;
+}
+
+.oa-skeleton + p {
+  margin-top: 12px;
+}
+
+.oa-verdict__body p + .oa-skeleton {
+  margin-top: 6px;
 }
 
 .oa-skeleton__bar {
@@ -499,10 +503,6 @@ button {
   background: linear-gradient(90deg, #eeeef4 0%, #f7f7fb 50%, #eeeef4 100%);
   background-size: 200% 100%;
   animation: oa-shimmer 1.4s ease-in-out infinite;
-}
-
-.oa-skeleton--dark .oa-skeleton__text {
-  color: var(--oa-on-dark-muted);
 }
 
 .oa-skeleton--dark .oa-skeleton__bar {
@@ -536,7 +536,8 @@ button {
   padding: 40px 16px 48px;
 }
 
-.oa-app:not(.oa-app--embed) .oa-hero {
+.oa-app:not(.oa-app--embed) .oa-hero,
+.oa-app:not(.oa-app--embed) .oa-loading {
   min-height: calc(100vh - 110px);
 }
 
@@ -796,7 +797,9 @@ button {
 .oa-loading {
   padding: 48px 16px;
   background: var(--oa-dark);
-  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .oa-app--embed .oa-loading {
@@ -848,6 +851,7 @@ button {
   height: 10px;
   border-radius: 50%;
   background: #e2e2ea;
+  margin: 2px;
 }
 
 .oa-stage.is-done {
@@ -861,11 +865,6 @@ button {
 .oa-stage.is-current {
   color: var(--oa-dark);
   font-weight: 600;
-}
-
-.oa-stage.is-current .oa-stage__dot {
-  background: var(--oa-gradient);
-  box-shadow: 0 0 0 4px rgba(127, 103, 246, 0.15);
 }
 
 /* ---------- Report ---------- */
@@ -1045,10 +1044,6 @@ button {
   .oa-tab__hint {
     font-size: 14px;
   }
-}
-
-.oa-tab__status {
-  display: inline-flex;
 }
 
 .oa-tab__badge {
@@ -1477,12 +1472,6 @@ button {
   font-weight: 400;
   font-size: 14px;
   color: var(--oa-muted-strong);
-}
-
-.oa-collapsible__summary--pending {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .oa-collapsible__toggle {
@@ -2471,6 +2460,9 @@ button {
 }
 
 .oa-actions__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: var(--oa-muted-strong);
   font-size: 13px;
 }

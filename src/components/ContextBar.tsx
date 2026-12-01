@@ -2,7 +2,7 @@ import type { AuditReport } from '../../shared/types.js';
 import { COPY } from '../content/copy.js';
 import { formatDate, hasBuyerFit } from '../lib/report.js';
 
-/** While customer fit is pending the score card carries the "still reading" line, so this bar stays quiet. */
+/** While customer fit is pending the score card says what is coming, so this bar stays quiet. */
 export const ContextBar = ({ report }: { report: AuditReport }) => {
   const bf = hasBuyerFit(report) ? report.buyerFit : undefined;
   const p = bf?.persona;

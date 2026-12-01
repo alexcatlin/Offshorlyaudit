@@ -4,16 +4,9 @@ import { hasBuyerFit } from '../lib/report.js';
 import { Skeleton } from './ui.js';
 
 export const WhatsWorking = ({ report }: { report: AuditReport }) => {
-  if (report.buyerFitStatus === 'pending') {
-    return (
-      <section class="oa-card oa-working">
-        <h3 class="oa-card__title">{COPY.whatsWorking.heading}</h3>
-        <Skeleton lines={3} text={COPY.report.pending} />
-      </section>
-    );
-  }
-  if (!hasBuyerFit(report) || !report.buyerFit) return null;
-  const strengths = report.buyerFit.strengths;
+  const pending = report.buyerFitStatus === 'pending';
+  if (!pending && (!hasBuyerFit(report) || !report.buyerFit)) return null;
+  const strengths = report.buyerFit?.strengths ?? [];
   return (
     <section class="oa-card oa-working">
       <h3 class="oa-card__title">{COPY.whatsWorking.heading}</h3>
@@ -29,8 +22,9 @@ export const WhatsWorking = ({ report }: { report: AuditReport }) => {
           ))}
         </ul>
       ) : (
-        <p class="oa-muted">{COPY.whatsWorking.empty}</p>
+        <p class="oa-muted">{pending ? COPY.whatsWorking.pending : COPY.whatsWorking.empty}</p>
       )}
+      {pending && <Skeleton lines={3} />}
     </section>
   );
 };

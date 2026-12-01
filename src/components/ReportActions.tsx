@@ -1,11 +1,12 @@
 // One compact row under the ContextBar (Amendment 5): Save as PDF, and in live mode Copy link
 // (Phase 3) and "Email me this report" (Phase 4, only when `features.email` is true).
-// Disabled until buyer fit and the AI ideas settle, so a PDF, link or email never shows "pending".
+// Hidden until buyer fit and the AI ideas settle, so a PDF, link or email never shows "pending".
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AuditReport, Features } from '../../shared/types.js';
 import { AuditError, createShare, deleteShare, emailReport } from '../api.js';
 import { COPY } from '../content/copy.js';
 import { formatDate, maskEmail } from '../lib/report.js';
+import { Spinner } from './ui.js';
 
 const C = COPY.actions;
 
@@ -108,40 +109,52 @@ export const ReportActions = ({ report, mode, onPdf, features, session, email }:
   return (
     <div class="oa-actions">
       <div class="oa-actions__row">
-        <button
-          type="button"
-          class="oa-button oa-button--outline oa-button--small"
-          disabled={!settled}
-          onClick={() => {
-            setPdfNote(true);
-            onPdf();
-          }}
-        >
-          {C.pdf}
-        </button>
-        {canShare && (
-          <button
-            type="button"
-            class="oa-button oa-button--outline oa-button--small"
-            disabled={!settled || share.kind === 'busy'}
-            aria-busy={share.kind === 'busy'}
-            onClick={() => void onCopy()}
-          >
-            {C.copyLink}
-          </button>
+        {settled && (
+          <>
+            <button
+              type="button"
+              class="oa-button oa-button--outline oa-button--small"
+              onClick={() => {
+                setPdfNote(true);
+                onPdf();
+              }}
+            >
+              {C.pdf}
+            </button>
+            {canShare && (
+              <button
+                type="button"
+                class="oa-button oa-button--outline oa-button--small"
+                disabled={share.kind === 'busy'}
+                aria-busy={share.kind === 'busy'}
+                onClick={() => void onCopy()}
+              >
+                {C.copyLink}
+              </button>
+            )}
+            {canEmail && (
+              <button
+                type="button"
+                class="oa-button oa-button--outline oa-button--small"
+                disabled={mail.kind === 'sending' || (mail.kind === 'done' && mail.sent)}
+                aria-expanded={mail.kind === 'confirm'}
+                onClick={() => setMail({ kind: 'confirm' })}
+              >
+                {C.email}
+              </button>
+            )}
+          </>
         )}
-        {canEmail && (
-          <button
-            type="button"
-            class="oa-button oa-button--outline oa-button--small"
-            disabled={!settled || mail.kind === 'sending' || (mail.kind === 'done' && mail.sent)}
-            aria-expanded={mail.kind === 'confirm'}
-            onClick={() => setMail({ kind: 'confirm' })}
-          >
-            {C.email}
-          </button>
-        )}
-        {!settled && <span class="oa-actions__hint">{C.waiting}</span>}
+        <output class="oa-actions__hint">
+          {settled ? (
+            mode === 'live' && <span class="oa-visually-hidden">{C.done}</span>
+          ) : (
+            <>
+              <Spinner small />
+              {C.preparing(report.buyerFitStatus === 'pending', report.aiStatus === 'pending')}
+            </>
+          )}
+        </output>
       </div>
       {share.kind === 'shared' && (
         <div class="oa-actions__share">

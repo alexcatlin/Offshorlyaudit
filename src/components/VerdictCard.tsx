@@ -4,17 +4,18 @@ import { COPY } from '../content/copy.js';
 import { hasBuyerFit } from '../lib/report.js';
 import { Skeleton } from './ui.js';
 
-/** Dark verdict card. Skeleton while pending; nothing when buyer fit is unavailable. */
+/** Dark verdict card. Full-size card while pending: one sentence and shimmer bars, no spinner. */
 export const VerdictCard = ({ report }: { report: AuditReport }) => {
   if (report.buyerFitStatus === 'pending') {
     return (
-      <section class="oa-verdict oa-verdict--pending" aria-label={COPY.verdict.scoreLabel}>
+      <section class="oa-verdict" aria-label={COPY.verdict.scoreLabel}>
         <div class="oa-verdict__score">
           <span class="oa-verdict__eyebrow">{COPY.verdict.scoreLabel}</span>
           <span class="oa-verdict__placeholder" aria-hidden="true" />
         </div>
         <div class="oa-verdict__body">
-          <Skeleton dark lines={4} text={COPY.report.pending} />
+          <p>{COPY.verdict.pending}</p>
+          <Skeleton dark lines={4} />
         </div>
       </section>
     );

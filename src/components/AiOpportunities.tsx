@@ -248,7 +248,8 @@ const AiPending = () => {
   const stage = AI_LOADING_STAGES.reduce((acc, s, i) => (elapsed >= s.afterSec ? i : acc), 0);
   return (
     <section class="oa-card">
-      <Skeleton lines={5} text={AI_LOADING_STAGES[stage]?.text ?? COPY.report.pending} />
+      <p class="oa-card__title">{AI_LOADING_STAGES[stage]?.text ?? COPY.report.pending}</p>
+      <Skeleton lines={5} />
       <p class="oa-muted oa-small">{COPY.report.pendingDetail}</p>
     </section>
   );

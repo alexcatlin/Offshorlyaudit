@@ -25,7 +25,7 @@ export const Loading = ({ domain }: { domain: string }) => {
               class={i < stageIndex ? 'oa-stage is-done' : i === stageIndex ? 'oa-stage is-current' : 'oa-stage'}
               aria-current={i === stageIndex ? 'step' : undefined}
             >
-              <span class="oa-stage__dot" aria-hidden="true" />
+              {i === stageIndex ? <Spinner small /> : <span class="oa-stage__dot" aria-hidden="true" />}
               {s.text}
             </li>
           ))}

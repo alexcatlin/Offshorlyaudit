@@ -1,7 +1,7 @@
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useId, useState } from 'preact/hooks';
 import { COPY } from '../content/copy.js';
-import { ScoreRing, Spinner } from './ui.js';
+import { ScoreRing } from './ui.js';
 
 /** Dev only (dropped from production builds): ?expand=1 opens every section, for screenshots. */
 const DEV_EXPAND =
@@ -34,8 +34,7 @@ export const Collapsible = ({ title, summary, score, pending, defaultOpen = fals
         <div class="oa-collapsible__header">
           <span class="oa-collapsible__main">
             <h3 class="oa-collapsible__title">{title}</h3>
-            <span class="oa-collapsible__summary oa-collapsible__summary--pending">
-              <Spinner small />
+            <span class="oa-collapsible__summary">
               {COPY.report.pending}
             </span>
           </span>

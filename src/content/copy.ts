@@ -126,6 +126,11 @@ const ACTIONS = {
   /** In the status line under the row, after Save as PDF is clicked. */
   pdfHint: "In the print window, choose 'Save as PDF' as the destination.",
   waiting: 'Available when the report has finished loading.',
+  preparing: (fit: boolean, ai: boolean) => {
+    const what = [fit && 'customer fit', ai && 'AI ideas'].filter(Boolean).join(' and ') || 'AI ideas';
+    return `Still working on your ${what}. You can save or share the full report when it is ready.`;
+  },
+  done: 'Your full report is ready.',
   printOrphan: "Open this page from the report's Save as PDF button.",
   copyLink: 'Copy link',
   linkCopied: (date: string) => `Link copied. Anyone with it can view this report, including your answers, until ${date}.`,
@@ -259,7 +264,7 @@ export const COPY = {
     /** The unselected tab's hint is an action. */
     tabWebsiteAction: 'See your scores',
     tabAiAction: (n: number) => `See ${n} ${n === 1 ? 'idea' : 'ideas'}`,
-    tabAiPending: 'Still working',
+    tabAiPending: 'Writing your ideas',
     tabAiCount: (n: number) => `${n} ${n === 1 ? 'idea' : 'ideas'}`,
     pending: 'Still reading your pages…',
     pendingDetail: 'This part usually takes under a minute. You can read the rest of the report meanwhile.',
@@ -282,6 +287,7 @@ export const COPY = {
     outOf: 'out of 100',
     oneSentence: 'In one sentence',
     brutalTruth: 'The brutal truth',
+    pending: 'Reading your pages to score how well your site speaks to the customer you want.',
   },
 
   tiles: {
@@ -298,6 +304,7 @@ export const COPY = {
   whatsWorking: {
     heading: "What's working",
     empty: 'Nothing stood out as a clear strength for this customer.',
+    pending: 'Looking for the strengths a customer would notice on your site.',
   },
 
   buyerFit: {
