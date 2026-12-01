@@ -1,6 +1,6 @@
 // Google PageSpeed Insights (only with PAGESPEED_API_KEY). Mobile, performance category, 45 s timeout.
 // Not a target-site fetch: Google loads the page, so this does not go through fetchSafe.
-import type { CheckResult } from '../../shared/types.js';
+import type { CheckResult, Status } from '../../shared/types.js';
 
 export const PAGESPEED_ENDPOINT = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed';
 export const PAGESPEED_TIMEOUT_MS = 45_000;
@@ -16,16 +16,50 @@ export interface PageSpeedDeps {
   timeoutMs?: number;
 }
 
+interface CruxBlock {
+  origin_fallback?: boolean;
+  metrics?: Record<string, { percentile?: number; category?: string } | undefined>;
+}
+
 interface PsiShape {
   lighthouseResult?: {
     categories?: { performance?: { score?: number | null } };
     audits?: Record<string, { numericValue?: number }>;
   };
+  loadingExperience?: CruxBlock;
+  originLoadingExperience?: CruxBlock;
 }
 
 const fmtSec = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 
-/** Map a PageSpeed API response to the four spd-* checks. Returns [] if the response has no score. */
+const grade = (v: number, good: number, ok: number): Status => {
+  if (v <= good) return 'pass';
+  return v <= ok ? 'warn' : 'fail';
+};
+
+const cruxStatus = (category?: string): Status | null => {
+  if (category === 'FAST') return 'pass';
+  if (category === 'AVERAGE') return 'warn';
+  return category === 'SLOW' ? 'fail' : null;
+};
+
+const cruxTtfb = (psi: PsiShape): CheckResult | null => {
+  for (const [block, page] of [[psi.loadingExperience, true], [psi.originLoadingExperience, false]] as const) {
+    const m = block?.metrics?.EXPERIMENTAL_TIME_TO_FIRST_BYTE;
+    const p = m?.percentile;
+    const status = cruxStatus(m?.category);
+    if (!status || typeof p !== 'number' || !Number.isFinite(p)) continue;
+    const scope = page && !block?.origin_fallback ? 'your homepage' : 'pages across your site';
+    return {
+      id: 'spd-ttfb',
+      status,
+      detail: `Google data from real mobile visitors (last 28 days): 75% of visits to ${scope} got a first response within ${Math.round(p)} ms.`,
+    };
+  }
+  return null;
+};
+
+/** Map a PageSpeed API response to the spd-* checks, plus spd-ttfb from Google's real-visitor data when it has some. Returns [] if the response has no score. */
 export const pageSpeedChecks = (json: unknown): CheckResult[] => {
   const lh = (json as PsiShape | null)?.lighthouseResult;
   const raw = lh?.categories?.performance?.score;
@@ -34,7 +68,7 @@ export const pageSpeedChecks = (json: unknown): CheckResult[] => {
   const out: CheckResult[] = [
     {
       id: 'spd-google-score',
-      status: score >= 90 ? 'pass' : score >= 50 ? 'warn' : 'fail',
+      status: grade(100 - score, 10, 50),
       detail: `Google's mobile speed score is ${score} out of 100.`,
     },
   ];
@@ -46,7 +80,7 @@ export const pageSpeedChecks = (json: unknown): CheckResult[] => {
   if (lcp !== null) {
     out.push({
       id: 'spd-lcp',
-      status: lcp <= 2500 ? 'pass' : lcp <= 4000 ? 'warn' : 'fail',
+      status: grade(lcp, 2500, 4000),
       detail: `Main content appears after ${fmtSec(lcp)} on a mobile test.`,
     });
   }
@@ -54,7 +88,7 @@ export const pageSpeedChecks = (json: unknown): CheckResult[] => {
   if (cls !== null) {
     out.push({
       id: 'spd-cls',
-      status: cls <= 0.1 ? 'pass' : cls <= 0.25 ? 'warn' : 'fail',
+      status: grade(cls, 0.1, 0.25),
       detail: `Layout shift score is ${cls.toFixed(2)}.`,
     });
   }
@@ -62,11 +96,18 @@ export const pageSpeedChecks = (json: unknown): CheckResult[] => {
   if (tbt !== null) {
     out.push({
       id: 'spd-tbt',
-      status: tbt <= 200 ? 'pass' : tbt <= 600 ? 'warn' : 'fail',
+      status: grade(tbt, 200, 600),
       detail: `The page is blocked for ${Math.round(tbt)} ms while loading on a mobile test.`,
     });
   }
+  const ttfb = cruxTtfb(json as PsiShape);
+  if (ttfb) out.push(ttfb);
   return out;
+};
+
+export const withPageSpeed = (health: CheckResult[], psi: CheckResult[] | null): CheckResult[] => {
+  const ttfb = psi?.find((c) => c.id === 'spd-ttfb');
+  return [...health.map((c) => (ttfb && c.id === 'spd-ttfb' ? ttfb : c)), ...(psi ?? []).filter((c) => c !== ttfb)];
 };
 
 /** Run PageSpeed; null on any failure (the section then has no Google measurement). */

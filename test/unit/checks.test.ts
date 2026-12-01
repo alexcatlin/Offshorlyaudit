@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { CheckId, CheckResult } from '../../shared/types.js';
 import { buildSection, scoreChecks } from '../../server/checks/score.js';
-import { securityChecks, checkCookies, checkDisclosure, checkFrame, findMixedContent } from '../../server/checks/security.js';
-import { healthChecks, blockedAiBots, checkBlockingScripts, jsonLdTypes } from '../../server/checks/health.js';
+import { securityChecks, checkCookies, checkCsp, checkDisclosure, checkFrame, findMixedContent } from '../../server/checks/security.js';
+import { healthChecks, blockedAiBots, checkBlockingScripts, checkTtfb, jsonLdTypes } from '../../server/checks/health.js';
 import { checkDmarc, checkSpf, domainCandidates, emailChecks } from '../../server/checks/dns.js';
 import type { ResolveTxt } from '../../server/checks/dns.js';
-import { pageSpeedChecks, runPageSpeed } from '../../server/checks/pagespeed.js';
+import { pageSpeedChecks, runPageSpeed, withPageSpeed } from '../../server/checks/pagespeed.js';
 import { fetchCheckInputs } from '../../server/checks/extras.js';
 import { createFetchSafe } from '../../server/site/fetchSafe.js';
 import { fixture, mockFetch, mockResolve } from './_siteMock.js';
@@ -99,7 +99,7 @@ describe('security checks', () => {
     }
   });
 
-  it('hsts max-age=0 fails; report-only CSP fails', () => {
+  it('hsts max-age=0 fails; report-only CSP warns', () => {
     const r = byId(
       securityChecks({
         home: { finalUrl: 'https://a.test/', headers: { 'strict-transport-security': 'max-age=0', 'content-security-policy-report-only': "default-src 'self'" }, setCookies: [], html: '' },
@@ -107,7 +107,7 @@ describe('security checks', () => {
       }),
     );
     expect(r['sec-hsts'].status).toBe('fail');
-    expect(r['sec-csp']).toMatchObject({ status: 'fail', detail: expect.stringMatching(/report-only/) });
+    expect(r['sec-csp']).toMatchObject({ status: 'warn', detail: expect.stringMatching(/report-only/) });
   });
 
   it('cookies, disclosure, frame edge cases', () => {
@@ -115,10 +115,95 @@ describe('security checks', () => {
     expect(checkDisclosure({ server: 'Apache/2.4.57', 'x-powered-by': 'PHP/8.1.2' })).toMatchObject({ status: 'warn' });
     expect(checkDisclosure({ server: 'cloudflare' }).status).toBe('pass');
     expect(checkFrame({}).status).toBe('fail');
-    expect(checkFrame({ 'x-frame-options': 'ALLOW-FROM https://x' }).status).toBe('warn');
+    expect(checkFrame({ 'x-frame-options': 'ALLOW-FROM https://x' }).status).toBe('fail');
     // Echoed header values are sanitised.
     expect(checkDisclosure({ server: 'Apache/2.4 <script>alert(1)</script>' }).detail).not.toMatch(/[<>]/);
     expect(checkDisclosure({ server: 'vulnerable-server/1.0' }).detail).toBe('Response headers show software versions (Server: (value not shown)).');
+  });
+
+  const csp = (v: string) => checkCsp({ 'content-security-policy': v }, '');
+  const meta = (v: string) => `<html><head><meta http-equiv="Content-Security-Policy" content="${v}"></head><body></body></html>`;
+
+  it('csp: strong policies pass', () => {
+    for (const v of [
+      "default-src 'self'",
+      "script-src 'self' https://cdn.example.com; object-src 'none'",
+      "script-src 'nonce-abc' 'unsafe-inline'",
+      "script-src 'sha256-xyz=' 'unsafe-inline'",
+      "script-src 'nonce-a' 'strict-dynamic' https: 'unsafe-inline'; object-src 'none'",
+      "default-src 'self'; script-src 'self' blob:",
+      "default-src *; script-src 'self'",
+      "frame-ancestors 'self', default-src 'self'",
+      'script-src *.example.com https://*.cdn.com',
+    ]) {
+      expect(csp(v), v).toMatchObject({ status: 'pass', detail: 'Content-Security-Policy limits where scripts can run from.' });
+    }
+  });
+
+  it('csp: weak policies warn with the reason', () => {
+    const cases: [string, RegExp][] = [
+      ["script-src 'self' 'unsafe-inline'", /inline/],
+      ["default-src * 'unsafe-inline'", /inline/],
+      ["script-src 'self' 'unsafe-eval'", /unsafe-eval/],
+      ["script-src 'nonce-a' 'unsafe-eval'", /unsafe-eval/],
+      ['script-src https:', /any site/],
+      ["script-src 'self' data:", /data: URLs/],
+      ['script-src https://*', /any site/],
+      ['script-src https://*/js/', /any site/],
+      ["default-src 'self'; script-src *", /any site/],
+      ['upgrade-insecure-requests', /does not restrict scripts/],
+      ["frame-ancestors 'self'", /does not restrict scripts/],
+    ];
+    for (const [v, re] of cases) expect(csp(v), v).toMatchObject({ status: 'warn', detail: expect.stringMatching(re) });
+  });
+
+  it('csp: none fails, report-only warns, meta tag counts', () => {
+    expect(checkCsp({}, '').status).toBe('fail');
+    expect(checkCsp({ 'content-security-policy-report-only': "default-src 'self'" }, '').status).toBe('warn');
+    expect(checkCsp({}, meta("default-src 'self'"))).toMatchObject({ status: 'pass', detail: expect.stringMatching(/page's Content-Security-Policy tag/) });
+    expect(checkCsp({}, `<head><!-- ${meta("default-src 'self'")} --></head>`).status).toBe('fail');
+    expect(checkCsp({}, meta("script-src 'unsafe-inline'")).status).toBe('warn');
+    expect(checkCsp({}, `<head><meta http-equiv="Content-Security-Policy" content="script-src *"><meta http-equiv="content-security-policy" content="script-src 'self'"></head>`).status).toBe('pass');
+  });
+
+  it('csp: header and meta tag are both enforced', () => {
+    expect(checkCsp({ 'content-security-policy': "frame-ancestors 'self'" }, meta("script-src 'self'"))).toMatchObject({
+      status: 'pass',
+      detail: expect.stringMatching(/^Content-Security-Policy limits/),
+    });
+  });
+
+  it('csp: warn reason comes from the policy that sets a script rule', () => {
+    expect(checkCsp({ 'content-security-policy': "frame-ancestors 'self'" }, meta("script-src 'self' 'unsafe-inline'"))).toMatchObject({
+      status: 'warn',
+      detail: expect.stringMatching(/inline/),
+    });
+  });
+
+  it('frame: wide-open frame-ancestors fails and overrides X-Frame-Options', () => {
+    for (const v of ['frame-ancestors *', 'frame-ancestors https:', 'frame-ancestors https://*', "frame-ancestors 'self' *"]) {
+      expect(checkFrame({ 'content-security-policy': v, 'x-frame-options': 'DENY' }).status, v).toBe('fail');
+    }
+  });
+
+  it('frame: restrictive frame-ancestors passes', () => {
+    for (const v of ["frame-ancestors 'none'", "frame-ancestors 'self' https://p.example", 'frame-ancestors', "frame-ancestors *, frame-ancestors 'self'"]) {
+      expect(checkFrame({ 'content-security-policy': v }).status, v).toBe('pass');
+    }
+  });
+
+  it('frame: report-only frame-ancestors ignored', () => {
+    const h = { 'content-security-policy-report-only': "frame-ancestors 'none'" };
+    expect(checkFrame(h).status).toBe('fail');
+    expect(checkFrame({ ...h, 'x-frame-options': 'SAMEORIGIN' }).status).toBe('pass');
+  });
+
+  it('frame: X-Frame-Options values', () => {
+    expect(checkFrame({ 'x-frame-options': 'DENY' }).status).toBe('pass');
+    expect(checkFrame({ 'x-frame-options': 'SAMEORIGIN' }).status).toBe('pass');
+    expect(checkFrame({ 'x-frame-options': 'SAMEORIGIN, SAMEORIGIN' }).status).toBe('pass');
+    expect(checkFrame({ 'x-frame-options': 'ALLOWALL' }).status).toBe('fail');
+    expect(checkFrame({ 'x-frame-options': 'ALLOW-FROM https://deny.example' }).status).toBe('fail');
   });
 
   it('mixed content finds http:// on img, script, iframe, stylesheet, srcset; ignores anchors', () => {
@@ -142,6 +227,12 @@ describe('health checks', () => {
     ttfbMs: 400,
     bytes: 50_000,
   };
+
+  it('ttfb fallback is labelled and never fails', () => {
+    expect(checkTtfb(400).status).toBe('pass');
+    expect(checkTtfb(1500).status).toBe('warn');
+    expect(checkTtfb(2500)).toMatchObject({ status: 'warn', detail: expect.stringMatching(/our server in Germany/) });
+  });
 
   it('representative results from fixture HTML', () => {
     const r = byId(
@@ -192,7 +283,7 @@ describe('health checks', () => {
     expect(r['geo-nojs'].status).toBe('warn');
     expect(r['geo-structured'].status).toBe('fail');
     expect(r['geo-questions'].status).toBe('fail');
-    expect(r['spd-ttfb'].status).toBe('fail');
+    expect(r['spd-ttfb'].status).toBe('warn');
     expect(r['spd-viewport'].status).toBe('fail');
     expect(r['spd-compression'].status).toBe('warn');
     expect(r['spd-html-size'].status).toBe('fail');
@@ -304,6 +395,58 @@ describe('pagespeed', () => {
     expect(ok).toHaveLength(4);
     expect(called).toMatch(/^https:\/\/www\.googleapis\.com\/pagespeedonline\/v5\/runPagespeed\?url=https%3A%2F%2Fa\.test%2F&strategy=mobile&category=performance&key=K$/);
     await expect(runPageSpeed('https://a.test/', { apiKey: 'K', fetchImpl: async () => ({ ok: false, status: 429, json: async () => ({}) }) })).resolves.toBeNull();
+  });
+
+  const psi = () => JSON.parse(fixture('pagespeed/psi-mobile.json')) as Record<string, unknown>;
+  const crux = (category: string, percentile?: number, extra: Record<string, unknown> = {}) => ({
+    ...extra,
+    metrics: { EXPERIMENTAL_TIME_TO_FIRST_BYTE: { category, ...(percentile === undefined ? {} : { percentile }) } },
+  });
+  const ttfbOf = (json: unknown) => pageSpeedChecks(json).find((c) => c.id === 'spd-ttfb');
+
+  it('CrUX page data sets spd-ttfb from real visitors', () => {
+    const t = ttfbOf({ ...psi(), loadingExperience: crux('FAST', 620) });
+    expect(t).toMatchObject({ status: 'pass', detail: expect.stringMatching(/real mobile visitors/) });
+    expect(t!.detail).toMatch(/your homepage/);
+    expect(t!.detail).toMatch(/620 ms/);
+  });
+  it('CrUX falls back to origin data', () => {
+    const origin = crux('AVERAGE', 1200);
+    expect(ttfbOf({ ...psi(), loadingExperience: {}, originLoadingExperience: origin })).toMatchObject({
+      status: 'warn',
+      detail: expect.stringMatching(/across your site/),
+    });
+    expect(ttfbOf({ ...psi(), loadingExperience: crux('FAST', 300, { origin_fallback: true }) })!.detail).toMatch(/across your site/);
+  });
+  it('CrUX SLOW fails', () => {
+    expect(ttfbOf({ ...psi(), loadingExperience: crux('SLOW', 2400) })?.status).toBe('fail');
+  });
+  it('no usable CrUX → no spd-ttfb from PageSpeed', () => {
+    expect(ttfbOf(psi())).toBeUndefined();
+    expect(ttfbOf({ ...psi(), loadingExperience: crux('NONE', 500) })).toBeUndefined();
+    expect(ttfbOf({ ...psi(), loadingExperience: crux('FAST') })).toBeUndefined();
+    expect(pageSpeedChecks({ loadingExperience: crux('FAST', 500) })).toEqual([]);
+  });
+  it('withPageSpeed keeps one spd-ttfb in place', () => {
+    const health: CheckResult[] = [
+      { id: 'seo-h1', status: 'pass', detail: 'h' },
+      { id: 'spd-ttfb', status: 'warn', detail: 'ours' },
+      { id: 'spd-viewport', status: 'pass', detail: 'v' },
+    ];
+    expect(withPageSpeed(health, null)).toEqual(health);
+    const plain: CheckResult[] = [{ id: 'spd-lcp', status: 'pass', detail: 'l' }];
+    expect(withPageSpeed(health, plain).map((c) => c.id)).toEqual(['seo-h1', 'spd-ttfb', 'spd-viewport', 'spd-lcp']);
+    expect(withPageSpeed(health, plain)[1]!.detail).toBe('ours');
+    const theirs: CheckResult = { id: 'spd-ttfb', status: 'pass', detail: 'google' };
+    const merged = withPageSpeed(health, [...plain, theirs]);
+    expect(merged.map((c) => c.id)).toEqual(['seo-h1', 'spd-ttfb', 'spd-viewport', 'spd-lcp']);
+    expect(merged[1]).toBe(theirs);
+  });
+  it('runPageSpeed: thrown/aborted fetch → null', async () => {
+    const fetchImpl = async () => {
+      throw new DOMException('timed out', 'TimeoutError');
+    };
+    await expect(runPageSpeed('https://a.test/', { apiKey: 'K', fetchImpl })).resolves.toBeNull();
   });
 });
 

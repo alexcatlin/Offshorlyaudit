@@ -351,3 +351,53 @@ describe('Amendment 4: cache key', async () => {
     expect(cacheKey({ url: 'x', region: 'europe' }, u)).not.toBe(cacheKey({ url: 'x', region: 'asia-pacific' }, u));
   });
 });
+
+describe('spd-ttfb source', () => {
+  const psiJson = (extra: Record<string, unknown> = {}) => ({
+    lighthouseResult: { categories: { performance: { score: 0.9 } }, audits: {} },
+    ...extra,
+  });
+  const ok = (json: unknown) => async () => ({ ok: true, status: 200, json: async () => json });
+  const ttfbs = (run: Awaited<ReturnType<typeof runAudit>>) => run.report.health.checks.filter((c) => c.id === 'spd-ttfb');
+
+  it('no PageSpeed key: own measurement labelled Germany', async () => {
+    const run = await runAudit({ url: 'acme.example' }, auditDeps(siteRoutes(), { ai: null }));
+    expect(ttfbs(run)).toHaveLength(1);
+    expect(ttfbs(run)[0]!.detail).toMatch(/Germany/);
+    expect(run.report.health.measuredByGoogle).toBe(false);
+  });
+
+  it('PageSpeed with real-visitor data replaces our measurement', async () => {
+    const json = psiJson({
+      loadingExperience: { metrics: { EXPERIMENTAL_TIME_TO_FIRST_BYTE: { category: 'FAST', percentile: 500 } } },
+    });
+    const run = await runAudit({ url: 'acme.example' }, auditDeps(siteRoutes(), { ai: null, pagespeed: { apiKey: 'K', fetchImpl: ok(json) } }));
+    expect(ttfbs(run)).toHaveLength(1);
+    expect(ttfbs(run)[0]!.detail).toMatch(/real mobile visitors/);
+    expect(run.report.health.measuredByGoogle).toBe(true);
+  });
+
+  it('PageSpeed without real-visitor data keeps our labelled measurement', async () => {
+    const run = await runAudit({ url: 'acme.example' }, auditDeps(siteRoutes(), { ai: null, pagespeed: { apiKey: 'K', fetchImpl: ok(psiJson()) } }));
+    expect(ttfbs(run)).toHaveLength(1);
+    expect(ttfbs(run)[0]!.detail).toMatch(/our server in Germany/);
+    expect(run.report.health.measuredByGoogle).toBe(true);
+  });
+
+  it('PageSpeed failure (429) falls back', async () => {
+    const fetchImpl = async () => ({ ok: false, status: 429, json: async () => ({}) });
+    const run = await runAudit({ url: 'acme.example' }, auditDeps(siteRoutes(), { ai: null, pagespeed: { apiKey: 'K', fetchImpl } }));
+    expect(ttfbs(run)[0]!.detail).toMatch(/Germany/);
+    expect(run.report.health.measuredByGoogle).toBe(false);
+  });
+
+  it('PageSpeed late past deadline falls back', async () => {
+    const fetchImpl = () => new Promise<never>(() => undefined);
+    const run = await runAudit(
+      { url: 'acme.example' },
+      auditDeps(siteRoutes(), { ai: null, measuredDeadlineMs: 300, pagespeed: { apiKey: 'K', fetchImpl } }),
+    );
+    expect(run.report.omitted).toContain('pagespeed');
+    expect(ttfbs(run)[0]!.detail).toMatch(/Germany/);
+  });
+});

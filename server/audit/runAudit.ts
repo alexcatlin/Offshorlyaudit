@@ -29,7 +29,7 @@ import type { ResolveTxt } from '../checks/dns.js';
 import { fetchCheckInputs } from '../checks/extras.js';
 import type { CheckFetches } from '../checks/extras.js';
 import { healthChecks } from '../checks/health.js';
-import { runPageSpeed } from '../checks/pagespeed.js';
+import { runPageSpeed, withPageSpeed } from '../checks/pagespeed.js';
 import type { PlainFetch } from '../checks/pagespeed.js';
 import { buildSection } from '../checks/score.js';
 import { securityChecks } from '../checks/security.js';
@@ -412,7 +412,7 @@ export const runAudit = async (request: AuditRequest, deps: AuditDeps): Promise<
     ...(cmsResult?.checks ?? []),
   ]);
   const health = {
-    ...buildSection([...dropLate(healthChecks({ home: site.home, pages: site.pages, fetches })), ...(psi ?? [])]),
+    ...buildSection(withPageSpeed(dropLate(healthChecks({ home: site.home, pages: site.pages, fetches })), psi)),
     measuredByGoogle: !!psi,
   };
   const measuredChecks = [...security.checks, ...health.checks];
