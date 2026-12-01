@@ -46,27 +46,37 @@ export const autolink = (url: string): string => `<${url.replace(/[\s<>]/g, (c) 
 
 const score = (n: number | null | undefined): string => (typeof n === 'number' ? `${n}/100` : 'n/a');
 
-const fixLine = (item: FixItem, checks: Map<string, CheckResult>, bf: BuyerFitResult | null): string | null => {
-  if (item.source === 'check' && item.checkId) {
-    const c = checks.get(item.checkId);
-    return c ? line(c.detail) : null;
-  }
-  if (item.source === 'ai' && item.actionIndex !== undefined) {
-    const a = bf?.buyerFit?.actions[item.actionIndex];
-    return a ? line(a.text) : null;
-  }
+const fixText = (item: FixItem, checks: Map<string, CheckResult>, bf: BuyerFitResult | null): string | null => {
+  if (item.source === 'check' && item.checkId) return checks.get(item.checkId)?.detail ?? null;
+  if (item.source === 'ai' && item.actionIndex !== undefined) return bf?.buyerFit?.actions[item.actionIndex]?.text ?? null;
   return null;
+};
+
+export const fixTexts = (report: AuditReport, buyerFit: BuyerFitResult | null, max = MAX_FIX_LINES): string[] => {
+  const checks = new Map<string, CheckResult>([...report.security.checks, ...report.health.checks].map((c) => [c.id, c]));
+  return (buyerFit?.fixFirst ?? report.fixFirst)
+    .map((f) => fixText(f, checks, buyerFit))
+    .filter((s): s is string => !!s)
+    .slice(0, max);
 };
 
 export const noteTitle = (lead: CrmLead, report: AuditReport): string =>
   `${lead.test ? '[Test] ' : ''}Website audit: ${report.domain}`;
 
 /** Industry line: the AI's resolved industry when it ran, else the visitor's choice. */
-const industryLine = (ai: AiResult | null, request: AuditRequest | undefined): string | null => {
+export const industryLabel = (
+  ai: AiResult | null,
+  request: AuditRequest | undefined,
+): { label: string; source: 'inferred' | 'given' } | null => {
   const ind = ai?.ai?.industry;
-  if (ind) return `${line(ind.label, 60)} (${ind.inferred ? 'inferred' : 'given'})`;
-  if (request?.industry) return `${line(INDUSTRIES[request.industry].label, 60)} (given)`;
+  if (ind) return { label: ind.label, source: ind.inferred ? 'inferred' : 'given' };
+  if (request?.industry) return { label: INDUSTRIES[request.industry].label, source: 'given' };
   return null;
+};
+
+const industryLine = (ai: AiResult | null, request: AuditRequest | undefined): string | null => {
+  const ind = industryLabel(ai, request);
+  return ind ? `${line(ind.label, 60)} (${ind.source})` : null;
 };
 
 const formatUsd = (n: number): string => `$${n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`;
@@ -103,11 +113,7 @@ export const buildNote = ({ lead, report, buyerFit, ai, request, costUsd }: Note
   const about = aboutLines(ai, request);
   if (about.length) out.push('', ...about);
 
-  const checks = new Map<string, CheckResult>([...report.security.checks, ...report.health.checks].map((c) => [c.id, c]));
-  const fixes = (buyerFit?.fixFirst ?? report.fixFirst)
-    .map((f) => fixLine(f, checks, buyerFit))
-    .filter((s): s is string => !!s)
-    .slice(0, MAX_FIX_LINES);
+  const fixes = fixTexts(report, buyerFit).map((f) => line(f));
   if (fixes.length) {
     out.push('', '**Fix these first**', ...fixes.map((f) => `- ${f}`));
   }

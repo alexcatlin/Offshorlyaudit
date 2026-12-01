@@ -5,6 +5,7 @@
 // in the HTML part.
 import { CTA } from '../../shared/services.js';
 import type { AuditReport } from '../../shared/types.js';
+import { buttonHtml, C, darkCardHtml, escapeHtml as e, eyebrowHtml, FONT, BODY_FONT, fitFact, footerHtml, h1Html, h2Html, oneLine, pHtml, present, scoreBlockHtml, shellHtml, spacerHtml } from './layout.js';
 
 export interface ReportEmailInput {
   domain: string;
@@ -29,21 +30,17 @@ export interface ReportEmail {
   html: string;
 }
 
-export const escapeHtml = (s: string): string =>
-  s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
-
-/** One line, no control characters (keeps the subject and text parts single-line per field). */
-const oneLine = (s: string): string => s.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]+/g, ' ').trim();
+export { escapeHtml } from './layout.js';
 
 /** "20 November 2026" (UTC); the raw string when unparseable. */
-export const emailDate = (iso: string): string => {
+export const emailDate =(iso: string): string => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return oneLine(iso);
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 };
 
 /** The fields of a settled report the email reads. */
-export const reportEmailFields = (
+export const reportEmailFields =(
   report: Pick<AuditReport, 'domain' | 'auditedAt' | 'buyerFit' | 'buyerFitStatus' | 'security' | 'health' | 'ai' | 'aiStatus'>,
 ): Pick<ReportEmailInput, 'domain' | 'auditedAt' | 'buyerFit' | 'security' | 'health' | 'ideas'> => ({
   domain: report.domain,
@@ -54,51 +51,103 @@ export const reportEmailFields = (
   ideas: (report.aiStatus === 'ok' || report.aiStatus === 'fixture') && report.ai ? report.ai.opportunities.length : null,
 });
 
-const scoreLine = (i: ReportEmailInput): string => {
-  const parts: string[] = [];
-  if (i.buyerFit !== null) parts.push(`Customer fit: ${i.buyerFit}/100`);
-  if (i.security !== null) parts.push(`Security: ${i.security}/100`);
-  if (i.health !== null) parts.push(`Website health: ${i.health}/100`);
-  if (i.ideas !== null) parts.push(`AI ideas: ${i.ideas}`);
-  return parts.join(' · ');
+export const BOOKING_HEADING = 'Talk it through with us';
+export const bookingText = (domain: string): string =>
+  `Book a free 30-minute call and we'll go through the ${domain} report with you: what matters most, and what to tackle first.`;
+
+export const AI_SECTION_HEADING = 'Where AI can help';
+const ideasTitle = (n: number): string => `AI ${n === 1 ? 'idea' : 'ideas'} for your business`;
+const FOOTER_NOTE = 'We sent this once, because you asked us to email your audit report. Got a question? Just reply to this email.';
+
+interface EmailCtx {
+  domain: string;
+  url: string;
+  audited: string;
+  footer: string;
+  booking: string;
+  ideas: number;
+  smallPrint: string;
+}
+
+const factLines = (input: ReportEmailInput, ctx: EmailCtx): string[] => [
+  `Audited ${ctx.audited}`,
+  ...present(input.buyerFit, fitFact),
+  ...present(input.security, (n) => `Security: ${n}/100`),
+  ...present(input.health, (n) => `Website health: ${n}/100`),
+  ...(ctx.ideas ? [`${ideasTitle(ctx.ideas)}: ${ctx.ideas}`] : []),
+];
+
+const textPart = (input: ReportEmailInput, ctx: EmailCtx): string =>
+  [
+    `Your website audit for ${ctx.domain} is ready.`,
+    `Open your report: ${ctx.url}`,
+    factLines(input, ctx).join('\n'),
+    ctx.smallPrint,
+    ...(ctx.booking ? [`${BOOKING_HEADING}. ${bookingText(ctx.domain)}\n${CTA.consultation.label}: ${ctx.booking}`] : []),
+    `${ctx.footer}\n${FOOTER_NOTE}`,
+  ].join('\n\n') + '\n';
+
+const preheaderOf = (input: ReportEmailInput, domain: string): string => {
+  const labels = [
+    ...present(input.buyerFit, (n) => `Customer fit ${n}`),
+    ...present(input.security, (n) => `Security ${n}`),
+    ...present(input.health, (n) => `Website health ${n}`),
+  ];
+  return labels.length ? `${labels.join(', ')}. Your full report is one click away.` : `Your audit report for ${domain} is ready.`;
 };
+
+const ideasTileHtml = (ideas: number): string =>
+  ideas
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.tint}" style="background:${C.tint};border:1px solid ${C.border};border-radius:16px;border-collapse:separate"><tr>` +
+      `<td width="56" valign="middle" align="center" style="width:56px;padding:14px 0 14px 14px;font-family:${FONT};font-size:36px;line-height:1;font-weight:600;color:${C.purpleText}">${ideas}</td>` +
+      `<td valign="middle" style="padding:14px 14px 14px 12px"><div style="font-family:${FONT};font-size:16px;line-height:1.3;font-weight:600;color:${C.dark}">${e(ideasTitle(ideas))}</div>` +
+      `<div style="font-family:${BODY_FONT};font-size:13px;line-height:1.45;color:${C.muted}">Under &ldquo;${e(AI_SECTION_HEADING)}&rdquo; in your report.</div></td></tr></table>`
+    : '';
+
+const withSpacer = (html: string): string[] => (html ? [html, spacerHtml(12)] : []);
+
+const mainBlock = (input: ReportEmailInput, ctx: EmailCtx): string =>
+  [
+    eyebrowHtml('Your website audit'),
+    h1Html(ctx.domain),
+    pHtml(e(`Audited ${ctx.audited}`), { size: 14, colour: C.muted, margin: '0 0 16px' }),
+    pHtml(e(`Thanks for trying the audit. Here's how ${ctx.domain} scored. The full report explains each score and lists what to fix first.`), { size: 16, margin: '0 0 20px' }),
+    ...withSpacer(scoreBlockHtml({ fit: input.buyerFit, security: input.security, health: input.health })),
+    ...withSpacer(ideasTileHtml(ctx.ideas)),
+    spacerHtml(12),
+    buttonHtml(ctx.url, 'Open your report'),
+    pHtml(e(ctx.smallPrint), { size: 13, colour: C.muted, margin: '14px 0 0' }),
+  ].join('');
+
+const bookingCardHtml = (booking: string, domain: string): string =>
+  booking
+    ? darkCardHtml(
+        h2Html(BOOKING_HEADING, '#ffffff', 22) + pHtml(e(bookingText(domain)), { colour: C.onDark, margin: '0 0 18px' }) + buttonHtml(booking, CTA.consultation.label, 'onDark'),
+        '22px 20px 24px',
+        true,
+      )
+    : '';
 
 export const buildReportEmail = (input: ReportEmailInput): ReportEmail => {
   const domain = oneLine(input.domain);
-  const url = oneLine(input.url);
-  const audited = emailDate(input.auditedAt);
   const expiry = emailDate(input.expiresAt);
-  const scores = scoreLine(input);
-  const footer = oneLine(input.footerLine);
-  const booking = input.bookingUrl ? oneLine(input.bookingUrl) : '';
-
-  const lines = [
-    `Here's the link to the website audit you asked for: ${url}`,
-    `Website: ${domain}, audited ${audited}`,
-    ...(scores ? [scores] : []),
-    `The link works until ${expiry}. Anyone with it can view the report, so only forward it to people you trust.`,
-    ...(booking ? [`Want to talk it through? ${CTA.consultation.label}: ${booking}`] : []),
-    "You're getting this one-off email because you asked for it on the Offshorly website audit. Questions? Just reply.",
-    footer,
-  ];
-  const text = `${lines.join('\n\n')}\n`;
-
-  const p = (inner: string, style = 'margin:0 0 16px') => `<p style="${style}">${inner}</p>`;
-  const e = escapeHtml;
+  const ctx: EmailCtx = {
+    domain,
+    url: oneLine(input.url),
+    audited: emailDate(input.auditedAt),
+    footer: oneLine(input.footerLine),
+    booking: input.bookingUrl ? oneLine(input.bookingUrl) : '',
+    ideas: input.ideas !== null && input.ideas >= 1 ? input.ideas : 0,
+    smallPrint: `Your report stays online until ${expiry}. Anyone with the link can open it, so share it only with people you'd want to see it.`,
+  };
   const subject = `Your website audit for ${domain}`;
-  const html = [
-    '<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">',
-    `<title>${e(subject)}</title></head>`,
-    '<body style="margin:0;padding:24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1a1a1a;background:#ffffff">',
-    p(`Here's the link to the website audit you asked for: <a href="${e(url)}" style="color:#0b57d0">${e(url)}</a>`),
-    p(`Website: ${e(domain)}, audited ${e(audited)}`),
-    ...(scores ? [p(e(scores))] : []),
-    p(`The link works until ${e(expiry)}. Anyone with it can view the report, so only forward it to people you trust.`),
-    ...(booking ? [p(`Want to talk it through? <a href="${e(booking)}" style="color:#0b57d0">${e(CTA.consultation.label)}</a>`)] : []),
-    p("You're getting this one-off email because you asked for it on the Offshorly website audit. Questions? Just reply.", 'margin:0 0 16px;color:#555555;font-size:13px'),
-    p(e(footer), 'margin:0;color:#555555;font-size:13px'),
-    '</body></html>',
-  ].join('');
-
-  return { subject, text, html };
+  const bookingCard = bookingCardHtml(ctx.booking, domain);
+  const html = shellHtml({
+    title: subject,
+    preheader: preheaderOf(input, domain),
+    tag: 'Website audit',
+    blocks: [mainBlock(input, ctx), ...(bookingCard ? [bookingCard] : [])],
+    footer: footerHtml(ctx.footer, FOOTER_NOTE),
+  });
+  return { subject, text: textPart(input, ctx), html };
 };

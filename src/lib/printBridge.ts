@@ -24,7 +24,7 @@ export interface PrintPayload {
   report: AuditReport;
   request: AuditRequest;
   /** For the footer's privacy wording only. */
-  features?: Pick<Features, 'share' | 'shareRetentionDays'> & Partial<Pick<Features, 'email'>>;
+  features?: Pick<Features, 'share' | 'shareRetentionDays'> & Partial<Pick<Features, 'email' | 'salesAlert'>>;
 }
 
 /** The parts of a MessageEvent the protocol reads. */
@@ -67,7 +67,7 @@ export const parseDataMessage = (ev: BridgeMessage, expected: { origin: string; 
   const f = d.features;
   const features =
     isObj(f) && typeof f.share === 'boolean' && typeof f.shareRetentionDays === 'number' && Number.isInteger(f.shareRetentionDays)
-      ? { share: f.share, shareRetentionDays: f.shareRetentionDays, ...(f.email === true ? { email: true } : {}) }
+      ? { share: f.share, shareRetentionDays: f.shareRetentionDays, ...(f.email === true ? { email: true } : {}), ...(f.salesAlert === true ? { salesAlert: true } : {}) }
       : undefined;
   return { report: d.report, request: d.request as unknown as AuditRequest, ...(features ? { features } : {}) };
 };
@@ -77,7 +77,7 @@ export const dataMessage = (p: PrintPayload) => ({
   report: p.report,
   request: p.request,
   ...(p.features
-    ? { features: { share: p.features.share, shareRetentionDays: p.features.shareRetentionDays, ...(p.features.email ? { email: true } : {}) } }
+    ? { features: { share: p.features.share, shareRetentionDays: p.features.shareRetentionDays, ...(p.features.email ? { email: true } : {}), ...(p.features.salesAlert ? { salesAlert: true } : {}) } }
     : {}),
 });
 

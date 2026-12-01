@@ -168,6 +168,7 @@ app.log.info(
     emailGate: config.emailGate,
     ledger: ledger.kind,
     crm: crm ? 'on' : 'off',
+    salesAlert: mailer && config.salesAlertTo ? 'on' : 'off',
     feedback: feedback.kind,
     metrics: metrics.kind,
     shares: reports ? reports.kind : 'off',

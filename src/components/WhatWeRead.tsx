@@ -37,7 +37,7 @@ export const WhatWeRead = ({ report }: { report: AuditReport }) => {
   );
 };
 
-export type FooterFeatures = Pick<Features, 'share' | 'shareRetentionDays'> & Partial<Pick<Features, 'email'>>;
+export type FooterFeatures = Pick<Features, 'share' | 'shareRetentionDays'> & Partial<Pick<Features, 'email' | 'salesAlert'>>;
 
 /**
  * The folded "How we handle your data" list as [label, text] rows: saved reports (the sharing-on
@@ -65,7 +65,7 @@ export const ReportFooter = ({ report, features, open = false }: { report: Audit
     <p>{COPY.footer.disclaimer}</p>
     <p>{COPY.footer.ai}</p>
     <p>
-      {COPY.footer.crm} <ExternalLink href={CTA.privacy.url}>{COPY.form.privacyLinkLabel}</ExternalLink>
+      {features?.salesAlert ? COPY.footer.crmWithAlert : COPY.footer.crm} <ExternalLink href={CTA.privacy.url}>{COPY.form.privacyLinkLabel}</ExternalLink>
     </p>
     <details class="oa-report-foot__more" open={open}>
       <summary>{COPY.footer.more}</summary>

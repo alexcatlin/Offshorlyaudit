@@ -453,6 +453,7 @@ export interface Features {
   share: boolean;
   email: boolean;
   feedback: boolean;
+  salesAlert: boolean;
   /** Days a shared report is kept (footer copy and the link notice). */
   shareRetentionDays: number;
 }

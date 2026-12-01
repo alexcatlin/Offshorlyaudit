@@ -495,6 +495,8 @@ export const COPY = {
     disclaimer: 'We only look at what your site shows any visitor. This is not a penetration test.',
     ai: "Your pages and answers are analysed by Anthropic's Claude. Your email is never sent to Anthropic.",
     crm: 'We keep your email, your site, your answers and a summary of the results in our CRM so we can follow up.',
+    crmWithAlert:
+      'We keep your email, your site, your answers and a summary of the results in our CRM, and email them to our sales team through our email provider, Resend, so we can follow up.',
     /** The <summary> of the folded list. */
     more: 'How we handle your data',
     savedLabel: 'Saved reports',

@@ -103,6 +103,8 @@ services:
       # Resend free tier: 100/day, 3,000/month.
       - key: MAIL_DAILY_MAX
         value: "90"
+      - key: SALES_ALERT_TO
+        sync: false
       # --- Web-search grounding (Amendment 5 Phase 5): off until both are set ---
       # serpapi (the only provider built so far) + its key.
       - key: SEARCH_PROVIDER

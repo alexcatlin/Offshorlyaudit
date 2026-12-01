@@ -30,6 +30,7 @@ import { registerShareRoutes, ROBOTS_NONE } from './routes/share.js';
 import { MemoryReportStore } from './share/store.js';
 import type { ReportStore } from './share/store.js';
 import type { Mailer } from './mail/types.js';
+import { createSalesAlert, type SalesAlert } from './mail/salesAlert.js';
 import type { Features } from '../shared/types.js';
 
 export const BODY_LIMIT = 8 * 1024;
@@ -72,6 +73,7 @@ export type AppConfig = Pick<
   | 'shareMaxFiles'
   | 'mailDailyMax'
   | 'mailFooterLine'
+  | 'salesAlertTo'
 >;
 
 export interface AppDeps {
@@ -107,6 +109,7 @@ export interface AppDeps {
   reports?: ReportStore | null;
   /** Test seam: how long a share waits for the AI results (15 s). */
   snapshotWaitMs?: number;
+  salesAlertWaitMs?: number;
   /**
    * Report email (Phase 4). Built at boot only when MAIL_* is complete; the feature is on only
    * with a mailer, the share store and an https PUBLIC_ORIGIN.
@@ -135,6 +138,20 @@ export const sharedPageHtml = (html: string): string => {
   const meta = `<meta name="robots" content="${ROBOTS_NONE}" />`;
   const replaced = html.replace(/<meta name="robots"[^>]*>/, meta);
   return replaced !== html ? replaced : html.replace('<head>', `<head>${meta}`);
+};
+
+const salesAlertFor = (app: FastifyInstance, deps: AppDeps, daily: DailyCounter, now: () => number): SalesAlert | null => {
+  const { config, mailer } = deps;
+  if (!mailer || !config.salesAlertTo) return null;
+  return createSalesAlert({
+    mailer,
+    to: config.salesAlertTo,
+    daily,
+    dailyMax: config.mailDailyMax,
+    log: (level, msg, extra) => app.log[level](extra, msg),
+    now,
+    ...(deps.salesAlertWaitMs !== undefined ? { resultWaitMs: deps.salesAlertWaitMs } : {}),
+  });
 };
 
 export const buildApp = async (deps: AppDeps): Promise<FastifyInstance> => {
@@ -207,7 +224,9 @@ export const buildApp = async (deps: AppDeps): Promise<FastifyInstance> => {
   }
   const mailer = reports && deps.mailer && config.publicOrigin?.startsWith('https:') ? deps.mailer : null;
   const research = deps.audit.research ?? null;
-  const features: Features = { share: !!reports, email: !!mailer, feedback: true, shareRetentionDays: config.shareRetentionDays };
+  const mailDaily = new DailyCounter(config.mailDailyMax, now);
+  const salesAlert = salesAlertFor(app, deps, mailDaily, now);
+  const features: Features = { share: !!reports, email: !!mailer, feedback: true, salesAlert: !!salesAlert, shareRetentionDays: config.shareRetentionDays };
   const sessions = createSessionStore({ ttlMs: config.sessionTtlHours * HOUR, now });
 
   app.get('/healthz', async () => ({
@@ -255,6 +274,7 @@ export const buildApp = async (deps: AppDeps): Promise<FastifyInstance> => {
       ledger,
       emailChecker: createEmailChecker({ ...(deps.mxResolver ? { resolver: deps.mxResolver } : {}), now }),
       crm,
+      salesAlert,
       now,
     },
     sessions,
@@ -299,7 +319,7 @@ export const buildApp = async (deps: AppDeps): Promise<FastifyInstance> => {
             secret: config.emailHashSecret,
             limiter: new SlidingWindowLimiter({ windows: [{ ms: HOUR, max: EMAIL_LIMIT_HOURLY }], now }),
             perKey: new SlidingWindowLimiter({ windows: [{ ms: DAY, max: EMAIL_PER_KEY_DAILY }], now }),
-            daily: new DailyCounter(config.mailDailyMax, now),
+            daily: mailDaily,
             footerLine: config.mailFooterLine,
           }
         : null,

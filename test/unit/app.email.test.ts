@@ -101,6 +101,8 @@ describe('Phase 4: POST /api/share/email', () => {
     await sendEmail(app, (await start(app, optedIn, 'other.example', true)).session, optedIn);
     expect(m.sent[0]!.text).not.toMatch(/consultation/i);
     expect(m.sent[0]!.text).not.toContain(CTA.consultation.url);
+    expect(m.sent[0]!.html).not.toContain('Talk it through with us');
+    expect(m.sent[1]!.html).toContain(`>${CTA.consultation.label}</a>`);
     expect(m.sent[1]!.text).toContain(`${CTA.consultation.url}?utm_source=offshorly-audit&utm_medium=email&utm_content=report-email`);
   });
 
@@ -256,6 +258,94 @@ describe('Phase 4: POST /api/share/email', () => {
     expect(JSON.stringify(stored)).not.toContain('@');
     expect(JSON.stringify(stored)).not.toContain(emailKey(SECRET, email));
     expect(sink.text()).not.toContain('@');
+  });
+});
+
+describe('sales alert', () => {
+  const STAFF = 'sales@offshorly.com';
+  const alertCfg = { salesAlertTo: STAFF };
+  const settle = () => new Promise((r) => setTimeout(r, 60));
+
+  it('POST /api/audit with salesAlertTo → one message to the staff address; response unaffected and not delayed', async () => {
+    const m = fakeMailer();
+    app = await build({ mailer: m.mailer, salesAlertWaitMs: 20 }, alertCfg);
+    const email = nextEmail();
+    const r = await start(app, email);
+    expect(r.session).toBeTruthy();
+    await settle();
+    expect(m.sent).toHaveLength(1);
+    expect(m.sent[0]!.to).toBe(STAFF);
+    expect(m.sent[0]!.subject).toMatch(/^\[No offers\] acme\.example/);
+    expect(m.sent[0]!.text).toContain(email);
+  });
+
+  it('no alert when salesAlertTo is null or no mailer', async () => {
+    const m = fakeMailer();
+    app = await build({ mailer: m.mailer, salesAlertWaitMs: 20 });
+    await start(app, nextEmail());
+    await settle();
+    expect(m.sent).toHaveLength(0);
+    await app.close();
+    app = await build({ salesAlertWaitMs: 20 }, alertCfg);
+    await start(app, nextEmail());
+    await settle();
+  });
+
+  it('allowlisted address: no alert unless crmSyncAllowlisted', async () => {
+    const m = fakeMailer();
+    app = await build({ mailer: m.mailer, salesAlertWaitMs: 20 }, alertCfg);
+    await start(app, 'staff@offshorly.com');
+    await settle();
+    expect(m.sent).toHaveLength(0);
+    await app.close();
+    const m2 = fakeMailer();
+    app = await build({ mailer: m2.mailer, salesAlertWaitMs: 20 }, { ...alertCfg, crmSyncAllowlisted: true });
+    await start(app, 'staff@offshorly.com');
+    await settle();
+    expect(m2.sent).toHaveLength(1);
+    expect(m2.sent[0]!.subject.startsWith('[Test] ')).toBe(true);
+  });
+
+  it('fires with the email gate off', async () => {
+    const m = fakeMailer();
+    app = await build({ mailer: m.mailer, salesAlertWaitMs: 20 }, { ...alertCfg, emailGate: 'off' });
+    await start(app, nextEmail());
+    await settle();
+    expect(m.sent).toHaveLength(1);
+  });
+
+  it('alert and visitor email share MAIL_DAILY_MAX; visitor email still sends when alerts reach the reserve', async () => {
+    const m = fakeMailer();
+    app = await build({ mailer: m.mailer, salesAlertWaitMs: 20 }, { ...alertCfg, mailDailyMax: 4 });
+    const emails = [nextEmail(), nextEmail(), nextEmail(), nextEmail()];
+    const sessions: string[] = [];
+    for (const e of emails) sessions.push((await start(app, e)).session);
+    await settle();
+    expect(m.sent.filter((s) => s.to === STAFF)).toHaveLength(3);
+    expect((await sendEmail(app, sessions[3]!, emails[3]!)).statusCode).toBe(202);
+    expect(m.sent.filter((s) => s.to !== STAFF)).toHaveLength(1);
+    expect((await sendEmail(app, sessions[0]!, emails[0]!)).statusCode).toBe(503);
+  });
+
+  it('features.salesAlert is true only with salesAlertTo and a mailer', async () => {
+    const m = fakeMailer();
+    app = await build({ mailer: m.mailer, salesAlertWaitMs: 20 }, alertCfg);
+    expect((await start(app, nextEmail())).features.salesAlert).toBe(true);
+    await app.close();
+    app = await build({ mailer: m.mailer, salesAlertWaitMs: 20 });
+    expect((await start(app, nextEmail())).features.salesAlert).toBe(false);
+    await app.close();
+    app = await build({ salesAlertWaitMs: 20 }, alertCfg);
+    expect((await start(app, nextEmail())).features.salesAlert).toBe(false);
+  });
+
+  it('alert sent without a share store (SHARE_LINKS=off)', async () => {
+    const m = fakeMailer();
+    app = await build({ mailer: m.mailer, salesAlertWaitMs: 20 }, { ...alertCfg, shareLinks: 'off' });
+    await start(app, nextEmail());
+    await settle();
+    expect(m.sent).toHaveLength(1);
+    expect(m.sent[0]!.to).toBe(STAFF);
   });
 });
 

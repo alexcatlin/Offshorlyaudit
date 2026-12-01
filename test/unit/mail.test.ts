@@ -2,7 +2,9 @@
 // the MAIL_* configuration.
 import { describe, expect, it, vi } from 'vitest';
 import { ConfigError, DEFAULT_MAIL_FOOTER, loadConfig, parseMailFrom, sanitiseFooterLine } from '../../server/config.js';
-import { buildReportEmail, reportEmailFields } from '../../server/mail/reportEmail.js';
+import { CTA } from '../../shared/services.js';
+import { buttonHtml, escapeHtml, oneLine, scoreBarHtml, scoreBlockHtml, shellHtml } from '../../server/mail/layout.js';
+import { BOOKING_HEADING, bookingText, buildReportEmail, reportEmailFields } from '../../server/mail/reportEmail.js';
 import type { ReportEmailInput } from '../../server/mail/reportEmail.js';
 import { createResendMailer, MAIL_TIMEOUT_MS, parseRetryAfter, RESEND_ENDPOINT, RESEND_REPLY_TO_FIELD } from '../../server/mail/resend.js';
 import type { MailFetch } from '../../server/mail/resend.js';
@@ -15,46 +17,185 @@ const input = (over: Partial<ReportEmailInput> = {}): ReportEmailInput => ({
   auditedAt: '2026-11-20T10:00:00Z',
   expiresAt: '2026-12-20T10:00:00Z',
   buyerFit: 62,
-  security: 70,
-  health: 80,
+  security: 45,
+  health: 83,
   ideas: 3,
   footerLine: 'Offshorly Ltd',
   ...over,
 });
 
+const URL_ = 'https://audit.example/r/AAAAAAAAAAAAAAAAAAAAAA';
+const BOOKING = 'https://cal.com/offshorly/30min?utm_source=offshorly-audit&utm_medium=email&utm_content=report-email';
+const BOOKING_ESCAPED = 'https://cal.com/offshorly/30min?utm_source=offshorly-audit&amp;utm_medium=email&amp;utm_content=report-email';
+const count = (hay: string, needle: string): number => hay.split(needle).length - 1;
+
 describe('reportEmail', () => {
-  it('subject, link, scores, expiry and the one-off notice; footer line last', () => {
-    const e = buildReportEmail(input());
+  it('subject and plain text per spec, footer last', () => {
+    const e = buildReportEmail(input({ bookingUrl: BOOKING }));
     expect(e.subject).toBe('Your website audit for acme.example');
-    expect(e.text).toContain("Here's the link to the website audit you asked for: https://audit.example/r/AAAAAAAAAAAAAAAAAAAAAA");
-    expect(e.text).toContain('Website: acme.example, audited 20 November 2026');
-    expect(e.text).toContain('Customer fit: 62/100 · Security: 70/100 · Website health: 80/100 · AI ideas: 3');
-    expect(e.text).toContain('The link works until 20 December 2026. Anyone with it can view the report, so only forward it to people you trust.');
-    expect(e.text).toContain("You're getting this one-off email because you asked for it on the Offshorly website audit. Questions? Just reply.");
-    expect(e.text.trim().endsWith('Offshorly Ltd')).toBe(true);
-    expect(e.html).toContain('href="https://audit.example/r/AAAAAAAAAAAAAAAAAAAAAA"');
+    expect(e.text).toBe(
+      [
+        'Your website audit for acme.example is ready.',
+        `Open your report: ${URL_}`,
+        'Audited 20 November 2026\nCustomer fit: 62/100 (Credible, with gaps this customer will notice)\nSecurity: 45/100\nWebsite health: 83/100\nAI ideas for your business: 3',
+        "Your report stays online until 20 December 2026. Anyone with the link can open it, so share it only with people you'd want to see it.",
+        `${BOOKING_HEADING}. ${bookingText('acme.example')}\n${CTA.consultation.label}: ${BOOKING}`,
+        'Offshorly Ltd\nWe sent this once, because you asked us to email your audit report. Got a question? Just reply to this email.',
+      ].join('\n\n') + '\n',
+    );
+  });
+
+  it('plain text: score and booking lines only when present', () => {
+    const e = buildReportEmail(input({ buyerFit: null, security: null, health: 83, ideas: null }));
+    expect(e.text).toContain('Audited 20 November 2026\nWebsite health: 83/100\n\n');
+    expect(e.text).not.toMatch(/Customer fit|Security|AI idea|consultation|Talk it through/i);
+    expect(buildReportEmail(input({ ideas: 1 })).text).toContain('AI idea for your business: 1');
+  });
+
+  it('preheader lists present scores; falls back when none', () => {
+    const pre = (h: string) => h.slice(h.indexOf('opacity:0'), h.indexOf('</div>', h.indexOf('opacity:0')));
+    expect(pre(buildReportEmail(input()).html)).toContain('Customer fit 62, Security 45, Website health 83. Your full report is one click away.');
+    expect(pre(buildReportEmail(input({ buyerFit: null, health: null })).html)).toContain('Security 45. Your full report is one click away.');
+    expect(pre(buildReportEmail(input({ buyerFit: null, security: null, health: null })).html)).toContain('Your audit report for acme.example is ready.');
   });
 
   it('escapes the domain and footer in the HTML part', () => {
     const e = buildReportEmail(input({ domain: '<b>evil</b>.example"', footerLine: 'A & B <Ltd>' }));
     expect(e.html).not.toContain('<b>evil</b>');
     expect(e.html).toContain('&lt;b&gt;evil&lt;/b&gt;.example&quot;');
+    expect(e.html).toMatch(/<h1 [^>]*>&lt;b&gt;evil&lt;\/b&gt;\.example&quot;<\/h1>/);
     expect(e.html).toContain('A &amp; B &lt;Ltd&gt;');
   });
 
-  it('no images, no tracking, no booking link', () => {
-    const e = buildReportEmail(input());
-    expect(e.html).not.toMatch(/<img/i);
-    expect(e.html).not.toMatch(/<script|pixel|utm_/i);
-    expect(`${e.text}${e.html}`).not.toMatch(/book a|consultation|calendly/i);
+  it('HTML copy: header tag, eyebrow, H1 with word-break, meta, lead, button, single expiry', () => {
+    const html = buildReportEmail(input()).html;
+    expect(html).toMatch(/letter-spacing:0\.54px;color:#b9b9c0">Website audit<\/td>/);
+    expect(html).toMatch(/>Your website audit<\/div>/);
+    expect(html).toMatch(/<h1 [^>]*font-size:30px[^>]*word-break:break-word;overflow-wrap:anywhere">acme\.example<\/h1>/);
+    expect(html).toContain('>Audited 20 November 2026</p>');
+    expect(html).toContain('Thanks for trying the audit. Here&#39;s how acme.example scored. The full report explains each score and lists what to fix first.');
+    expect(html).toMatch(/<td align="center" bgcolor="#5b43d6"[^>]*><a href="https:\/\/audit\.example\/r\/AAAAAAAAAAAAAAAAAAAAAA" style="display:block;text-align:center;padding:14px 22px;font-family:'Urbanist'[^>]*font-size:16px[^>]*>Open your report<\/a>/);
+    expect(count(html, '20 December 2026')).toBe(1);
+    expect(html).toContain('Your report stays online until 20 December 2026. Anyone with the link can open it');
+    expect(html).not.toMatch(/Copy this link|Button not working|link works until|Every check, what we found/);
+    expect(count(html, URL_)).toBe(1);
   });
 
-  it('adds one booking line only when a bookingUrl is passed (opted-in visitors)', () => {
-    const url = 'https://cal.com/offshorly/30min?utm_source=offshorly-audit&utm_medium=email&utm_content=report-email';
-    const e = buildReportEmail(input({ bookingUrl: url }));
-    expect(e.text).toContain(`Want to talk it through? Book a free 30-minute consultation: ${url}`);
-    expect(e.html).toContain('href="https://cal.com/offshorly/30min?utm_source=offshorly-audit&amp;utm_medium=email&amp;utm_content=report-email"');
-    expect(e.html).not.toMatch(/<img|<script|pixel/i);
+  it('merged footer: line one bold Urbanist, break, then the note; no rule', () => {
+    const html = buildReportEmail(input()).html;
+    expect(html).toContain(
+      '<span style="font-family:\'Urbanist\',Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;color:#2f3037">Offshorly Ltd</span><br>We sent this once, because you asked us to email your audit report. Got a question? Just reply to this email.</p>',
+    );
+    expect(html).not.toContain('height="1"');
+    expect(html).not.toContain("one-off email");
+  });
+
+  it('fonts: Google Fonts link with preconnects and the MSO Arial override', () => {
+    const html = buildReportEmail(input()).html;
+    expect(html).toContain('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
+    expect(html).toContain(
+      '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Urbanist:wght@500;600;700&amp;display=swap" rel="stylesheet">',
+    );
+    expect(html).toContain('<!--[if mso]><style>body,table,td,p,div,span,a,h1,h2,h3{font-family:Arial,Helvetica,sans-serif !important}</style><![endif]-->');
+    expect(html).toContain("font-family:'Urbanist',Arial,Helvetica,sans-serif");
+    expect(html).not.toContain("'Urbanist','Inter'");
+  });
+
+  it('customer fit card: dark, 64px number, band line from scoreBand, white not gradient text', () => {
+    const html = buildReportEmail(input({ buyerFit: 62 })).html;
+    expect(html).toContain('bgcolor="#1c1c22" style="background:#1c1c22;border-radius:16px;border-collapse:separate"');
+    expect(html).toMatch(/font-size:64px[^>]*color:#ffffff">62<span[^>]*>&nbsp;&nbsp;out of 100<\/span>/);
+    expect(html).toContain('>Credible, with gaps this customer will notice</div>');
+    expect(html).toContain('bgcolor="#393939"');
+    expect(html).not.toContain('background-clip');
+  });
+
+  it('customer fit card omitted when fit is null', () => {
+    const html = buildReportEmail(input({ buyerFit: null })).html;
+    expect(html).not.toContain('out of 100');
+    expect(html).not.toContain('font-size:64px');
+    expect(html).not.toContain('bgcolor="#393939"');
+    expect(html).toContain('>Security</div>');
+  });
+
+  it('score tiles: two-up 50/50 with 6px padding; a lone tile goes full width', () => {
+    const two = scoreBlockHtml({ fit: null, security: 45, health: 83 });
+    expect(two).toContain('<td width="50%" valign="top" style="padding-right:6px">');
+    expect(two).toContain('<td width="50%" valign="top" style="padding-left:6px">');
+    expect(two).toMatch(/font-size:36px[^>]*>45<span[^>]*>&nbsp;\/100<\/span>/);
+    for (const only of [scoreBlockHtml({ fit: null, security: 45, health: null }), scoreBlockHtml({ fit: null, security: null, health: 83 })]) {
+      expect(only).not.toContain('width="50%"');
+      expect(only.match(/\/100<\/span>/g)).toHaveLength(1);
+    }
+    expect(scoreBlockHtml({ fit: null, security: null, health: null })).toBe('');
+  });
+
+  it('score bar: brand gradient fill over purple bgcolor, track fills the rest, 0 omits fill, 100 omits track', () => {
+    const html = buildReportEmail(input()).html;
+    expect(html).toContain('<td width="62%" height="6" bgcolor="#7f67f6" style="height:6px;line-height:6px;font-size:0;mso-line-height-rule:exactly;background:#7f67f6;background-image:linear-gradient(88deg');
+    expect(html).toContain('width="45%"');
+    expect(html).toContain('width="83%"');
+    expect(html.match(/bgcolor="#ececf3"/g)).toHaveLength(2);
+    const zero = scoreBarHtml(0, '#ececf3');
+    expect(zero).not.toContain('width="0%"');
+    expect(zero.match(/<td [^>]*height="6"/g)).toHaveLength(1);
+    const full = scoreBarHtml(100, '#ececf3');
+    expect(full).toContain('width="100%"');
+    expect(full).not.toContain('#ececf3');
+    expect(scoreBarHtml(250, '#ececf3')).toContain('width="100%"');
+    expect(scoreBarHtml(-4, '#ececf3')).not.toContain('bgcolor="#7f67f6"');
+    expect(html).not.toMatch(/#5dd9b3"|bgcolor="#4da1ff"|bgcolor="#e74c3c"/);
+  });
+
+  it('AI ideas tile: plural, singular, omitted for 0 and null', () => {
+    const three = buildReportEmail(input({ ideas: 3 })).html;
+    expect(three).toMatch(/color:#5b43d6">3<\/td>/);
+    expect(three).toContain('>AI ideas for your business</div>');
+    expect(three).toContain('Under &ldquo;Where AI can help&rdquo; in your report.');
+    expect(three).toContain('bgcolor="#f9f9fe" style="background:#f9f9fe;border:1px solid #dfe1e5;border-radius:16px');
+    const one = buildReportEmail(input({ ideas: 1 })).html;
+    expect(one).toContain('>AI idea for your business</div>');
+    for (const ideas of [0, null]) {
+      const m = buildReportEmail(input({ ideas }));
+      expect(`${m.text}${m.html}`).not.toMatch(/AI idea|Where AI can help/);
+    }
+  });
+
+  it('no images, no tracking, no src or url(; only the Google Fonts hosts are remote', () => {
+    const e = buildReportEmail(input({ bookingUrl: BOOKING }));
+    expect(e.html).not.toMatch(/<img|<script|pixel|@import|url\(|src=/i);
+    expect(e.html.replaceAll(BOOKING_ESCAPED, '')).not.toMatch(/utm_/);
+    expect(e.html.match(/<link /g)).toHaveLength(3);
+    const hosts = [...e.html.matchAll(/<link [^>]*href="(https?:\/\/[^"/]+)/g)].map((m) => m[1]);
+    expect(new Set(hosts)).toEqual(new Set(['https://fonts.googleapis.com', 'https://fonts.gstatic.com']));
+    const hrefs = [...e.html.matchAll(/(?:href|src)="(https?:[^"]+)"/g)].map((m) => new URL(m[1]!.replaceAll('&amp;', '&')).host);
+    expect(new Set(hrefs)).toEqual(new Set(['fonts.googleapis.com', 'fonts.gstatic.com', 'audit.example', 'cal.com']));
+  });
+
+  it('booking card only with a bookingUrl; dark with gradient strip, on-dark button, CTA label', () => {
+    const plain = buildReportEmail(input());
+    expect(`${plain.text}${plain.html}`).not.toMatch(/Talk it through|consultation|book a|calendly|cal\.com/i);
+    const e = buildReportEmail(input({ bookingUrl: BOOKING }));
+    expect(count(e.html, `href="${BOOKING_ESCAPED}"`)).toBe(1);
+    expect(e.html).toContain(escapeHtml(bookingText('acme.example')));
+    expect(`${e.text}${e.html}`).not.toMatch(/developer/i);
+    const html = e.html;
+    expect(html.indexOf('>Open your report</a>')).toBeLessThan(html.indexOf(BOOKING_HEADING));
+    expect(html.indexOf(BOOKING_HEADING)).toBeLessThan(html.indexOf('We sent this once'));
+    const card = html.slice(html.indexOf(BOOKING_HEADING));
+    expect(card).toContain(`>${CTA.consultation.label}</a>`);
+    expect(card).toMatch(/<td align="center" bgcolor="#ffffff"[^>]*><a [^>]*color:#1c1c22">Book a free 30-minute consultation<\/a>/);
+    const cardTable = html.slice(html.lastIndexOf('<table', html.lastIndexOf('<table', html.indexOf(BOOKING_HEADING)) - 1), html.indexOf(BOOKING_HEADING));
+    expect(cardTable).toContain('bgcolor="#1c1c22"');
+    expect(cardTable).toContain('height="3"');
+    expect(cardTable).toContain('border-radius:16px');
+    expect(html).toContain('padding:22px 20px 24px"><h2');
+  });
+
+  it('booking text escapes a hostile domain', () => {
+    const e = buildReportEmail(input({ domain: '<i>x</i>.example', bookingUrl: BOOKING }));
+    expect(e.html).not.toContain('<i>x</i>');
+    expect(e.html).toContain('go through the &lt;i&gt;x&lt;/i&gt;.example report with you');
   });
 
   it('contains no model prose: no opportunity titles, summaries or quotes', () => {
@@ -74,13 +215,13 @@ describe('reportEmail', () => {
     for (const o of ai.opportunities) expect(all).not.toContain(o.title);
     expect(all).not.toContain(ai.business.summary);
     expect(all).not.toContain(sampleBuyerFit().verdict.summary);
-    expect(e.text).toContain('AI ideas: 1');
+    expect(e.text).toContain('AI idea for your business: 1');
   });
 
   it('omits null scores and the ideas count when AI is unavailable', () => {
     const e = buildReportEmail(input({ buyerFit: null, health: null, ideas: null }));
-    expect(e.text).toContain('Security: 70/100');
-    expect(e.text).not.toMatch(/Customer fit:|Website health:|AI ideas:/);
+    expect(e.text).toContain('Security: 45/100');
+    expect(e.text).not.toMatch(/Customer fit:|Website health:|AI idea/);
     const none = buildReportEmail(input({ buyerFit: null, security: null, health: null, ideas: null }));
     expect(none.text).not.toContain('/100');
     expect(reportEmailFields({
@@ -91,6 +232,57 @@ describe('reportEmail', () => {
       security: { score: 50, checks: [] },
       health: { score: 60, checks: [], measuredByGoogle: false },
     })).toMatchObject({ buyerFit: null, ideas: null, security: 50, health: 60 });
+  });
+});
+
+describe('mail layout', () => {
+  it('buttonHtml escapes href and label', () => {
+    const html = buttonHtml('https://x.example/?a=1&b="2"', '<b>Go</b>');
+    expect(html).toContain('href="https://x.example/?a=1&amp;b=&quot;2&quot;"');
+    expect(html).toContain('&lt;b&gt;Go&lt;/b&gt;');
+    expect(html).not.toContain('<b>');
+  });
+
+  it('buttonHtml: full-width bulletproof table; solid and on-dark variants', () => {
+    const solid = buttonHtml('https://x.example/', 'Go');
+    expect(solid).toContain('width="100%"');
+    expect(solid).toContain('bgcolor="#5b43d6"');
+    expect(solid).toContain('mso-padding-alt:14px 22px');
+    expect(solid).toContain('display:block;text-align:center;padding:14px 22px;font-family:\'Urbanist\'');
+    expect(solid).toContain('color:#ffffff');
+    const dark = buttonHtml('https://x.example/', 'Go', 'onDark');
+    expect(dark).toContain('bgcolor="#ffffff"');
+    expect(dark).toContain('color:#1c1c22');
+  });
+
+  it('shellHtml escapes title, preheader and tag; MSO ghost table, header table, gradient strip, card stack', () => {
+    const html = shellHtml({ title: '<t>', preheader: '<p>', tag: '<g>', blocks: ['BODY', 'CARD'], footer: 'FOOT' });
+    expect(html).toContain('&lt;t&gt;');
+    expect(html).toContain('&lt;p&gt;');
+    expect(html).toContain('&lt;g&gt;');
+    expect(html).not.toMatch(/<t>|<p>|<g>/);
+    expect(html).toContain('<!--[if mso]><table');
+    expect(html).toContain('<!--[if mso]></td></tr></table><![endif]-->');
+    expect(html).toContain('bgcolor="#1c1c22"');
+    expect(html).toContain('bgcolor="#7f67f6"');
+    expect(html).toContain('mso-hide:all');
+    expect(html).toContain('padding:16px 20px');
+    expect(html).toContain('>Offshorly</td>');
+    expect(html).toContain('<td height="4" bgcolor="#7f67f6" style="height:4px;line-height:4px;font-size:0;mso-line-height-rule:exactly');
+    expect(html).toContain('padding:28px 20px 24px">BODY</td>');
+    expect(html).toContain('<tr><td style="padding-top:12px">CARD</td></tr>');
+    expect(html).toContain('<meta name="color-scheme" content="light">');
+    expect(html.match(/&zwnj;&nbsp;/g)).toHaveLength(30);
+    expect(html).toContain('&lt;p&gt;&zwnj;&nbsp;');
+    expect(html).not.toContain('rgba(');
+    expect(html).not.toMatch(/margin:-/);
+  });
+
+  it('oneLine strips C0/C1/U+2028/U+2029 and caps with an ellipsis', () => {
+    expect(oneLine('a\u0000b\u0085c d e\nf')).toBe('a b c d e f');
+    expect(oneLine('a b c\t\v\f\rd\u0008e\u000ef')).toBe('a b c d e f');
+    expect(oneLine('  abcdef  ', 4)).toBe('abc…');
+    expect(oneLine('abc', 3)).toBe('abc');
   });
 });
 
@@ -327,6 +519,19 @@ describe('config: MAIL_*', () => {
     expect(long.mailFooterLine).toHaveLength(200);
     expect(long.warnings.join(' ')).toMatch(/MAIL_FOOTER_LINE/);
     expect(sanitiseFooterLine('a b\u0000c')).toBe('a b c');
+  });
+
+  it('SALES_ALERT_TO: valid → salesAlertTo; invalid → null + warning without the value; set without MAIL_* → warning', () => {
+    const ok = loadConfig({ ...MAIL_ENV, SALES_ALERT_TO: 'sales@offshorly.com' });
+    expect(ok.salesAlertTo).toBe('sales@offshorly.com');
+    expect(ok.warnings).toEqual([]);
+    expect(loadConfig({}).salesAlertTo).toBeNull();
+    const bad = loadConfig({ ...MAIL_ENV, SALES_ALERT_TO: 'not an address' });
+    expect(bad.salesAlertTo).toBeNull();
+    expect(bad.warnings.join(' ')).toMatch(/SALES_ALERT_TO/);
+    expect(bad.warnings.join(' ')).not.toContain('not an address');
+    const noMail = loadConfig({ SALES_ALERT_TO: 'sales@offshorly.com' });
+    expect(noMail.warnings.join(' ')).toContain('SALES_ALERT_TO is set but report email (MAIL_*) is not configured: sales alerts are off.');
   });
 
   it('FEEDBACK_RETENTION_DAYS is capped at 365 (the copy promises "up to a year")', () => {

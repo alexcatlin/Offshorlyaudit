@@ -49,7 +49,7 @@ const report = (over: Partial<AuditReport> = {}): AuditReport => ({
 });
 
 const request = { url: 'https://acme.example/' };
-const features = { share: true, email: false, feedback: true, shareRetentionDays: 30 };
+const features = { share: true, email: false, feedback: true, salesAlert: false, shareRetentionDays: 30 };
 const onVote = async () => 'ok' as const;
 
 describe('printBridge', () => {

@@ -351,7 +351,7 @@ export const createMockTransport = (search: string): Transport => {
   const emailUsed = params.get('emailUsed') === '1';
   const sessionExpired = params.get('sessionExpired') === '1';
   const shareOn = params.get('shareOff') !== '1';
-  const features: Features = { share: shareOn, email: shareOn && params.get('emailOff') !== '1', feedback: true, shareRetentionDays: 30 };
+  const features: Features = { share: shareOn, email: shareOn && params.get('emailOff') !== '1', feedback: true, salesAlert: false, shareRetentionDays: 30 };
   const emailFail = params.get('emailFail') === '1';
   const emailed = new Set<string>();
   const audits = new Map<string, Pending>();

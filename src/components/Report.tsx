@@ -44,7 +44,7 @@ interface Props {
   /** Accepted votes by idea index, so the buttons keep their pressed state across in-place print. */
   votes?: Readonly<Record<number, Vote>>;
   /** Footer privacy copy switches on `share` (and `email`). */
-  features?: Pick<Features, 'share' | 'shareRetentionDays'> & Partial<Pick<Features, 'email'>> | null;
+  features?: Pick<Features, 'share' | 'shareRetentionDays'> & Partial<Pick<Features, 'email' | 'salesAlert'>> | null;
 }
 
 const WebsitePanel = ({ report }: { report: AuditReport }) => {

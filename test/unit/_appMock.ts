@@ -167,6 +167,7 @@ export const appConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   shareMaxFiles: 5000,
   mailDailyMax: 90,
   mailFooterLine: 'Offshorly Ltd',
+  salesAlertTo: null,
   ...over,
 });
 

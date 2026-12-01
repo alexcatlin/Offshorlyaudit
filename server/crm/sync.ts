@@ -65,7 +65,7 @@ export const splitName = (name: string | undefined): { firstName: string; lastNa
 const retryable = (e: unknown): boolean =>
   e instanceof TwentyError && (e.status === null || e.status === 429 || e.status >= 500);
 
-const wait = <T>(p: Promise<T> | null, ms: number): Promise<T | null> => {
+export const wait = <T>(p: Promise<T> | null, ms: number): Promise<T | null> => {
   if (!p) return Promise.resolve(null);
   let timer: NodeJS.Timeout | undefined;
   const t = new Promise<null>((resolve) => {

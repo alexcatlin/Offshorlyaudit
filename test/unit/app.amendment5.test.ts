@@ -95,7 +95,7 @@ describe('Phase 2: session on POST /api/audit', () => {
     app = await build({ runAudit: run });
     const a = await start(app);
     expect(a.session).toMatch(SESSION_RE);
-    expect(a.features).toEqual({ share: true, email: false, feedback: true, shareRetentionDays: 30 });
+    expect(a.features).toEqual({ share: true, email: false, feedback: true, salesAlert: false, shareRetentionDays: 30 });
     const b = await start(app);
     expect(b.auditId).toBe(a.auditId); // cache hit
     expect(b.session).toMatch(SESSION_RE);

@@ -7,11 +7,13 @@
 //
 // Amendment 5: every 200 adds `session` (per response, never cached, never logged) and `features`.
 import { createHash } from 'node:crypto';
+import type { SalesAlert } from '../mail/salesAlert.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AiResult, AuditReport, AuditRequest, AuditStartResponse, BuyerFitResult, Features, LeadFields } from '../../shared/types.js';
 import { runAudit, validateAuditRequest } from '../audit/runAudit.js';
 import type { AuditDeps, AuditRun } from '../audit/runAudit.js';
 import type { AiCostSummary } from '../ai/pricing.js';
+import type { CrmLead } from '../crm/summary.js';
 import type { CrmSync } from '../crm/sync.js';
 import type { DailyCounter, Semaphore, SlidingWindowLimiter, TtlLruCache } from '../http/limits.js';
 import { sendError } from '../http/security.js';
@@ -74,6 +76,7 @@ export interface LeadDeps {
   ledger: AuditLedger;
   emailChecker: EmailChecker;
   crm: CrmSync | null;
+  salesAlert?: SalesAlert | null;
   now: () => number;
 }
 
@@ -215,6 +218,24 @@ const waitFor = <T>(p: Promise<T>, ms: number, fallback: () => T): Promise<T> =>
   return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 };
 
+const notifyLead = (lead: LeadDeps, crmLead: CrmLead, entry: AuditEntry, hit: boolean, log: FastifyRequest['log'], meta: { emailHash: string }): void => {
+  if (crmLead.test && !lead.crmSyncAllowlisted) return;
+  if (lead.salesAlert) {
+    try {
+      lead.salesAlert.notify(crmLead, entry);
+    } catch (e) {
+      log.error({ ...meta, error: (e as Error).name }, 'sales alert failed');
+    }
+  }
+  if (lead.crm) {
+    try {
+      lead.crm.enqueue(crmLead, entry, { cacheHit: hit });
+    } catch (e) {
+      log.error({ ...meta, error: (e as Error).name }, 'crm enqueue failed');
+    }
+  }
+};
+
 export const registerAuditRoutes = (app: FastifyInstance, deps: AuditRouteDeps): void => {
   const forbidden = (reply: FastifyReply) => sendError(reply, 403, { code: 'forbidden', error: 'Forbidden.' });
 
@@ -321,27 +342,16 @@ export const registerAuditRoutes = (app: FastifyInstance, deps: AuditRouteDeps):
           req.log.error({ ...meta, error: (e as { code?: string }).code ?? (e as Error).name }, 'ledger record failed');
         }
       }
-      if (lead.crm && (!allowlisted || lead.crmSyncAllowlisted)) {
-        // Fire-and-forget: never awaited, never allowed to affect the response.
-        try {
-          lead.crm.enqueue(
-            {
-              email: fields.email.toLowerCase(),
-              ...(fields.name ? { name: fields.name } : {}),
-              marketingOptIn: fields.marketingOptIn === true,
-              consentAt: submittedAt,
-              noticeVersion: NOTICE_VERSION,
-              emailHash: key,
-              test: allowlisted,
-            },
-            entry,
-            // A hit (cached or shared run) spent nothing new: the note omits the cost line.
-            { cacheHit: hit },
-          );
-        } catch (e) {
-          req.log.error({ ...meta, error: (e as Error).name }, 'crm enqueue failed');
-        }
-      }
+      const crmLead = {
+        email: fields.email.toLowerCase(),
+        ...(fields.name ? { name: fields.name } : {}),
+        marketingOptIn: fields.marketingOptIn === true,
+        consentAt: submittedAt,
+        noticeVersion: NOTICE_VERSION,
+        emailHash: key,
+        test: allowlisted,
+      };
+      notifyLead(lead, crmLead, entry, hit, req.log, meta);
       // A fresh object: the session and features are per response and never touch the cached report.
       const session = deps.sessions.create({
         entry,

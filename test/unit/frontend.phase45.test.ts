@@ -9,7 +9,7 @@ import { AiOpportunities, IndustryExamples, sourceLabel } from '../../src/compon
 import { FeedbackButtons } from '../../src/components/FeedbackButtons.js';
 import { Report } from '../../src/components/Report.js';
 import { emailErrorText, ReportActions } from '../../src/components/ReportActions.js';
-import { footerItems, WhatWeRead } from '../../src/components/WhatWeRead.js';
+import { footerItems, ReportFooter, WhatWeRead } from '../../src/components/WhatWeRead.js';
 import { COPY } from '../../src/content/copy.js';
 import { toAuditError } from '../../src/lib/errors.js';
 import { dataMessage, parseDataMessage } from '../../src/lib/printBridge.js';
@@ -63,7 +63,7 @@ const report = (over: Partial<AuditReport> = {}): AuditReport => ({
 });
 
 const request = { url: 'https://acme.example/' };
-const features = { share: true, email: true, feedback: true, shareRetentionDays: 30 };
+const features = { share: true, email: true, feedback: true, salesAlert: false, shareRetentionDays: 30 };
 
 describe('Phase 4: email action', () => {
   it('"Email me this report" only in live mode with features.email, a session and the email', () => {
@@ -113,6 +113,28 @@ describe('Phase 4: email action', () => {
     expect(text({ share: true, shareRetentionDays: 30 })).not.toContain('Resend');
     expect(text({ share: false, shareRetentionDays: 30, email: true })).not.toContain('Resend');
     expect(text(null)).not.toContain('Resend');
+  });
+
+  it('footer CRM sentence names the sales email only while the alert is on', () => {
+    const crm = (f: Parameters<typeof footerItems>[0]) => renderToString(h(ReportFooter, { report: report(), features: f }));
+    const plain = COPY.footer.crm;
+    expect(plain).toBe('We keep your email, your site, your answers and a summary of the results in our CRM so we can follow up.');
+    expect(crm({ share: true, shareRetentionDays: 30, email: true })).toContain(plain);
+    expect(crm({ share: true, shareRetentionDays: 30, salesAlert: false })).toContain(plain);
+    expect(crm(null)).toContain(plain);
+    const on = crm({ share: false, shareRetentionDays: 30, salesAlert: true });
+    expect(on).toContain(COPY.footer.crmWithAlert);
+    expect(on).not.toContain(plain);
+    expect(COPY.footer.crmWithAlert).toBe(
+      'We keep your email, your site, your answers and a summary of the results in our CRM, and email them to our sales team through our email provider, Resend, so we can follow up.',
+    );
+  });
+
+  it('the print window keeps the salesAlert flag for the footer', () => {
+    const features = { share: true, shareRetentionDays: 30, salesAlert: true };
+    const msg = dataMessage({ report: report(), request, features });
+    const parsed = parseDataMessage({ origin: 'https://a.example', source: 'op', data: msg }, { origin: 'https://a.example', opener: 'op' });
+    expect(parsed?.features).toEqual(features);
   });
 
   it('the print window keeps the email flag for the footer', () => {
