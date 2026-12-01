@@ -229,6 +229,63 @@ describe('CRM sync', () => {
     expect(targets).toContainEqual({ noteId: ID(3), targetPersonId: ID(9) });
   });
 
+  describe('same mailbox, different +tag', () => {
+    const stored = (email: string) => ({ id: ID(8), name: { firstName: 'Jo', lastName: '' }, emails: { primaryEmail: email }, companyId: ID(5) });
+    const only = (email: string): Record<string, Handler> => {
+      const h = baseHandlers();
+      h['GET /rest/people'] = (c) => ({
+        status: 200,
+        body: { data: { people: c.query.get('filter')?.includes('%') ? [stored(email)] : [] } },
+      });
+      return h;
+    };
+    const peopleGets = (calls: Call[]) => calls.filter((c) => c.method === 'GET' && c.path === '/rest/people');
+
+    it.each([
+      ['typed with tag, stored with another', 'jo+b@acme.example', 'jo+a@acme.example', 'jo%@acme.example'],
+      ['typed without tag, stored with one', 'jo@acme.example', 'jo+a@acme.example', 'jo%@acme.example'],
+    ])('%s: Note goes on the existing Person', async (_n, typed, existing, pattern) => {
+      const { sync, calls } = setup(only(existing));
+      sync.enqueue(lead({ email: typed }), entry());
+      await sync.drain(1_000);
+      const gets = peopleGets(calls);
+      expect(gets).toHaveLength(2);
+      expect(gets[1]!.query.get('filter')).toBe(`emails.primaryEmail[ilike]:"${pattern}"`);
+      expect(gets[1]!.query.get('limit')).toBe('60');
+      expect(calls.some((c) => c.method === 'POST' && c.path === '/rest/people')).toBe(false);
+      expect(calls.filter((c) => c.path === '/rest/noteTargets').map((c) => c.body)).toContainEqual({ noteId: ID(3), targetPersonId: ID(8) });
+    });
+
+    it('a different mailbox sharing the prefix creates a new Person with the typed address', async () => {
+      const { sync, calls } = setup(only('joe@acme.example'));
+      sync.enqueue(lead({ email: 'jo+a@acme.example' }), entry());
+      await sync.drain(1_000);
+      const created = calls.filter((c) => c.method === 'POST' && c.path === '/rest/people');
+      expect(created).toHaveLength(1);
+      expect((created[0]!.body as { emails: { primaryEmail: string } }).emails.primaryEmail).toBe('jo+a@acme.example');
+    });
+
+    it('fallback lookup failing → Person still created, Note lands, nothing logged for the person step', async () => {
+      const h = baseHandlers();
+      h['GET /rest/people'] = (c) => (c.query.get('filter')?.includes('%') ? { status: 400 } : { status: 200, body: { data: { people: [] } } });
+      const { sync, calls, logs } = setup(h);
+      sync.enqueue(lead(), entry());
+      expect(await sync.drain(1_000)).toBe(0);
+      expect(calls.filter((c) => c.method === 'POST' && c.path === '/rest/people')).toHaveLength(1);
+      expect(calls.filter((c) => c.path === '/rest/noteTargets').map((c) => c.body)).toContainEqual({ noteId: ID(3), targetPersonId: ID(1) });
+      expect(logs.entries.some((e) => e.msg === 'crm step failed' && e.extra.step === 'person')).toBe(false);
+    });
+
+    it('exact hit → one people lookup, no fallback', async () => {
+      const h = baseHandlers();
+      h['GET /rest/people'] = () => ({ status: 200, body: { data: { people: [stored(EMAIL)] } } });
+      const { sync, calls } = setup(h);
+      sync.enqueue(lead(), entry());
+      await sync.drain(1_000);
+      expect(peopleGets(calls)).toHaveLength(1);
+    });
+  });
+
   it('existing Person without a name or company: blanks are filled', async () => {
     const h = baseHandlers();
     h['GET /rest/people'] = () => ({

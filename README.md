@@ -67,6 +67,8 @@ API calls must come from the tool's own origin, `PUBLIC_ORIGIN` or `ALLOWED_ORIG
 - `industry_known`, `industry_with_examples`, `industry_example_share`: runs where the AI resolved an industry, and where search examples were cited.
 - `avg_cost_usd`: average estimated AI cost per audit (known prices only).
 - `thumbs_up`, `thumbs_down`, `thumbs_up_rate`: last vote per visitor and idea, by the day of the vote.
+- `form_views`: page loads of the form widget (not report or shared pages), counted once per page load by the client. They include staff and bots and can be inflated up to the event rate limit. `form_to_audit_rate` = `audits_run` / `form_views`. Form views start at the OR3-T367 deploy; for the TOTAL rate pick a range starting that day.
+- `audits_failed` and `failed_<reason>`: refused or failed `POST /api/audit` calls by reason: `bad_request`, `bad_url`, `email_invalid`, `rate_limited`, `email_used`, `busy`, `site_not_found`, `site_unreadable`, `server_error`. A foreign origin is not counted; staff are counted only for failures before the allow-list check (`bad_request`, `bad_url`, `rate_limited`, `email_invalid`).
 - **Call booked is not measured here.** Booking happens on TidyCal; the booking link carries `utm_source=offshorly-audit`, `utm_medium` and `utm_content` (the button), but TidyCal documents no UTM handling on booking links, so whether those tags reach the booking is unverified.
 - Staff (allow-listed emails) are not counted. Counts are speed bumps, not controls: anyone can script the event endpoint.
 

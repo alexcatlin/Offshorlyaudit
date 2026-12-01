@@ -22,7 +22,7 @@ import { EMAIL_INVALID_MESSAGE, emailKey, isAllowlisted, logHash, validEmail, va
 import type { Allowlist, EmailChecker } from '../lead/email.js';
 import { ledgerAllows } from '../lead/ledger.js';
 import type { AuditLedger } from '../lead/ledger.js';
-import type { MetricsStore } from '../metrics/store.js';
+import type { AuditFailReason, MetricsStore } from '../metrics/store.js';
 import { SiteReadError } from '../site/errors.js';
 import { normaliseInputUrl } from '../site/readSite.js';
 
@@ -120,6 +120,14 @@ const countAudit = (metrics: MetricsStore, entry: AuditEntry, hit: boolean, log:
   try {
     metrics.inc('audit_run');
     if (!hit) countAiOutcome(metrics, entry);
+  } catch (e) {
+    log.error({ error: (e as Error).name }, 'metrics failed');
+  }
+};
+
+const countFailure = (metrics: MetricsStore | undefined, reason: AuditFailReason, log: { error: (o: object, msg: string) => void }): void => {
+  try {
+    metrics?.inc(`audit_failed.${reason}`);
   } catch (e) {
     log.error({ error: (e as Error).name }, 'metrics failed');
   }
@@ -248,7 +256,10 @@ export const registerAuditRoutes = (app: FastifyInstance, deps: AuditRouteDeps):
     if (!deps.checkOrigin(req)) return forbidden(reply);
 
     const valid = validateStartBody(req.body);
-    if (!valid.ok) return sendError(reply, 400, { code: valid.code, error: valid.error });
+    if (!valid.ok) {
+      countFailure(deps.metrics, valid.code, req.log);
+      return sendError(reply, 400, { code: valid.code, error: valid.error });
+    }
     const request = valid.audit;
     const fields = valid.lead;
 
@@ -256,6 +267,7 @@ export const registerAuditRoutes = (app: FastifyInstance, deps: AuditRouteDeps):
     try {
       url = normaliseInputUrl(request.url);
     } catch (e) {
+      countFailure(deps.metrics, 'bad_url', req.log);
       return sendError(reply, 422, { code: 'site_not_found', error: (e as Error).message });
     }
 
@@ -263,6 +275,7 @@ export const registerAuditRoutes = (app: FastifyInstance, deps: AuditRouteDeps):
     const ip = deps.ipKey(req);
     const limit = deps.auditLimiter.hit(ip);
     if (!limit.ok) {
+      countFailure(deps.metrics, 'rate_limited', req.log);
       return sendError(reply, 429, {
         code: 'rate_limited',
         error: 'Too many audits from this address. Please try again later.',
@@ -272,14 +285,17 @@ export const registerAuditRoutes = (app: FastifyInstance, deps: AuditRouteDeps):
 
     // Syntax here as well as in the checker: canonicalEmail (emailKey, allow-list) must never see
     // an unvalidated string, whatever EmailChecker is plugged in.
-    if (!validEmail(fields.email)) return sendError(reply, 400, { code: 'email_invalid', error: EMAIL_INVALID_MESSAGE });
-    const emailCheck = await lead.emailChecker.check(fields.email);
-    if (emailCheck !== 'ok') return sendError(reply, 400, { code: 'email_invalid', error: EMAIL_INVALID_MESSAGE });
+    const emailOk = validEmail(fields.email) && (await lead.emailChecker.check(fields.email)) === 'ok';
+    if (!emailOk) {
+      countFailure(deps.metrics, 'email_invalid', req.log);
+      return sendError(reply, 400, { code: 'email_invalid', error: EMAIL_INVALID_MESSAGE });
+    }
 
     const key = emailKey(lead.secret, fields.email);
     const meta = { emailHash: logHash(key) };
     const host = inputHost(url);
     const allowlisted = isAllowlisted(lead.allowlist, fields.email);
+    const failMetrics = allowlisted ? undefined : deps.metrics;
     const gated = lead.gate === 'on' && !allowlisted;
     const submittedAt = new Date(lead.now()).toISOString();
 
@@ -291,6 +307,7 @@ export const registerAuditRoutes = (app: FastifyInstance, deps: AuditRouteDeps):
         req.log.error({ ...meta, error: (e as { code?: string }).code ?? (e as Error).name }, 'ledger_unavailable');
       }
       if (!allowed) {
+        countFailure(deps.metrics, 'email_used', req.log);
         req.log.info(meta, 'email gate: already used');
         return sendError(reply, 409, { code: 'email_used', error: 'This email has already been used for a free audit.' });
       }
@@ -298,6 +315,7 @@ export const registerAuditRoutes = (app: FastifyInstance, deps: AuditRouteDeps):
       if (p && p.domain !== host) {
         // No refund and the generic busy wording: this reply must not be a free probe of
         // which addresses have an audit in flight.
+        countFailure(deps.metrics, 'busy', req.log);
         return sendError(reply, 503, { code: 'busy', error: BUSY_MESSAGE });
       }
       pending.set(key, { domain: host, count: (p?.count ?? 0) + 1 });
@@ -365,14 +383,15 @@ export const registerAuditRoutes = (app: FastifyInstance, deps: AuditRouteDeps):
       if (e instanceof BusyError) {
         // A refused audit doesn't use up the visitor's allowance.
         deps.auditLimiter.refund(ip);
+        countFailure(failMetrics, 'busy', req.log);
         return sendError(reply, 503, { code: 'busy', error: BUSY_MESSAGE });
       }
       if (e instanceof SiteReadError) {
-        return sendError(reply, 422, {
-          code: e.code === 'not_found' ? 'site_not_found' : 'site_unreadable',
-          error: e.message,
-        });
+        const code = e.code === 'not_found' ? 'site_not_found' : 'site_unreadable';
+        countFailure(failMetrics, code, req.log);
+        return sendError(reply, 422, { code, error: e.message });
       }
+      countFailure(failMetrics, 'server_error', req.log);
       req.log.error({ err: e }, 'audit failed');
       return sendError(reply, 500, { code: 'server_error', error: 'Something went wrong.' });
     } finally {

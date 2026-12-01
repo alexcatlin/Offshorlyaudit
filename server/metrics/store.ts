@@ -1,5 +1,6 @@
-// Daily counters (spec 001): how many audits ran, reports were viewed, booking buttons clicked,
-// what the AI did and what it cost. Integers (and one cost sum) per UTC day, so no email, domain,
+// Daily counters (spec 001): how many audit forms were shown, audits ran or failed (by reason),
+// reports were viewed, booking buttons clicked, what the AI did and what it cost.
+// Integers (and one cost sum) per UTC day, so no email, domain,
 // session, audit id or IP can ever be stored here: the keys come from a fixed list.
 //
 // File shape: {"v":1,"days":{"2026-11-24":{"audit_run":12,"click.direct.ai":3,"cost_usd_sum":0.84}}}
@@ -13,6 +14,7 @@ import { DIRECT_PLACEMENTS, SHARED_PLACEMENTS } from '../../shared/types.js';
 
 const PLAIN = [
   'audit_run',
+  'form_view',
   'report_view',
   'shared_view',
   'ai_attempted',
@@ -23,8 +25,22 @@ const PLAIN = [
   'cost_n',
 ] as const;
 
+export const AUDIT_FAIL_REASONS = [
+  'bad_request',
+  'bad_url',
+  'email_invalid',
+  'rate_limited',
+  'email_used',
+  'busy',
+  'site_not_found',
+  'site_unreadable',
+  'server_error',
+] as const;
+export type AuditFailReason = (typeof AUDIT_FAIL_REASONS)[number];
+
 export const COUNTER_NAMES: readonly string[] = [
   ...PLAIN,
+  ...AUDIT_FAIL_REASONS.map((r) => `audit_failed.${r}`),
   ...DIRECT_PLACEMENTS.map((p) => `click.direct.${p}`),
   'click.direct.blocked',
   ...SHARED_PLACEMENTS.map((p) => `click.shared.${p}`),

@@ -135,7 +135,8 @@ export const setTrackContext = (c: TrackContext): void => {
  */
 export const track = (event: EventName, placement?: Placement): void => {
   let body: EventBody | null = null;
-  if (placement === BLOCKED_PLACEMENT) body = { event, placement };
+  if (event === 'form_view') body = { event };
+  else if (placement === BLOCKED_PLACEMENT) body = { event, placement };
   else if (trackContext && 'session' in trackContext) body = { event, ...(placement ? { placement } : {}), session: trackContext.session };
   else if (trackContext && event === 'cta_click' && placement) body = { event, placement, shared: true };
   if (!body) return;

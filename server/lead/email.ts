@@ -75,7 +75,7 @@ export const emailDomain = (email: string): string => {
 };
 
 /**
- * Canonical form, used only for the gate key and the allow-list (never for the CRM).
+ * Canonical form, used for the gate key and the allow-list; also matches existing CRM Persons (sync.ts); the CRM stores the typed address.
  * Callers must pass an address that already passed `validEmail`:
  * lowercase; strip "+tag" on every domain; for Gmail also remove dots and map
  * googlemail.com → gmail.com.

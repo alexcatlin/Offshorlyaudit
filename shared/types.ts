@@ -507,12 +507,13 @@ export interface FeedbackBody {
 }
 
 /**
- * POST /api/event (spec 001): visitor events counted as daily totals. Placements name the booking
+ * POST /api/event (spec 001): visitor events counted as daily totals. `form_view` is the audit form
+ * shown, once per page load, and takes no placement. Placements name the booking
  * card or link: `ai` end of the AI tab, `ai-top` reserved (accepted, not emitted by any button yet), `pitch` AI tab with
  * no ideas, `website` audit tab, `blocked` the "email already used" alert, `audit-link` the
  * shared page's "Run a free audit of your own site".
  */
-export const EVENT_NAMES = ['report_view', 'cta_click'] as const;
+export const EVENT_NAMES = ['report_view', 'cta_click', 'form_view'] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 export const DIRECT_PLACEMENTS = ['ai', 'ai-top', 'pitch', 'website'] as const;
 export const SHARED_PLACEMENTS = ['ai', 'ai-top', 'pitch', 'website', 'audit-link'] as const;

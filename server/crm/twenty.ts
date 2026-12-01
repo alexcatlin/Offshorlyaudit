@@ -39,6 +39,7 @@ export interface TwentyPerson {
 
 export interface TwentyClient {
   findPersonByEmail(email: string): Promise<TwentyPerson | null>;
+  findPersonByEmailLike(pattern: string, accept: (primary: string) => boolean): Promise<TwentyPerson | null>;
   createPerson(p: { firstName: string; lastName: string; email: string; companyId?: string }): Promise<string>;
   updatePerson(id: string, patch: { firstName?: string; lastName?: string; companyId?: string }): Promise<void>;
   findCompanyByDomain(domain: string): Promise<string | null>;
@@ -131,27 +132,30 @@ export const createTwentyClient = (opts: TwentyClientOptions): TwentyClient => {
     return id;
   };
 
+  const findPerson = async (filterValue: string, accept: (primary: string) => boolean, limit: string): Promise<TwentyPerson | null> => {
+    // ilike = case-insensitive (contacts added by hand may be "Jo@Acme.com"); `_` and `%`
+    // act as wildcards there. Twenty's filter syntax documents no escape for them, so the
+    // match is confirmed exactly here, with room for a few wildcard near-misses.
+    const r = await call('find person', 'GET', 'people', {
+      filter: `emails.primaryEmail[ilike]:${quoted(filterValue)}`,
+      limit,
+      depth: '0',
+    });
+    const p = listOf(r, 'people').find((x) => {
+      const primary = isObj(x.emails) ? x.emails.primaryEmail : undefined;
+      return typeof primary === 'string' && accept(primary.trim().toLowerCase());
+    });
+    if (!p || typeof p.id !== 'string') return null;
+    const name = isObj(p.name) ? p.name : {};
+    const hasName = [name.firstName, name.lastName].some((v) => typeof v === 'string' && v.trim() !== '');
+    const companyId = typeof p.companyId === 'string' && p.companyId ? p.companyId : null;
+    return { id: p.id, hasName, companyId };
+  };
+
   return {
-    async findPersonByEmail(email) {
-      // ilike = case-insensitive (contacts added by hand may be "Jo@Acme.com"); `_` and `%`
-      // act as wildcards there. Twenty's filter syntax documents no escape for them, so the
-      // match is confirmed exactly here, with room for a few wildcard near-misses.
-      const want = email.toLowerCase();
-      const r = await call('find person', 'GET', 'people', {
-        filter: `emails.primaryEmail[ilike]:${quoted(email)}`,
-        limit: '10',
-        depth: '0',
-      });
-      const p = listOf(r, 'people').find((x) => {
-        const primary = isObj(x.emails) ? x.emails.primaryEmail : undefined;
-        return typeof primary === 'string' && primary.trim().toLowerCase() === want;
-      });
-      if (!p || typeof p.id !== 'string') return null;
-      const name = isObj(p.name) ? p.name : {};
-      const hasName = [name.firstName, name.lastName].some((v) => typeof v === 'string' && v.trim() !== '');
-      const companyId = typeof p.companyId === 'string' && p.companyId ? p.companyId : null;
-      return { id: p.id, hasName, companyId };
-    },
+    findPersonByEmail: (email) => findPerson(email, (p) => p === email.toLowerCase(), '10'),
+
+    findPersonByEmailLike: (pattern, accept) => findPerson(pattern, accept, '60'),
 
     async createPerson(p) {
       const r = await call('create person', 'POST', 'people', undefined, {

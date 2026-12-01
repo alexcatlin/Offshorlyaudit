@@ -9,13 +9,13 @@
 // Logs: {emailHash: <12 hex>, domain, step, status}. Never the email, never a Twenty body.
 import type { AiResult, BuyerFitResult } from '../../shared/types.js';
 import type { AiCostSummary } from '../ai/pricing.js';
-import { emailDomain, logHash } from '../lead/email.js';
+import { canonicalEmail, emailDomain, logHash, validEmail } from '../lead/email.js';
 import { isFreemailDomain } from '../lead/freemail.js';
 import type { AuditEntry } from '../routes/audit.js';
 import { buildNote } from './summary.js';
 import type { CrmLead } from './summary.js';
 import { TwentyError } from './twenty.js';
-import type { TwentyClient } from './twenty.js';
+import type { TwentyClient, TwentyPerson } from './twenty.js';
 
 export type { CrmLead } from './summary.js';
 
@@ -96,6 +96,17 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
   let running = false;
   let idle: (() => void)[] = [];
 
+  const sameMailbox = async (email: string): Promise<TwentyPerson | null> => {
+    const at = email.lastIndexOf('@');
+    const base = email.slice(0, at).split('+')[0];
+    if (at < 0 || !base) return null;
+    const want = canonicalEmail(email);
+    // ponytail: a failed tag-variant lookup is swallowed, same as today: a new Person
+    return client
+      .findPersonByEmailLike(`${base}%${email.slice(at)}`, (p) => validEmail(p) !== null && canonicalEmail(p) === want)
+      .catch(() => null);
+  };
+
   const step = async <T>(name: string, meta: Record<string, unknown>, fn: () => Promise<T>): Promise<T> => {
     for (let attempt = 0; ; attempt++) {
       try {
@@ -148,7 +159,7 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
     }
 
     const personId = await step('person', meta, async () => {
-      const found = await client.findPersonByEmail(lead.email);
+      const found = (await client.findPersonByEmail(lead.email)) ?? (await sameMailbox(lead.email));
       if (!found) {
         return client.createPerson({ ...splitName(lead.name), email: lead.email, ...(companyId ? { companyId } : {}) });
       }

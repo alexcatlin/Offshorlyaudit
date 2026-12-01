@@ -3,12 +3,13 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AuditStartResponse } from '../../shared/types.js';
 import { buildApp } from '../../server/app.js';
+import type { AppConfig, AppDeps } from '../../server/app.js';
 import type { FeedbackLine } from '../../server/feedback/store.js';
 import { MemoryFeedbackStore } from '../../server/feedback/store.js';
 import { MEASURES_COLUMNS, MEASURES_NOTE, measuresCsv } from '../../server/metrics/measures.js';
-import { MemoryMetricsStore } from '../../server/metrics/store.js';
+import { AUDIT_FAIL_REASONS, MemoryMetricsStore } from '../../server/metrics/store.js';
 import { MemoryReportStore } from '../../server/share/store.js';
-import { appConfig, appDeps, ORIGIN, siteRoutes } from './_appMock.js';
+import { appConfig, appDeps, auditDeps, ORIGIN, siteRoutes } from './_appMock.js';
 
 const TOKEN = 'T'.repeat(40);
 const AUTH = { authorization: `Bearer ${TOKEN}` };
@@ -191,5 +192,121 @@ describe('counting through the routes', () => {
     };
     app = await build(m);
     expect((await run(app, 'd@mail.example')).statusCode).toBe(200);
+  });
+});
+
+describe('failed audits through the routes', () => {
+  const routes = () => ({ ...siteRoutes('acme.example'), ...siteRoutes('other.example'), ...siteRoutes('slow.example', { delayMs: 300 }) });
+  const build = (metrics: MemoryMetricsStore, over: Partial<AppDeps> = {}, config: Partial<AppConfig> = {}) => {
+    const { calls: _c, ...audit } = auditDeps(routes());
+    return buildApp({ ...appDeps({}, routes()), audit, metrics, config: appConfig({ rateLimitHourly: 100, rateLimitDaily: 1000, ...config }), ...over });
+  };
+  const post = (a: FastifyInstance, payload: Record<string, unknown>, headers: Record<string, string> = ORIGIN) =>
+    a.inject({ method: 'POST', url: '/api/audit', headers, payload });
+  const failed = (m: MemoryMetricsStore): Record<string, number> =>
+    Object.fromEntries(
+      Object.entries(m.range('2000-01-01', '2100-01-01').get(new Date().toISOString().slice(0, 10)) ?? {}).filter(([k]) => k.startsWith('audit_failed.')),
+    );
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it('counts one failure per reason, and nothing on a 200', async () => {
+    const m = new MemoryMetricsStore();
+    app = await build(m);
+    expect((await post(app, { email: 'a@mail.example' })).statusCode).toBe(400);
+    expect((await post(app, { url: 'http://[', email: 'a@mail.example' })).statusCode).toBe(422);
+    expect((await post(app, { url: 'acme.example', email: 'nope' })).statusCode).toBe(400);
+    expect((await post(app, { url: 'http://127.0.0.1', email: 'a@mail.example' })).json().code).toBe('site_not_found');
+    expect((await post(app, { url: 'nowhere.example', email: 'a@mail.example' })).json().code).toBe('site_unreadable');
+    expect((await post(app, { url: 'acme.example', email: 'a@mail.example' })).statusCode).toBe(200);
+    expect((await post(app, { url: 'other.example', email: 'a@mail.example' })).statusCode).toBe(409);
+    expect(failed(m)).toEqual({
+      'audit_failed.bad_request': 1,
+      'audit_failed.bad_url': 1,
+      'audit_failed.email_invalid': 1,
+      'audit_failed.site_not_found': 1,
+      'audit_failed.site_unreadable': 1,
+      'audit_failed.email_used': 1,
+    });
+  });
+
+  it('counts rate_limited, and the same email on two sites at once as busy', async () => {
+    const m = new MemoryMetricsStore();
+    app = await build(m, {}, { rateLimitHourly: 2 });
+    const slow = post(app, { url: 'slow.example', email: 'a@mail.example' });
+    await sleep(50);
+    expect((await post(app, { url: 'acme.example', email: 'a@mail.example' })).statusCode).toBe(503);
+    expect((await post(app, { url: 'acme.example', email: 'b@mail.example' })).statusCode).toBe(429);
+    expect((await slow).statusCode).toBe(200);
+    expect(failed(m)).toEqual({ 'audit_failed.busy': 1, 'audit_failed.rate_limited': 1 });
+  });
+
+  it('counts busy when every audit slot is taken', async () => {
+    const m = new MemoryMetricsStore();
+    app = await build(m, {}, { maxConcurrentAudits: 1 });
+    const slow = post(app, { url: 'slow.example', email: 'a@mail.example' });
+    await sleep(50);
+    expect((await post(app, { url: 'acme.example', email: 'b@mail.example' })).statusCode).toBe(503);
+    await slow;
+    expect(failed(m)).toEqual({ 'audit_failed.busy': 1 });
+  });
+
+  it('counts server_error, but not for staff once past the allow-list check', async () => {
+    const m = new MemoryMetricsStore();
+    app = await build(m, { runAudit: async () => Promise.reject(new Error('boom')) });
+    expect((await post(app, { url: 'acme.example', email: 'a@mail.example' })).statusCode).toBe(500);
+    expect((await post(app, { url: 'acme.example', email: 'someone@offshorly.com' })).statusCode).toBe(500);
+    expect(failed(m)).toEqual({ 'audit_failed.server_error': 1 });
+  });
+
+  it('a foreign origin is not counted', async () => {
+    const m = new MemoryMetricsStore();
+    app = await build(m);
+    expect((await post(app, { url: 'acme.example', email: 'a@mail.example' }, { origin: 'https://evil.example' })).statusCode).toBe(403);
+    expect(failed(m)).toEqual({});
+  });
+
+  it('a throwing metrics store leaves every error status unchanged', async () => {
+    const m = new MemoryMetricsStore();
+    m.inc = () => {
+      throw new Error('disk gone');
+    };
+    app = await build(m, { runAudit: async () => Promise.reject(new Error('boom')) });
+    const cases: [Record<string, unknown>, number][] = [
+      [{ email: 'a@mail.example' }, 400],
+      [{ url: 'http://[', email: 'a@mail.example' }, 422],
+      [{ url: 'acme.example', email: 'nope' }, 400],
+      [{ url: 'acme.example', email: 'a@mail.example' }, 500],
+    ];
+    for (const [payload, status] of cases) expect((await post(app, payload)).statusCode, JSON.stringify(payload)).toBe(status);
+  });
+});
+
+describe('measuresCsv form and failure columns', () => {
+  const m = new MemoryMetricsStore({ now: () => Date.parse('2026-11-24T10:00:00Z') });
+  m.inc('form_view', 8);
+  m.inc('audit_run', 2);
+  m.inc('audit_failed.bad_url', 1);
+  m.inc('audit_failed.busy', 2);
+  const out = parse(measuresCsv(m.range('2026-11-23', '2026-11-24'), [], '2026-11-23', '2026-11-24'));
+
+  it('appends form_views, form_to_audit_rate, audits_failed and failed_<reason> at the end, in order', () => {
+    expect(out.head.slice(-12)).toEqual([
+      'form_views',
+      'form_to_audit_rate',
+      'audits_failed',
+      ...AUDIT_FAIL_REASONS.map((r) => `failed_${r}`),
+    ]);
+  });
+
+  it('sums failures, leaves the rate blank without form views, and totals', () => {
+    expect(out.rows[0]!.form_to_audit_rate).toBe('');
+    expect(out.rows[1]!.form_views).toBe('8');
+    expect(out.rows[1]!.form_to_audit_rate).toBe('0.25');
+    expect(out.rows[1]!.audits_failed).toBe('3');
+    expect(out.rows[1]!.failed_bad_url).toBe('1');
+    expect(out.rows[1]!.failed_busy).toBe('2');
+    expect(out.rows[2]!.date).toBe('TOTAL');
+    expect(out.rows[2]!.audits_failed).toBe('3');
+    expect(out.rows[2]!.form_to_audit_rate).toBe('0.25');
   });
 });

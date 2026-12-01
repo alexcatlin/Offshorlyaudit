@@ -65,6 +65,17 @@ describe('track', () => {
     expect(calls).toEqual([{ path: '/api/event', body: { event: 'cta_click', placement: 'blocked' } }]);
   });
 
+  it('form_view sends the bare event under any context, with keepalive', async () => {
+    const { setTrackContext, track } = await load();
+    for (const ctx of [null, { session: 'S'.repeat(22) }, { shared: true as const }]) {
+      setTrackContext(ctx);
+      track('form_view');
+    }
+    await flush();
+    expect(calls).toEqual(Array(3).fill({ path: '/api/event', body: { event: 'form_view' } }));
+    expect(keepalives).toEqual([true, true, true]);
+  });
+
   it('with no context a report click sends nothing', async () => {
     const { setTrackContext, track } = await load();
     setTrackContext(null);

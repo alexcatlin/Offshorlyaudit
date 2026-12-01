@@ -3,7 +3,7 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COUNTER_NAMES, createMetricsStore, FileMetricsStore, MemoryMetricsStore } from '../../server/metrics/store.js';
+import { AUDIT_FAIL_REASONS, COUNTER_NAMES, createMetricsStore, FileMetricsStore, MemoryMetricsStore } from '../../server/metrics/store.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const T0 = Date.parse('2026-11-24T10:00:00Z');
@@ -53,6 +53,15 @@ describe('MemoryMetricsStore', () => {
       expect(COUNTER_NAMES).toContain(n);
     }
   });
+
+  it('has form_view and one audit_failed counter per reason, and ignores any other reason', () => {
+    expect(COUNTER_NAMES).toContain('form_view');
+    expect(AUDIT_FAIL_REASONS).toHaveLength(9);
+    for (const r of AUDIT_FAIL_REASONS) expect(COUNTER_NAMES).toContain(`audit_failed.${r}`);
+    const s = new MemoryMetricsStore({ now: () => T0 });
+    s.inc('audit_failed.nope');
+    expect(s.range('2026-11-24', '2026-11-24').size).toBe(0);
+  });
 });
 
 describe('FileMetricsStore', () => {
@@ -95,7 +104,7 @@ describe('FileMetricsStore', () => {
       JSON.stringify({
         v: 1,
         days: {
-          '2026-11-24': { audit_run: 2, 'x@y.z': 5, report_view: -1 },
+          '2026-11-24': { audit_run: 2, 'x@y.z': 5, report_view: -1, 'audit_failed.nope': 3 },
           '2024-01-01': { audit_run: 9 },
           'not-a-day': { audit_run: 1 },
         },

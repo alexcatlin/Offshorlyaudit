@@ -57,6 +57,14 @@ describe('POST /api/event', () => {
     expect(d['click.direct.blocked']).toBe(1);
   });
 
+  it('counts every form_view, with no session or placement', async () => {
+    const m = new MemoryMetricsStore();
+    app = await build(m);
+    expect((await post(app, { event: 'form_view' })).statusCode).toBe(204);
+    expect((await post(app, { event: 'form_view' })).statusCode).toBe(204);
+    expect(today(m).form_view).toBe(2);
+  });
+
   it('staff (allow-listed) sessions are accepted but not counted', async () => {
     const m = new MemoryMetricsStore();
     app = await build(m);
@@ -84,10 +92,14 @@ describe('POST /api/event', () => {
       { event: 'cta_click', placement: 'audit-link' },
       { event: 'cta_click', placement: 'ai', shared: false },
       { event: 'cta_click', placement: 'ai', session: 42 },
+      { event: 'form_view', placement: 'ai' },
+      { event: 'form_view', session: s },
+      { event: 'form_view', shared: true },
+      { event: 'form_view', shared: false },
     ];
     for (const payload of cases) expect((await post(app, payload)).statusCode, JSON.stringify(payload)).toBe(400);
     // Only the audit that made the session is counted; no event from a rejected body.
-    expect(Object.keys(today(m)).filter((k) => k.startsWith('click.') || k === 'report_view')).toEqual([]);
+    expect(Object.keys(today(m)).filter((k) => k.startsWith('click.') || k === 'report_view' || k === 'form_view')).toEqual([]);
   });
 
   it('410 for an unknown or expired session', async () => {
@@ -130,6 +142,7 @@ describe('POST /api/event', () => {
     const s = await session(app, email);
     await post(app, { event: 'cta_click', placement: 'ai', session: s });
     await post(app, { event: 'report_view', session: s });
+    await post(app, { event: 'form_view' });
     const dump = JSON.stringify([...m.range('2000-01-01', '2100-01-01')]);
     expect(dump).not.toContain(s);
     expect(dump).not.toContain(email);

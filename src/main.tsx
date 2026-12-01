@@ -7,6 +7,7 @@ import '@fontsource/urbanist/latin-600.css';
 import './styles/tokens.css';
 import './styles/widget.css';
 import { App } from './App.js';
+import { track } from './api.js';
 import { isEmbedded, startResizeReporting } from './embed/resize.js';
 import { PrintApp } from './print/PrintApp.js';
 import { SharedApp } from './shared/SharedApp.js';
@@ -36,5 +37,6 @@ if (root) {
   } else {
     render(<App embedded={embedded} devAutorun={devAutorun} />, root);
     startResizeReporting();
+    track('form_view');
   }
 }

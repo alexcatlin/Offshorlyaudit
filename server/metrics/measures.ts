@@ -4,6 +4,7 @@
 // average of daily rates. A rate with no denominator is a blank cell.
 import { csvCell, latestVotes } from '../feedback/store.js';
 import type { FeedbackLine } from '../feedback/store.js';
+import { AUDIT_FAIL_REASONS } from './store.js';
 import type { DayCounts } from './store.js';
 
 export const MEASURES_COLUMNS = [
@@ -32,6 +33,10 @@ export const MEASURES_COLUMNS = [
   'thumbs_up',
   'thumbs_down',
   'thumbs_up_rate',
+  'form_views',
+  'form_to_audit_rate',
+  'audits_failed',
+  ...AUDIT_FAIL_REASONS.map((r) => `failed_${r}`),
 ] as const;
 
 export const MEASURES_NOTE = 'Call booked is not measured here';
@@ -84,6 +89,10 @@ const row = (label: string, c: DayCounts | Sums, up: number, down: number): (str
     up,
     down,
     rate(up, up + down),
+    get(c, 'form_view'),
+    rate(get(c, 'audit_run'), get(c, 'form_view')),
+    AUDIT_FAIL_REASONS.reduce((n, r) => n + get(c, `audit_failed.${r}`), 0),
+    ...AUDIT_FAIL_REASONS.map((r) => get(c, `audit_failed.${r}`)),
   ];
 };
 
