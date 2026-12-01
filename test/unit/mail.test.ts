@@ -90,12 +90,18 @@ describe('reportEmail', () => {
     expect(html).not.toContain("one-off email");
   });
 
-  it('fonts: Google Fonts link with preconnects and the MSO Arial override', () => {
-    const html = buildReportEmail(input()).html;
-    expect(html).toContain('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
-    expect(html).toContain(
-      '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Urbanist:wght@500;600;700&amp;display=swap" rel="stylesheet">',
-    );
+  it('fonts: self-hosted @font-face on PUBLIC_ORIGIN, never Google; MSO Arial override', () => {
+    const html = buildReportEmail(input({ fontOrigin: 'https://audit.example' })).html;
+    expect(html).not.toMatch(/googleapis|gstatic|<link /);
+    for (const f of ['inter-latin-400', 'inter-latin-500', 'inter-latin-600', 'urbanist-latin-500', 'urbanist-latin-600', 'urbanist-latin-700']) {
+      expect(html).toContain(`src:url('https://audit.example/fonts/${f}-normal.woff2') format('woff2')`);
+    }
+    expect(html.match(/@font-face/g)).toHaveLength(6);
+    expect(html.match(/url\('([^']+)'\)/g)?.every((u) => u.startsWith("url('https://audit.example/fonts/"))).toBe(true);
+    // No origin, or not https: no @font-face at all (never a relative URL); stacks fall back to Arial.
+    for (const fontOrigin of [undefined, null, 'http://audit.example', "https://x.test');x"]) {
+      expect(buildReportEmail(input({ fontOrigin })).html).not.toMatch(/@font-face|url\(/);
+    }
     expect(html).toContain('<!--[if mso]><style>body,table,td,p,div,span,a,h1,h2,h3{font-family:Arial,Helvetica,sans-serif !important}</style><![endif]-->');
     expect(html).toContain("font-family:'Urbanist',Arial,Helvetica,sans-serif");
     expect(html).not.toContain("'Urbanist','Inter'");
@@ -161,15 +167,12 @@ describe('reportEmail', () => {
     }
   });
 
-  it('no images, no tracking, no src or url(; only the Google Fonts hosts are remote', () => {
+  it('no images, no tracking, no src or url(, no <link>; only the share and booking hosts are linked', () => {
     const e = buildReportEmail(input({ bookingUrl: BOOKING }));
-    expect(e.html).not.toMatch(/<img|<script|pixel|@import|url\(|src=/i);
+    expect(e.html).not.toMatch(/<img|<script|pixel|@import|url\(|src=|<link /i);
     expect(e.html.replaceAll(BOOKING_ESCAPED, '')).not.toMatch(/utm_/);
-    expect(e.html.match(/<link /g)).toHaveLength(3);
-    const hosts = [...e.html.matchAll(/<link [^>]*href="(https?:\/\/[^"/]+)/g)].map((m) => m[1]);
-    expect(new Set(hosts)).toEqual(new Set(['https://fonts.googleapis.com', 'https://fonts.gstatic.com']));
     const hrefs = [...e.html.matchAll(/(?:href|src)="(https?:[^"]+)"/g)].map((m) => new URL(m[1]!.replaceAll('&amp;', '&')).host);
-    expect(new Set(hrefs)).toEqual(new Set(['fonts.googleapis.com', 'fonts.gstatic.com', 'audit.example', 'cal.com']));
+    expect(new Set(hrefs)).toEqual(new Set(['audit.example', 'cal.com']));
   });
 
   it('booking card only with a bookingUrl; dark with gradient strip, on-dark button, CTA label', () => {

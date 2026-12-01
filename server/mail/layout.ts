@@ -22,7 +22,25 @@ export const C = {
 export const FONT = "'Urbanist',Arial,Helvetica,sans-serif";
 export const BODY_FONT = "'Inter',Arial,Helvetica,sans-serif";
 
-export const FONTS_HREF = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Urbanist:wght@500;600;700&amp;display=swap';
+// Self-hosted from public/fonts (copied from @fontsource, OFL). Served by the app, never a third party.
+const FONT_FACES: ReadonlyArray<readonly [family: string, weight: number, file: string]> = [
+  ['Inter', 400, 'inter-latin-400-normal'],
+  ['Inter', 500, 'inter-latin-500-normal'],
+  ['Inter', 600, 'inter-latin-600-normal'],
+  ['Urbanist', 500, 'urbanist-latin-500-normal'],
+  ['Urbanist', 600, 'urbanist-latin-600-normal'],
+  ['Urbanist', 700, 'urbanist-latin-700-normal'],
+];
+
+/** @font-face rules on the app's own https origin; nothing without one (stacks fall back to Arial). */
+export const fontFaceHtml = (origin: string | null | undefined): string => {
+  if (!origin || !/^https:\/\/[a-z0-9.-]+(:\d{1,5})?$/i.test(origin)) return '';
+  const rules = FONT_FACES.map(
+    ([family, weight, file]) =>
+      `@font-face{font-family:'${family}';font-style:normal;font-weight:${weight};font-display:swap;src:url('${origin}/fonts/${file}.woff2') format('woff2')}`,
+  );
+  return `<style>${rules.join('')}</style>`;
+};
 
 export const oneLine = (s: string, max?: number): string => {
   const t = s.replace(/[\x00-\x08\x0e-\x1f\x7f-\x9f\s]+/g, ' ').trim();
@@ -201,17 +219,18 @@ export interface ShellInput {
   tag: string;
   blocks: string[];
   footer: string;
+  /** The app's public https origin, for the self-hosted fonts. */
+  fontOrigin?: string | null;
 }
 
 const PREHEADER_PAD = '&zwnj;&nbsp;'.repeat(30);
 
-export const shellHtml = ({ title, preheader, tag, blocks, footer }: ShellInput): string =>
+export const shellHtml = ({ title, preheader, tag, blocks, footer, fontOrigin }: ShellInput): string =>
   [
     '<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
     '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">',
     `<title>${e(title)}</title>`,
-    '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
-    `<link href="${FONTS_HREF}" rel="stylesheet">`,
+    fontFaceHtml(fontOrigin),
     '<!--[if mso]><style>body,table,td,p,div,span,a,h1,h2,h3{font-family:Arial,Helvetica,sans-serif !important}</style><![endif]-->',
     '</head>',
     `<body style="margin:0;padding:0;background:${C.tint};-webkit-text-size-adjust:100%">`,

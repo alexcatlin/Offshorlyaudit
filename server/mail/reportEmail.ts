@@ -22,6 +22,8 @@ export interface ReportEmailInput {
   footerLine: string;
   /** The tagged booking link. Pass it only for a visitor who opted in to offers; absent = no booking line. */
   bookingUrl?: string;
+  /** PUBLIC_ORIGIN, for the self-hosted fonts. */
+  fontOrigin?: string | null;
 }
 
 export interface ReportEmail {
@@ -148,6 +150,7 @@ export const buildReportEmail = (input: ReportEmailInput): ReportEmail => {
     tag: 'Website audit',
     blocks: [mainBlock(input, ctx), ...(bookingCard ? [bookingCard] : [])],
     footer: footerHtml(ctx.footer, FOOTER_NOTE),
+    fontOrigin: input.fontOrigin ?? null,
   });
   return { subject, text: textPart(input, ctx), html };
 };

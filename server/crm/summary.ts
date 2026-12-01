@@ -10,7 +10,7 @@ export interface CrmLead {
   marketingOptIn: boolean;
   /** ISO time the visitor submitted the form. */
   consentAt: string;
-  noticeVersion: 'v1';
+  noticeVersion: 'v2';
   /** The gate key (HMAC); only its prefix is ever logged. */
   emailHash: string;
   /** Allow-listed (staff/testing) address: the title is prefixed "[Test] ". */

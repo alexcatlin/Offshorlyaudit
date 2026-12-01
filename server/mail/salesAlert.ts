@@ -19,6 +19,7 @@ export interface SalesAlertInput {
   buyerFit: BuyerFitResult | null;
   ai: AiResult | null;
   request?: AuditRequest;
+  fontOrigin?: string | null;
 }
 
 const ideaTitles = (ai: AiResult | null): string[] | null =>
@@ -205,6 +206,7 @@ export const buildSalesAlert = (input: SalesAlertInput): { subject: string; text
     tag: 'Sales alert',
     blocks: [identityHtml(c), scoresHtml(c), ...(business ? [business] : []), ...(fixCard ? [fixCard] : []), aiCardHtml(c)],
     footer: footerHtml('Offshorly website audit', INTERNAL_NOTE),
+    fontOrigin: input.fontOrigin ?? null,
   });
   return { subject, text: textPart(c), html };
 };
@@ -223,6 +225,8 @@ export interface SalesAlertOptions {
   log: AlertLog;
   resultWaitMs?: number;
   now?: () => number;
+  /** PUBLIC_ORIGIN, for the self-hosted fonts. */
+  fontOrigin?: string | null;
 }
 
 export const createSalesAlert = (opts: SalesAlertOptions): SalesAlert => {
@@ -245,17 +249,22 @@ export const createSalesAlert = (opts: SalesAlertOptions): SalesAlert => {
         const waitMs = opts.resultWaitMs ?? CRM_RESULT_WAIT_MS;
         const [buyerFit, ai] = await Promise.all([wait(entry.buyerFit, waitMs), wait(entry.ai, waitMs)]);
         if (opts.daily.used >= cap || !opts.daily.tryTake()) {
+          seen.delete(key); // not sent: a later audit by the same lead may alert
           opts.log('warn', 'sales_alert', { ...meta, status: 'daily_cap' });
           return;
         }
-        const msg = buildSalesAlert({ lead, report: entry.report, buyerFit, ai, ...(entry.request ? { request: entry.request } : {}) });
+        const msg = buildSalesAlert({ lead, report: entry.report, buyerFit, ai, fontOrigin: opts.fontOrigin ?? null, ...(entry.request ? { request: entry.request } : {}) });
         const result = await opts.mailer.send({
           to: opts.to,
           ...msg,
           idempotencyKey: createHash('sha256').update(`sales-alert:${lead.emailHash}|${entry.report.domain}`).digest('hex'),
         });
+        if (!result.ok) seen.delete(key);
         opts.log(result.ok ? 'info' : 'warn', 'sales_alert', { ...meta, status: result.ok ? 'sent' : 'failed', ...(result.ok ? {} : { providerStatus: result.status }) });
-      })().catch((err: unknown) => opts.log('error', 'sales_alert', { ...meta, status: err instanceof Error ? err.name : 'error' }));
+      })().catch((err: unknown) => {
+        seen.delete(key);
+        opts.log('error', 'sales_alert', { ...meta, status: err instanceof Error ? err.name : 'error' });
+      });
     },
   };
 };

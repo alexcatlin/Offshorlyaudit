@@ -150,6 +150,7 @@ const salesAlertFor = (app: FastifyInstance, deps: AppDeps, daily: DailyCounter,
     dailyMax: config.mailDailyMax,
     log: (level, msg, extra) => app.log[level](extra, msg),
     now,
+    fontOrigin: config.publicOrigin,
     ...(deps.salesAlertWaitMs !== undefined ? { resultWaitMs: deps.salesAlertWaitMs } : {}),
   });
 };

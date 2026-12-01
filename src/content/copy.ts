@@ -239,7 +239,7 @@ export const COPY = {
     nameLabel: 'Your name',
     namePlaceholder: 'For example: Sam Taylor',
     leadNotice:
-      "We'll add your email, the site you audit, your answers and its results to Offshorly's CRM so we can follow up about this audit. One free audit per email.",
+      "We'll add your email, the site you audit, your answers and its results to Offshorly's CRM and sales team so we can follow up about this audit. One free audit per email.",
     marketingOptIn: 'Email me occasional ideas and offers from Offshorly. You can unsubscribe at any time.',
     submit: 'Run my free audit',
     privacyNotice:

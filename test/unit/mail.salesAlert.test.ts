@@ -42,7 +42,7 @@ const lead = (over: Partial<CrmLead> = {}): CrmLead => ({
   name: NAME,
   marketingOptIn: false,
   consentAt: '2026-11-20T10:00:00.000Z',
-  noticeVersion: 'v1',
+  noticeVersion: 'v2',
   emailHash: HASH,
   test: false,
   ...over,
@@ -260,13 +260,15 @@ describe('buildSalesAlert', () => {
     expect(build({ ai: none }).html).toContain('>None found.</p>');
   });
 
-  it('footer: two lines; fonts link; no negative margins; no remote resources beyond Google Fonts', () => {
+  it('footer: two lines; self-hosted fonts only; no negative margins; no remote resources', () => {
     const m = build({ lead: OPT(), request: REQ });
     expect(m.html).toContain('>Offshorly website audit</span><br>Internal sales alert. It contains a lead&#39;s personal details, so keep it within the sales team.</p>');
     expect(m.html).not.toMatch(/margin:-/);
-    expect(m.html).toContain('<link href="https://fonts.googleapis.com/css2?');
-    expect(m.html).not.toMatch(/<img|<script|url\(|src=|pixel|utm_/i);
-    expect(m.html.match(/<link /g)).toHaveLength(3);
+    expect(m.html).not.toMatch(/<img|<script|url\(|src=|pixel|utm_|<link |googleapis|gstatic/i);
+    const withFonts = build({ lead: OPT(), request: REQ, fontOrigin: 'https://audit.example' }).html;
+    expect(withFonts.match(/@font-face/g)).toHaveLength(6);
+    expect(withFonts).toContain("src:url('https://audit.example/fonts/urbanist-latin-700-normal.woff2') format('woff2')");
+    expect(withFonts).not.toMatch(/googleapis|gstatic|<link /);
     expect(m.html).toContain('<!--[if mso]><style>body,table,td,p,div,span,a,h1,h2,h3{font-family:Arial,Helvetica,sans-serif !important}</style><![endif]-->');
   });
 
@@ -372,6 +374,11 @@ describe('createSalesAlert', () => {
     expect(h.sent).toHaveLength(3);
     expect(h.daily.used).toBe(3);
     expect(h.logs.at(-1)).toMatchObject({ level: 'warn', msg: 'sales_alert', extra: { status: 'daily_cap' } });
+    // A capped alert does not hold the dedupe slot: once budget frees up, the same lead alerts.
+    h.daily.refund();
+    h.alert.notify(lead({ emailHash: '4'.repeat(32) }), entry());
+    await h.flush();
+    expect(h.sent).toHaveLength(4);
   });
 
   it('provider failure → warn log with providerStatus, never the address', async () => {
@@ -381,14 +388,23 @@ describe('createSalesAlert', () => {
     expect(h.logs).toHaveLength(1);
     expect(h.logs[0]).toMatchObject({ level: 'warn', extra: { status: 'failed', providerStatus: 503 } });
     expect(JSON.stringify(h.logs)).not.toContain('@');
+    // A failed alert does not hold the dedupe slot: the next audit by the same lead retries.
+    h.alert.notify(lead(), entry());
+    await h.flush();
+    expect(h.sent).toHaveLength(2);
   });
 
-  it('mailer throws → error log, no unhandled rejection', async () => {
-    const h = harness({ throws: true });
+  it('mailer throws → error log, no unhandled rejection; a later audit retries', async () => {
+    const over = { throws: true };
+    const h = harness(over);
     h.alert.notify(lead(), entry());
     await h.flush();
     expect(h.logs).toHaveLength(1);
     expect(h.logs[0]).toMatchObject({ level: 'error', extra: { status: 'Error' } });
+    over.throws = false;
+    h.alert.notify(lead(), entry());
+    await h.flush();
+    expect(h.sent).toHaveLength(1);
   });
 
   it('logs never contain the email or name', async () => {

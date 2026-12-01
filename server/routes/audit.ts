@@ -84,7 +84,7 @@ class BusyError extends Error {}
 
 const BUSY_MESSAGE = 'Too many audits are running. Please try again in a minute.';
 
-export const NOTICE_VERSION = 'v1' as const;
+export const NOTICE_VERSION = 'v2' as const;
 
 /** The validated POST body, split: runAudit only ever sees `audit`. */
 export type StartBody = { ok: true; audit: AuditRequest; lead: LeadFields } | { ok: false; code: 'bad_request' | 'email_invalid'; error: string };

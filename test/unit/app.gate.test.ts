@@ -240,7 +240,7 @@ describe('CRM hand-off', () => {
       email: 'jo.bloggs+x@acme.example',
       name: 'Jo Bloggs',
       marketingOptIn: true,
-      noticeVersion: 'v1',
+      noticeVersion: 'v2',
       test: false,
       emailHash: keyOf('jo.bloggs@acme.example'),
     });

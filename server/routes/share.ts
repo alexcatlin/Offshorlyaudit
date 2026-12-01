@@ -205,6 +205,7 @@ export const registerShareRoutes = (app: FastifyInstance, deps: ShareRouteDeps):
           url: created.url,
           expiresAt: created.expiresAt,
           footerLine: mail.footerLine,
+          fontOrigin: deps.publicOrigin,
           // PECR: a booking offer only for a visitor who ticked "ideas and offers".
           ...(session.marketingOptIn ? { bookingUrl: bookingUrl('report-email', 'email') } : {}),
         });
