@@ -149,6 +149,7 @@ describe('security checks', () => {
       ['script-src https:', /any site/],
       ["script-src 'self' data:", /data: URLs/],
       ['script-src https://*', /any site/],
+      ['script-src https://*/js/', /any site/],
       ["default-src 'self'; script-src *", /any site/],
       ['upgrade-insecure-requests', /does not restrict scripts/],
       ["frame-ancestors 'self'", /does not restrict scripts/],
@@ -162,12 +163,20 @@ describe('security checks', () => {
     expect(checkCsp({}, meta("default-src 'self'"))).toMatchObject({ status: 'pass', detail: expect.stringMatching(/page's Content-Security-Policy tag/) });
     expect(checkCsp({}, `<head><!-- ${meta("default-src 'self'")} --></head>`).status).toBe('fail');
     expect(checkCsp({}, meta("script-src 'unsafe-inline'")).status).toBe('warn');
+    expect(checkCsp({}, `<head><meta http-equiv="Content-Security-Policy" content="script-src *"><meta http-equiv="content-security-policy" content="script-src 'self'"></head>`).status).toBe('pass');
   });
 
   it('csp: header and meta tag are both enforced', () => {
     expect(checkCsp({ 'content-security-policy': "frame-ancestors 'self'" }, meta("script-src 'self'"))).toMatchObject({
       status: 'pass',
       detail: expect.stringMatching(/^Content-Security-Policy limits/),
+    });
+  });
+
+  it('csp: warn reason comes from the policy that sets a script rule', () => {
+    expect(checkCsp({ 'content-security-policy': "frame-ancestors 'self'" }, meta("script-src 'self' 'unsafe-inline'"))).toMatchObject({
+      status: 'warn',
+      detail: expect.stringMatching(/inline/),
     });
   });
 
@@ -192,6 +201,7 @@ describe('security checks', () => {
   it('frame: X-Frame-Options values', () => {
     expect(checkFrame({ 'x-frame-options': 'DENY' }).status).toBe('pass');
     expect(checkFrame({ 'x-frame-options': 'SAMEORIGIN' }).status).toBe('pass');
+    expect(checkFrame({ 'x-frame-options': 'SAMEORIGIN, SAMEORIGIN' }).status).toBe('pass');
     expect(checkFrame({ 'x-frame-options': 'ALLOWALL' }).status).toBe('fail');
     expect(checkFrame({ 'x-frame-options': 'ALLOW-FROM https://deny.example' }).status).toBe('fail');
   });

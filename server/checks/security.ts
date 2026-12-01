@@ -37,7 +37,8 @@ export const checkHsts = (headers: Record<string, string>, https: boolean): Chec
   return { id: 'sec-hsts', status: 'pass', detail: 'Strict-Transport-Security header is set.' };
 };
 
-const ANY_HOST = /^(?:https?:|(?:https?:\/\/)?\*(?::(?:\d+|\*))?\/?)$/;
+// Source that matches any host: a bare scheme, or * with optional scheme, port and path.
+const anyHost = (x: string): boolean => /^https?:$/.test(x) || /^(?:https?:\/\/)?\*(?::[\d*]+)?(?:\/.*)?$/.test(x);
 
 const cspPolicies = (v: string): Map<string, string[]>[] =>
   v.split(',').map((p) => {
@@ -49,13 +50,15 @@ const cspPolicies = (v: string): Map<string, string[]>[] =>
     return m;
   });
 
+const NO_SCRIPT_RULE = 'does not restrict scripts (no script-src or default-src)';
+
 const scriptWeakness = (p: Map<string, string[]>): string | null => {
   const s = p.get('script-src') ?? p.get('default-src');
-  if (!s) return 'does not restrict scripts (no script-src or default-src)';
+  if (!s) return NO_SCRIPT_RULE;
   const strictDynamic = s.includes("'strict-dynamic'");
   const nonceOrHash = s.some((x) => /^'(nonce|sha256|sha384|sha512)-/.test(x));
   if (s.includes("'unsafe-inline'") && !nonceOrHash && !strictDynamic) return "allows inline scripts ('unsafe-inline')";
-  if (!strictDynamic && s.some((x) => ANY_HOST.test(x))) {
+  if (!strictDynamic && s.some(anyHost)) {
     return 'lets scripts load from any site (a wildcard such as * or https:)';
   }
   if (!strictDynamic && s.includes('data:')) return 'allows scripts from data: URLs';
@@ -65,10 +68,10 @@ const scriptWeakness = (p: Map<string, string[]>): string | null => {
 
 export const checkCsp = (headers: Record<string, string>, html: string): CheckResult => {
   const header = headers['content-security-policy'];
-  const metaCsp = findTags(stripComments(headOf(html)), 'meta').find(
-    (a) => (a['http-equiv'] ?? '').toLowerCase() === 'content-security-policy' && a.content,
-  )?.content;
-  const value = [header, metaCsp].filter(Boolean).join(',');
+  const metaCsp = findTags(stripComments(headOf(html)), 'meta')
+    .filter((a) => (a['http-equiv'] ?? '').toLowerCase() === 'content-security-policy' && a.content)
+    .map((a) => a.content);
+  const value = [header, ...metaCsp].filter(Boolean).join(',');
   if (!value) {
     return {
       id: 'sec-csp',
@@ -80,9 +83,9 @@ export const checkCsp = (headers: Record<string, string>, html: string): CheckRe
   }
   const what = header ? 'Content-Security-Policy' : "The page's Content-Security-Policy tag";
   const reasons = cspPolicies(value).map(scriptWeakness);
-  return reasons.includes(null)
-    ? { id: 'sec-csp', status: 'pass', detail: `${what} limits where scripts can run from.` }
-    : { id: 'sec-csp', status: 'warn', detail: `${what} is set but ${reasons[0]}.` };
+  if (reasons.includes(null)) return { id: 'sec-csp', status: 'pass', detail: `${what} limits where scripts can run from.` };
+  const reason = reasons.find((r) => r !== NO_SCRIPT_RULE) ?? NO_SCRIPT_RULE;
+  return { id: 'sec-csp', status: 'warn', detail: `${what} is set but ${reason}.` };
 };
 
 export const checkFrame = (headers: Record<string, string>): CheckResult => {
@@ -92,12 +95,12 @@ export const checkFrame = (headers: Record<string, string>): CheckResult => {
     return a ? [a] : [];
   });
   if (lists.length) {
-    return lists.some((a) => !a.some((x) => ANY_HOST.test(x)))
+    return lists.some((a) => !a.some(anyHost))
       ? { id: 'sec-frame', status: 'pass', detail: 'Content-Security-Policy sets frame-ancestors.' }
       : { id: 'sec-frame', status: 'fail', detail: 'Content-Security-Policy frame-ancestors lets any site frame your pages, so it gives no protection.' };
   }
-  if (xfo && xfo.split(',').some((v) => /^(deny|sameorigin)$/i.test(v.trim()))) return { id: 'sec-frame', status: 'pass', detail: `X-Frame-Options is ${clip(xfo.toUpperCase(), 30)}.` };
-  if (xfo) return { id: 'sec-frame', status: 'fail', detail: `X-Frame-Options has a value browsers no longer support (${clip(xfo, 30)}), so framing is not blocked.` };
+  if (xfo?.split(',').some((v) => /^(deny|sameorigin)$/i.test(v.trim()))) return { id: 'sec-frame', status: 'pass', detail: `X-Frame-Options is ${clip(xfo.toUpperCase(), 30)}.` };
+  if (xfo) return { id: 'sec-frame', status: 'fail', detail: `X-Frame-Options has a value browsers do not support (${clip(xfo, 30)}), so framing is not blocked.` };
   return { id: 'sec-frame', status: 'fail', detail: 'No X-Frame-Options header or frame-ancestors rule.' };
 };
 
