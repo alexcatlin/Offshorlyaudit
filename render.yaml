@@ -91,7 +91,7 @@ services:
         sync: false
       - key: MAIL_API_KEY
         sync: false
-      # e.g. Offshorly audit <audit@mail.offshorly.com>
+      # e.g. Offshorly audit <audit@audit.offshorly.com>
       - key: MAIL_FROM
         sync: false
       # A monitored inbox.

@@ -110,7 +110,7 @@ Tests: `store` (round-trip; bad id incl. `../x`; expiry on get; sweep; max files
 
 Provider: **Resend** behind `server/mail/types.ts` `Mailer { send({to, subject, text, html, idempotencyKey}): Promise<{ok:true}|{ok:false; status:number|'network'}> }`; only `server/mail/resend.ts` knows the API shape. Postmark is the switch if inbox placement disappoints; SES rejected for owner effort. **Verify on resend.com/docs before coding:** endpoint and auth; field names; Idempotency-Key support; rate limit; error codes; open/click tracking defaults (must be off); EU region; DPA / transfer mechanism.
 
-Sending identity: subdomain `mail.offshorly.com`; From `Offshorly audit <audit@mail.offshorly.com>`; Reply-To an owner inbox.
+Sending identity: subdomain `audit.offshorly.com`; From `Offshorly audit <audit@audit.offshorly.com>`; Reply-To an owner inbox.
 
 Route `POST /api/share/email {session, email}` → 202 `{sent:true, expiresAt}`:
 
@@ -233,7 +233,7 @@ type ErrorCode = /* existing */ | 'session_expired' /*410*/ | 'not_ready' /*409*
 
 1. Search provider: **SerpApi is the built default** (API verified). A Serper adapter can be added once its API is verified from official docs; the `SearchProvider` interface is provider-neutral.
 2. PDF: print stylesheet + "Save as PDF"; a true one-click file via `pdfkit` only if the owner insists.
-3. Email: Resend, from `audit@mail.offshorly.com`.
+3. Email: Resend, from `audit@audit.offshorly.com`.
 4. Share retention 30 days; visitor answers included and disclosed.
 5. No booking CTA in the report email.
 6. Email enabled only once `PUBLIC_ORIGIN` is set (prefer `audit.offshorly.com`).
@@ -241,7 +241,7 @@ type ErrorCode = /* existing */ | 'session_expired' /*410*/ | 'not_ready' /*409*
 ## Owner checklist
 
 - Search: SerpApi account, API key → `SEARCH_PROVIDER=serpapi`, `SEARCH_API_KEY`; set a usage cap; record one real response (key removed) to replace the hand-written fixture.
-- Resend: account, add domain `mail.offshorly.com` (EU region if offered), API key limited to that domain → `MAIL_PROVIDER=resend`, `MAIL_API_KEY`; tracking off.
+- Resend: account, add domain `audit.offshorly.com` (EU region if offered), API key limited to that domain → `MAIL_PROVIDER=resend`, `MAIL_API_KEY`; tracking off.
 - DNS at the offshorly.com registrar: the records Resend shows (DKIM TXT, SPF TXT and MX on the bounce subdomain, optional DMARC); check the existing DMARC is not strict-aligned.
 - `MAIL_FROM`, `MAIL_REPLY_TO` (a monitored inbox).
 - Company legal line for the email footer (registered name, number, office) → `MAIL_FOOTER_LINE`.
