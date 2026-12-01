@@ -139,7 +139,7 @@ export const Report = ({ report, request, mode = 'live', onRestart, initialTab =
           </>
         ) : (
           <>
-            <div class="oa-tabs" role="tablist" aria-label={COPY.report.tabsLabel} onKeyDown={onKeyDown}>
+            <div class="oa-tabs" role="tablist" aria-label={COPY.report.tabsLabel}>
               {TABS.map((t, i) => {
                 const selected = tab === t;
                 return (
@@ -157,6 +157,7 @@ export const Report = ({ report, request, mode = 'live', onRestart, initialTab =
                     aria-describedby={`oa-tab-${t}-hint`}
                     tabIndex={selected ? 0 : -1}
                     onClick={() => setTab(t)}
+                    onKeyDown={onKeyDown}
                   >
                     <span class="oa-tab__label">
                       {t === 'website' ? COPY.report.tabWebsite : COPY.report.tabAi}

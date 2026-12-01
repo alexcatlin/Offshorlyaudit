@@ -12,8 +12,8 @@ export const WhatsWorking = ({ report }: { report: AuditReport }) => {
       <h3 class="oa-card__title">{COPY.whatsWorking.heading}</h3>
       {strengths.length ? (
         <ul class="oa-working__list">
-          {strengths.map((s, i) => (
-            <li key={i}>
+          {strengths.map((s) => (
+            <li key={s}>
               <span class="oa-working__tick" aria-hidden="true">
                 ✓
               </span>

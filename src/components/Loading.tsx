@@ -19,16 +19,17 @@ export const Loading = ({ domain }: { domain: string }) => {
         <h2 class="oa-loading__title">{COPY.loading.heading}</h2>
         <p class="oa-loading__domain">{domain}</p>
         <ol class="oa-stages">
-          {LOADING_STAGES.map((s, i) => (
-            <li
-              key={s.text}
-              class={i < stageIndex ? 'oa-stage is-done' : i === stageIndex ? 'oa-stage is-current' : 'oa-stage'}
-              aria-current={i === stageIndex ? 'step' : undefined}
-            >
-              {i === stageIndex ? <Spinner small /> : <span class="oa-stage__dot" aria-hidden="true" />}
-              {s.text}
-            </li>
-          ))}
+          {LOADING_STAGES.map((s, i) => {
+            let cls = 'oa-stage';
+            if (i < stageIndex) cls += ' is-done';
+            else if (i === stageIndex) cls += ' is-current';
+            return (
+              <li key={s.text} class={cls} aria-current={i === stageIndex ? 'step' : undefined}>
+                {i === stageIndex ? <Spinner small /> : <span class="oa-stage__dot" aria-hidden="true" />}
+                {s.text}
+              </li>
+            );
+          })}
         </ol>
         <p class="oa-visually-hidden" aria-live="polite">
           {LOADING_STAGES[stageIndex]?.text}

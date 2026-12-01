@@ -124,8 +124,8 @@ const Opportunity = ({
         <dd>
           <p class="oa-muted oa-small oa-confidence-note">{CONFIDENCE_MEANINGS[o.confidence]}</p>
           <ul class="oa-basis-list">
-            {o.basis.map((b, i) => (
-              <BasisItem key={i} b={b} request={request} />
+            {o.basis.map((b) => (
+              <BasisItem key={JSON.stringify(b)} b={b} request={request} />
             ))}
           </ul>
         </dd>
@@ -211,8 +211,8 @@ export const IndustryExamples = ({ examples, label, searchedAt }: { examples?: I
       <h4 class="oa-opp-group__heading">{A.examplesHeading(label || undefined)}</h4>
       {searchedAt && <p class="oa-opp-group__intro">{A.examplesIntro(formatDate(searchedAt))}</p>}
       <ul class="oa-examples__list">
-        {items.map((e, i) => (
-          <li key={i} class="oa-example">
+        {items.map((e) => (
+          <li key={e.text} class="oa-example">
             <p class="oa-example__text">{e.text}</p>
             <p class="oa-example__sources">
               <span class="oa-example__label">{A.examplesSource}</span>{' '}
