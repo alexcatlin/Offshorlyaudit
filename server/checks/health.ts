@@ -248,12 +248,11 @@ export const checkQuestions = (types: string[], texts: string[]): CheckResult =>
 
 // ---------- Speed basics ----------
 
-export const checkTtfb = (ms: number): CheckResult => {
-  const detail = `The server took ${n(ms)} ms to start sending the homepage.`;
-  if (ms <= 800) return { id: 'spd-ttfb', status: 'pass', detail };
-  if (ms <= 1800) return { id: 'spd-ttfb', status: 'warn', detail };
-  return { id: 'spd-ttfb', status: 'fail', detail };
-};
+export const checkTtfb = (ms: number): CheckResult => ({
+  id: 'spd-ttfb',
+  status: ms <= 800 ? 'pass' : 'warn',
+  detail: `Measured once from our server in Germany: your homepage took ${n(ms)} ms to start arriving. Visitors closer to your host may see a quicker time.`,
+});
 
 export const checkViewport = (html: string): CheckResult => {
   const vp = findTags(headOf(html), 'meta').find((a) => (a.name ?? '').toLowerCase() === 'viewport');

@@ -1,7 +1,7 @@
 // Security basics from the homepage response, BUILD_GUIDE §5.7 (sec-permissions dropped).
 // SPF/DMARC live in dns.ts. Details are factual, server-written.
 import type { CheckResult } from '../../shared/types.js';
-import { findTags, stripComments } from '../site/html.js';
+import { findTags, headOf, stripComments } from '../site/html.js';
 
 export interface SecurityInput {
   home: { finalUrl: string; headers: Record<string, string>; setCookies: string[]; html: string };
@@ -37,23 +37,67 @@ export const checkHsts = (headers: Record<string, string>, https: boolean): Chec
   return { id: 'sec-hsts', status: 'pass', detail: 'Strict-Transport-Security header is set.' };
 };
 
-export const checkCsp = (headers: Record<string, string>): CheckResult =>
-  headers['content-security-policy']
-    ? { id: 'sec-csp', status: 'pass', detail: 'Content-Security-Policy header is set.' }
-    : {
-        id: 'sec-csp',
-        status: 'fail',
-        detail: headers['content-security-policy-report-only']
-          ? 'Only a report-only Content-Security-Policy is set, which does not block anything.'
-          : 'No Content-Security-Policy header.',
-      };
+const ANY_HOST = /^(?:https?:|(?:https?:\/\/)?\*(?::(?:\d+|\*))?\/?)$/;
+
+const cspPolicies = (v: string): Map<string, string[]>[] =>
+  v.split(',').map((p) => {
+    const m = new Map<string, string[]>();
+    for (const d of p.split(';')) {
+      const [name, ...src] = d.trim().toLowerCase().split(/\s+/);
+      if (name && !m.has(name)) m.set(name, src);
+    }
+    return m;
+  });
+
+const scriptWeakness = (p: Map<string, string[]>): string | null => {
+  const s = p.get('script-src') ?? p.get('default-src');
+  if (!s) return 'does not restrict scripts (no script-src or default-src)';
+  const strictDynamic = s.includes("'strict-dynamic'");
+  const nonceOrHash = s.some((x) => /^'(nonce|sha256|sha384|sha512)-/.test(x));
+  if (s.includes("'unsafe-inline'") && !nonceOrHash && !strictDynamic) return "allows inline scripts ('unsafe-inline')";
+  if (!strictDynamic && s.some((x) => ANY_HOST.test(x))) {
+    return 'lets scripts load from any site (a wildcard such as * or https:)';
+  }
+  if (!strictDynamic && s.includes('data:')) return 'allows scripts from data: URLs';
+  if (s.includes("'unsafe-eval'")) return "allows code to be run from text ('unsafe-eval')";
+  return null;
+};
+
+export const checkCsp = (headers: Record<string, string>, html: string): CheckResult => {
+  const header = headers['content-security-policy'];
+  const metaCsp = findTags(stripComments(headOf(html)), 'meta').find(
+    (a) => (a['http-equiv'] ?? '').toLowerCase() === 'content-security-policy' && a.content,
+  )?.content;
+  const value = [header, metaCsp].filter(Boolean).join(',');
+  if (!value) {
+    return {
+      id: 'sec-csp',
+      status: headers['content-security-policy-report-only'] ? 'warn' : 'fail',
+      detail: headers['content-security-policy-report-only']
+        ? 'Only a report-only Content-Security-Policy is set, which does not block anything.'
+        : 'No Content-Security-Policy header.',
+    };
+  }
+  const what = header ? 'Content-Security-Policy' : "The page's Content-Security-Policy tag";
+  const reasons = cspPolicies(value).map(scriptWeakness);
+  return reasons.includes(null)
+    ? { id: 'sec-csp', status: 'pass', detail: `${what} limits where scripts can run from.` }
+    : { id: 'sec-csp', status: 'warn', detail: `${what} is set but ${reasons[0]}.` };
+};
 
 export const checkFrame = (headers: Record<string, string>): CheckResult => {
   const xfo = headers['x-frame-options'];
-  const csp = headers['content-security-policy'] ?? '';
-  if (/frame-ancestors/i.test(csp)) return { id: 'sec-frame', status: 'pass', detail: 'Content-Security-Policy sets frame-ancestors.' };
-  if (xfo && /deny|sameorigin/i.test(xfo)) return { id: 'sec-frame', status: 'pass', detail: `X-Frame-Options is ${clip(xfo.toUpperCase(), 30)}.` };
-  if (xfo) return { id: 'sec-frame', status: 'warn', detail: `X-Frame-Options has an unsupported value (${clip(xfo, 30)}).` };
+  const lists = cspPolicies(headers['content-security-policy'] ?? '').flatMap((p) => {
+    const a = p.get('frame-ancestors');
+    return a ? [a] : [];
+  });
+  if (lists.length) {
+    return lists.some((a) => !a.some((x) => ANY_HOST.test(x)))
+      ? { id: 'sec-frame', status: 'pass', detail: 'Content-Security-Policy sets frame-ancestors.' }
+      : { id: 'sec-frame', status: 'fail', detail: 'Content-Security-Policy frame-ancestors lets any site frame your pages, so it gives no protection.' };
+  }
+  if (xfo && xfo.split(',').some((v) => /^(deny|sameorigin)$/i.test(v.trim()))) return { id: 'sec-frame', status: 'pass', detail: `X-Frame-Options is ${clip(xfo.toUpperCase(), 30)}.` };
+  if (xfo) return { id: 'sec-frame', status: 'fail', detail: `X-Frame-Options has a value browsers no longer support (${clip(xfo, 30)}), so framing is not blocked.` };
   return { id: 'sec-frame', status: 'fail', detail: 'No X-Frame-Options header or frame-ancestors rule.' };
 };
 
@@ -139,7 +183,7 @@ export const securityChecks = (input: SecurityInput): CheckResult[] => {
     checkHttps(home.finalUrl),
     checkRedirect(httpProbe),
     checkHsts(home.headers, https),
-    checkCsp(home.headers),
+    checkCsp(home.headers, home.html),
     checkFrame(home.headers),
     checkNosniff(home.headers),
     checkReferrer(home.headers, home.html),

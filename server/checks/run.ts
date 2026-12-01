@@ -8,7 +8,7 @@ import type { ResolveTxt } from './dns.js';
 import { fetchCheckInputs } from './extras.js';
 import type { CheckFetches } from './extras.js';
 import { healthChecks } from './health.js';
-import { runPageSpeed } from './pagespeed.js';
+import { runPageSpeed, withPageSpeed } from './pagespeed.js';
 import type { PlainFetch } from './pagespeed.js';
 import { securityChecks } from './security.js';
 
@@ -40,6 +40,6 @@ export const runMeasuredChecks = async (site: SiteRead, deps: MeasuredDeps): Pro
     deps.pagespeed ? runPageSpeed(site.home.finalUrl, deps.pagespeed) : Promise.resolve(null),
   ]);
   const security = [...securityChecks({ home: site.home, httpProbe: fetches.httpProbe }), ...email];
-  const health = [...healthChecks({ home: site.home, pages: site.pages, fetches }), ...(psi ?? [])];
+  const health = withPageSpeed(healthChecks({ home: site.home, pages: site.pages, fetches }), psi);
   return { security, health, measuredByGoogle: !!psi, fetches };
 };

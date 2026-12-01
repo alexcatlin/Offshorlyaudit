@@ -30,12 +30,12 @@ export const CHECK_TEXT: Record<CheckId, CheckText> = {
   },
   'sec-csp': {
     label: 'Script controls',
-    fix: 'A Content Security Policy lists which sources your pages may load scripts from. If something malicious is ever injected, the browser refuses to run it. It takes some testing to set up without breaking things, so start in report-only mode.',
-    action: 'Add a Content Security Policy, starting in report-only mode',
+    fix: "A Content Security Policy lists which sources your pages may load scripts from, so the browser refuses to run anything injected from elsewhere. It only helps if it really limits scripts: settings such as 'unsafe-inline' or a * wildcard switch most of that protection off. Test changes in report-only mode first, then switch the policy on.",
+    action: 'Add or tighten your Content Security Policy',
   },
   'sec-frame': {
     label: 'Framing protection',
-    fix: 'This stops other sites from showing your pages inside theirs to trick visitors into clicking things. It is a single setting for your developer.',
+    fix: 'This stops other sites from showing your pages inside theirs to trick visitors into clicking things. It is a single setting for your developer. A setting that lets any site frame your pages, such as a * wildcard, gives no protection.',
     action: 'Stop other sites from framing your pages',
   },
   'sec-nosniff': {
@@ -173,7 +173,7 @@ export const CHECK_TEXT: Record<CheckId, CheckText> = {
   // ---------- Website health: speed basics ----------
   'spd-ttfb': {
     label: 'Server response time',
-    fix: 'This is how long your server takes to start sending the page. A slow response delays everything else. Caching or better hosting usually helps.',
+    fix: "This is how long visitors wait before your site starts sending the page. A slow first response delays everything else. Caching, a content delivery network or faster hosting usually helps. We use Google's real-visitor figures when Google has enough data for your site; otherwise we time it from our own server in Germany, where distance to your host adds time.",
     action: 'Speed up how quickly your server responds',
   },
   'spd-viewport': {
