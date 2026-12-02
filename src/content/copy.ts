@@ -31,7 +31,7 @@ export const LOADING_STAGES: readonly LoadingStage[] = [
   { afterSec: 3, text: 'Following key pages' },
   { afterSec: 7, text: 'Checking security and WordPress' },
   { afterSec: 11, text: 'Checking search basics and speed' },
-  { afterSec: 18, text: 'Nearly there… slow sites take a little longer' },
+  { afterSec: 18, text: 'Still checking… slow sites take a little longer' },
 ];
 
 export const TEAM_SIZE_OPTIONS: readonly { value: TeamSize; label: string }[] = [
@@ -133,17 +133,29 @@ const ACTIONS = {
   done: 'Your full report is ready.',
   printOrphan: "Open this page from the report's Save as PDF button.",
   copyLink: 'Copy link',
-  linkCopied: (date: string) => `Link copied. Anyone with it can view this report, including your answers, until ${date}.`,
+  copied: 'Link copied',
+  linkCopied: 'Link copied.',
   /** Clipboard refused (e.g. inside an iframe): the URL is shown selected instead. */
-  linkReady: (date: string) => `Copy this link. Anyone with it can view this report, including your answers, until ${date}.`,
+  linkReady: 'Select the link and copy it.',
+  linkScope: (date: string) => `Anyone with this link can view this report, including your answers, until ${date}.`,
+  linkEmailed: (masked: string, date: string) =>
+    `We emailed a link to ${masked}. Anyone with it can view this report, including your answers, until ${date}.`,
   linkLabel: 'Link to this report',
   deleteLink: 'Delete link',
-  linkDeleted: 'Link deleted.',
+  deleteTitle: 'Delete this link?',
+  deleteConfirm: (emailed: boolean) =>
+    `Anyone who opens it will see that the report has expired or been deleted.${emailed ? ' The link in your email will stop working too.' : ''} You can't undo this.`,
+  deleting: 'Deleting…',
+  linkDeleted: 'Link deleted. Anyone who opens it now sees that it has expired. Use Copy link to make a new one.',
+  linkDeletedEmailed: 'Link deleted. The link in your email no longer works. Use Copy link to make a new one.',
   sessionExpired:
     "This report is no longer held on our server, so it can't be shared or emailed. Run the audit again with the same site and email to share it.",
   shareUnavailable: "Sharing isn't available right now. Please try again later.",
   // Phase 4: email the report (shown only when features.email is true).
   email: 'Email me this report',
+  emailTitle: 'Email this report',
+  emailSending: 'Sending…',
+  emailDone: 'Report emailed',
   emailConfirm: (masked: string) => `We'll email a link to this report to ${masked}. We only send to the address you entered.`,
   emailSend: 'Send',
   emailCancel: 'Cancel',

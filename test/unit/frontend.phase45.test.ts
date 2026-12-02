@@ -1,6 +1,6 @@
 // Amendment 5 Phases 4–5 front end: email action, footer copy, industry examples, source bases,
 // the "we searched the web" line, and votes kept across in-place print. Rendered to HTML; no DOM.
-import { h } from 'preact';
+import { createRef, h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
 import { describe, expect, it } from 'vitest';
 import { INDUSTRIES, INDUSTRY_IDS, industryPhrase } from '../../shared/industries.js';
@@ -8,12 +8,12 @@ import type { AiSection, AuditReport } from '../../shared/types.js';
 import { AiOpportunities, IndustryExamples, sourceLabel } from '../../src/components/AiOpportunities.js';
 import { FeedbackButtons } from '../../src/components/FeedbackButtons.js';
 import { Report } from '../../src/components/Report.js';
-import { emailErrorText, ReportActions } from '../../src/components/ReportActions.js';
+import { ConfirmDialog, emailErrorText, ReportActions, SharePanel, shareText } from '../../src/components/ReportActions.js';
 import { footerItems, ReportFooter, WhatWeRead } from '../../src/components/WhatWeRead.js';
 import { COPY } from '../../src/content/copy.js';
 import { toAuditError } from '../../src/lib/errors.js';
 import { dataMessage, parseDataMessage } from '../../src/lib/printBridge.js';
-import { maskEmail } from '../../src/lib/report.js';
+import { formatDate, maskEmail } from '../../src/lib/report.js';
 import { sampleAi, sampleBuyerFit } from './_appMock.js';
 
 const aiWithExamples = (): AiSection => ({
@@ -70,13 +70,24 @@ describe('Phase 4: email action', () => {
     const r = report();
     const on = renderToString(h(ReportActions, { report: r, mode: 'live', onPdf: () => undefined, features, session: 's'.repeat(22), email: 'jo@acme.example' }));
     expect(on).toContain(COPY.actions.email);
+    expect(on).not.toContain(COPY.actions.deleteLink);
+    expect(on).toContain('<dialog');
+    expect(on).toContain('aria-labelledby="oa-email-dialog-title"');
+    expect(on).toContain('aria-haspopup="dialog"');
+    expect(on).toContain(COPY.actions.emailTitle);
+    expect(on).toContain(COPY.actions.emailConfirm(maskEmail('jo@acme.example')));
+    expect(on).toContain(COPY.actions.emailSend);
+    expect(on).toContain(COPY.actions.emailCancel);
+    expect(on).not.toMatch(/<dialog[^>]*\sopen/);
     for (const props of [
       { features: { ...features, email: false }, session: 's', email: 'jo@acme.example' },
       { features, session: null, email: 'jo@acme.example' },
       { features, session: 's', email: null },
       { features: { ...features, share: false }, session: 's', email: 'jo@acme.example' },
     ]) {
-      expect(renderToString(h(ReportActions, { report: r, mode: 'live', onPdf: () => undefined, ...props }))).not.toContain(COPY.actions.email);
+      const html = renderToString(h(ReportActions, { report: r, mode: 'live', onPdf: () => undefined, ...props }));
+      expect(html).not.toContain(COPY.actions.email);
+      expect(html).not.toContain('<dialog');
     }
     expect(renderToString(h(ReportActions, { report: r, mode: 'shared', onPdf: () => undefined, features, session: 's', email: 'jo@acme.example' }))).not.toContain(COPY.actions.email);
   });
@@ -102,6 +113,10 @@ describe('Phase 4: email action', () => {
     expect(emailErrorText(new Error('network'))).toBe(COPY.actions.emailFailed);
     expect(COPY.actions.emailSent).toBe('Sent. It should arrive in a minute or two; check your spam folder if not.');
     expect(COPY.actions.email).toBe('Email me this report');
+    expect(COPY.actions.emailTitle).toBe('Email this report');
+    expect(COPY.actions.emailSending).toBe('Sending…');
+    expect(COPY.actions.emailDone).toBe('Report emailed');
+    expect(COPY.actions.linkDeletedEmailed).toBe('Link deleted. The link in your email no longer works. Use Copy link to make a new one.');
   });
 
   it('footer: the Resend sentence only when email is on', () => {
@@ -141,6 +156,58 @@ describe('Phase 4: email action', () => {
     const msg = dataMessage({ report: report(), request, features: { share: true, shareRetentionDays: 30, email: true } });
     const parsed = parseDataMessage({ origin: 'https://a.example', source: 'op', data: msg }, { origin: 'https://a.example', opener: 'op' });
     expect(parsed?.features).toEqual({ share: true, shareRetentionDays: 30, email: true });
+  });
+});
+
+describe('share card and delete confirm', () => {
+  const ref = createRef<null>();
+  const expiresAt = '2027-01-01T00:00:00.000Z';
+  const panel = (share: { url?: string }) =>
+    renderToString(h(SharePanel, { share: { kind: 'shared', expiresAt, copied: false, ...share }, maskedEmail: maskEmail('jo@acme.example'), inputRef: ref, deleteRef: ref, onDelete: () => undefined }));
+
+  it('ConfirmDialog danger: alertdialog, delete copy, danger button, closed', () => {
+    const html = renderToString(
+      h(ConfirmDialog, { id: 'oa-delete-dialog', dialogRef: ref, title: COPY.actions.deleteTitle, text: COPY.actions.deleteConfirm(true), confirmLabel: COPY.actions.deleteLink, busyLabel: COPY.actions.deleting, busy: false, danger: true, onConfirm: () => undefined, onClose: () => undefined }),
+    );
+    expect(html).toContain('role="alertdialog"');
+    expect(html).toContain(COPY.actions.deleteTitle);
+    expect(html).toContain(COPY.actions.deleteConfirm(true));
+    expect(html).toContain('oa-button--danger');
+    expect(html).not.toMatch(/<dialog[^>]*\sopen/);
+  });
+
+  it('SharePanel with URL: label, readonly URL, scope sentence, red outline delete', () => {
+    const html = panel({ url: 'https://x.example/r/abc' });
+    expect(html).toContain('value="https://x.example/r/abc"');
+    expect(html).toContain('<label');
+    expect(html).toContain(COPY.actions.linkScope(formatDate(expiresAt)));
+    expect(html).toContain('oa-button--danger-outline');
+    expect(html).toContain(COPY.actions.deleteLink);
+    expect(html).not.toContain('oa-link-button');
+  });
+
+  it('SharePanel: helper text under the URL only when the clipboard was refused', () => {
+    const refused = panel({ url: 'https://x.example/r/abc' });
+    expect(refused).toContain(COPY.actions.linkReady);
+    expect(refused).toContain('aria-describedby="oa-share-hint oa-share-scope"');
+    const copied = renderToString(h(SharePanel, { share: { kind: 'shared', expiresAt, copied: true, url: 'u' }, maskedEmail: '', inputRef: ref, deleteRef: ref, onDelete: () => undefined }));
+    expect(copied).not.toContain(COPY.actions.linkReady);
+  });
+
+  it('SharePanel without URL (email-only): no input, emailed sentence', () => {
+    const html = panel({});
+    expect(html).not.toContain('<input');
+    expect(html).toContain(COPY.actions.linkEmailed(maskEmail('jo@acme.example'), formatDate(expiresAt)));
+    expect(html).toContain(COPY.actions.deleteLink);
+  });
+
+  it('shareText: copied, ready, email-only, deleted', () => {
+    const base = { kind: 'shared', expiresAt, copied: true, url: 'u' } as const;
+    expect(shareText(base)).toBe('Link copied.');
+    expect(shareText({ ...base, copied: false })).toBe('');
+    expect(shareText({ kind: 'shared', expiresAt, copied: false })).toBe('');
+    expect(shareText({ kind: 'deleted', emailed: false })).toBe(COPY.actions.linkDeleted);
+    expect(shareText({ kind: 'deleted', emailed: true })).toBe(COPY.actions.linkDeletedEmailed);
   });
 });
 

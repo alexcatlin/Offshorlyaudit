@@ -1,10 +1,12 @@
 // One compact row under the ContextBar (Amendment 5): Save as PDF, and in live mode Copy link
 // (Phase 3) and "Email me this report" (Phase 4, only when `features.email` is true).
 // Hidden until buyer fit and the AI ideas settle, so a PDF, link or email never shows "pending".
+import type { RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AuditReport, Features } from '../../shared/types.js';
 import { AuditError, createShare, deleteShare, emailReport } from '../api.js';
 import { COPY } from '../content/copy.js';
+import { isEmbedded } from '../embed/resize.js';
 import { formatDate, maskEmail } from '../lib/report.js';
 import { Spinner } from './ui.js';
 
@@ -13,10 +15,13 @@ const C = COPY.actions;
 type ShareState =
   | { kind: 'idle' }
   | { kind: 'busy' }
-  | { kind: 'shared'; url: string; expiresAt: string; copied: boolean }
+  | { kind: 'shared'; url?: string; expiresAt: string; copied: boolean }
+  | { kind: 'deleted'; emailed: boolean }
   | { kind: 'message'; text: string };
 
-type EmailState = { kind: 'idle' } | { kind: 'confirm' } | { kind: 'sending' } | { kind: 'done'; text: string; sent: boolean };
+type Shared = Extract<ShareState, { kind: 'shared' }>;
+
+type EmailState = { kind: 'idle' } | { kind: 'open'; error?: string } | { kind: 'sending' } | { kind: 'sent'; text: string };
 
 export interface ReportActionsProps {
   report: AuditReport;
@@ -33,9 +38,137 @@ export const isReportSettled = (r: AuditReport): boolean => r.aiStatus !== 'pend
 
 const errorText = (e: unknown): string => (e instanceof AuditError ? e.message : C.shareUnavailable);
 
-const shareText = (s: ShareState): string => {
-  if (s.kind === 'shared') return (s.copied ? C.linkCopied : C.linkReady)(formatDate(s.expiresAt));
+export const shareText = (s: ShareState): string => {
+  if (s.kind === 'shared') return s.url && s.copied ? C.linkCopied : '';
+  if (s.kind === 'deleted') return s.emailed ? C.linkDeletedEmailed : C.linkDeleted;
   return s.kind === 'message' ? s.text : '';
+};
+
+export interface ConfirmDialogProps {
+  id: string;
+  dialogRef: RefObject<HTMLDialogElement | null>;
+  title: string;
+  text: string;
+  confirmLabel: string;
+  busyLabel: string;
+  busy: boolean;
+  error?: string;
+  danger?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}
+
+export const ConfirmDialog = (p: ConfirmDialogProps) => {
+  useEffect(() => {
+    const d = p.dialogRef.current;
+    if (!d) return;
+    const onClick = (e: MouseEvent) => e.target === d && !p.busy && d.close();
+    d.addEventListener('click', onClick);
+    return () => d.removeEventListener('click', onClick);
+  }, [p.dialogRef, p.busy]);
+  return (
+    <dialog
+      ref={p.dialogRef}
+      id={p.id}
+      class="oa-dialog"
+      role={p.danger ? 'alertdialog' : undefined}
+      aria-labelledby={`${p.id}-title`}
+      aria-describedby={`${p.id}-text`}
+      onCancel={(e) => p.busy && e.preventDefault()}
+      onClose={p.onClose}
+    >
+      <div class="oa-dialog__body">
+        <h2 id={`${p.id}-title`} class="oa-dialog__title">
+          {p.title}
+        </h2>
+        <p id={`${p.id}-text`} class="oa-dialog__text">
+          {p.text}
+        </p>
+        {p.error && (
+          <p role="alert" class="oa-dialog__error">
+            {p.error}
+          </p>
+        )}
+        <div class="oa-dialog__actions">
+          <button
+            type="button"
+            class="oa-button oa-button--outline"
+            autofocus={p.danger}
+            disabled={p.busy}
+            onClick={() => p.dialogRef.current?.close()}
+          >
+            {C.emailCancel}
+          </button>
+          <button
+            type="button"
+            class={`oa-button ${p.danger ? 'oa-button--danger' : 'oa-button--primary'}`}
+            autofocus={!p.danger}
+            disabled={p.busy}
+            aria-busy={p.busy}
+            onClick={p.onConfirm}
+          >
+            {p.busy ? (
+              <>
+                <Spinner small />
+                {p.busyLabel}
+              </>
+            ) : (
+              p.confirmLabel
+            )}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+};
+
+export interface SharePanelProps {
+  share: Shared;
+  maskedEmail: string;
+  inputRef: RefObject<HTMLInputElement | null>;
+  deleteRef: RefObject<HTMLButtonElement | null>;
+  onDelete: () => void;
+}
+
+export const SharePanel = ({ share, maskedEmail, inputRef, deleteRef, onDelete }: SharePanelProps) => {
+  const date = formatDate(share.expiresAt);
+  return (
+    <div class="oa-share">
+      {share.url && (
+        <>
+          <label class="oa-share__label" for="oa-share-url">
+            {C.linkLabel}
+          </label>
+          <input
+            ref={inputRef}
+            id="oa-share-url"
+            class="oa-share__url"
+            type="text"
+            readOnly
+            value={share.url}
+            aria-describedby={share.copied ? 'oa-share-scope' : 'oa-share-hint oa-share-scope'}
+            onFocus={(e) => (e.currentTarget as HTMLInputElement).select()}
+          />
+          {!share.copied && (
+            <p id="oa-share-hint" class="oa-share__hint">
+              {C.linkReady}
+            </p>
+          )}
+        </>
+      )}
+      <div class="oa-share__foot">
+        <p id="oa-share-scope">{share.url ? C.linkScope(date) : C.linkEmailed(maskedEmail, date)}</p>
+        <button
+          ref={deleteRef}
+          type="button"
+          class="oa-button oa-button--outline oa-button--small oa-button--danger-outline"
+          onClick={onDelete}
+        >
+          {C.deleteLink}
+        </button>
+      </div>
+    </div>
+  );
 };
 
 /** Email errors: already sent and session expired have their own words; anything else → "copy the link". */
@@ -53,20 +186,35 @@ export const ReportActions = ({ report, mode, onPdf, features, session, email }:
   const [mail, setMail] = useState<EmailState>({ kind: 'idle' });
   /** After Save as PDF: the status line says how to save; any share action replaces it. */
   const [pdfNote, setPdfNote] = useState(false);
+  const [flash, setFlash] = useState(false);
+  const [linkEmailed, setLinkEmailed] = useState(false);
   const canEmail = mode === 'live' && !!features?.email && !!features.share && !!session && !!email;
   const inputRef = useRef<HTMLInputElement>(null);
+  const emailTriggerRef = useRef<HTMLButtonElement>(null);
+  const copyRef = useRef<HTMLButtonElement>(null);
+  const deleteTriggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
+  const [del, setDel] = useState<{ busy: boolean; error?: string }>({ busy: false });
   const settled = isReportSettled(report);
   const statusText = pdfNote ? C.pdfHint : shareText(share);
   const canShare = mode === 'live' && !!features?.share && !!session;
 
   // Clipboard refused (e.g. inside an iframe without clipboard-write): select the URL instead.
   useEffect(() => {
-    if (share.kind === 'shared' && !share.copied) inputRef.current?.select();
+    if (share.kind === 'shared' && share.url && !share.copied) inputRef.current?.select();
   }, [share]);
+
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(false), 2000);
+    return () => clearTimeout(t);
+  }, [flash]);
 
   const onCopy = async () => {
     if (!session) return;
     setPdfNote(false);
+    setFlash(false);
     setShare({ kind: 'busy' });
     try {
       const res = await createShare(session);
@@ -78,19 +226,46 @@ export const ReportActions = ({ report, mode, onPdf, features, session, email }:
         copied = false;
       }
       setShare({ kind: 'shared', url: res.url, expiresAt: res.expiresAt, copied });
+      setFlash(copied);
     } catch (e) {
       setShare({ kind: 'message', text: errorText(e) });
     }
   };
 
-  const onDelete = async () => {
+  const openDialog = (dialog: HTMLDialogElement | null, trigger: HTMLElement | null) => {
+    if (!dialog) return;
+    dialog.showModal();
+    if (isEmbedded()) {
+      dialog.style.top = `${(trigger?.getBoundingClientRect().bottom ?? 0) + 8}px`;
+      dialog.style.bottom = 'auto';
+      dialog.style.marginBlock = '0';
+    }
+  };
+
+  const openEmail = () => {
+    if (!dialogRef.current) return;
+    setMail({ kind: 'open' });
+    openDialog(dialogRef.current, emailTriggerRef.current);
+  };
+
+  const openDelete = () => {
+    setDel({ busy: false });
+    openDialog(deleteDialogRef.current, deleteTriggerRef.current);
+  };
+
+  const confirmDelete = async () => {
     if (!session) return;
-    setPdfNote(false);
+    setDel({ busy: true });
     try {
       await deleteShare(session);
-      setShare({ kind: 'message', text: C.linkDeleted });
+      setPdfNote(false);
+      setDel({ busy: false });
+      deleteDialogRef.current?.close();
+      setShare({ kind: 'deleted', emailed: linkEmailed });
+      setLinkEmailed(false);
+      copyRef.current?.focus();
     } catch (e) {
-      setShare({ kind: 'message', text: errorText(e) });
+      setDel({ busy: false, error: errorText(e) });
     }
   };
 
@@ -98,11 +273,19 @@ export const ReportActions = ({ report, mode, onPdf, features, session, email }:
     if (!session || !email) return;
     setMail({ kind: 'sending' });
     try {
-      await emailReport(session, email);
-      setMail({ kind: 'done', text: C.emailSent, sent: true });
+      const res = await emailReport(session, email);
+      setMail({ kind: 'sent', text: C.emailSent });
+      setLinkEmailed(true);
+      setShare((cur) => (cur.kind === 'shared' ? cur : { kind: 'shared', expiresAt: res.expiresAt, copied: false }));
+      dialogRef.current?.close();
     } catch (e) {
-      const already = e instanceof AuditError && e.code === 'already_sent';
-      setMail({ kind: 'done', text: emailErrorText(e), sent: already });
+      if (e instanceof AuditError && e.code === 'already_sent') {
+        setMail({ kind: 'sent', text: C.emailAlready });
+        setLinkEmailed(true);
+        dialogRef.current?.close();
+      } else {
+        setMail({ kind: 'open', error: emailErrorText(e) });
+      }
     }
   };
 
@@ -123,24 +306,33 @@ export const ReportActions = ({ report, mode, onPdf, features, session, email }:
             </button>
             {canShare && (
               <button
+                ref={copyRef}
                 type="button"
-                class="oa-button oa-button--outline oa-button--small"
+                class="oa-button oa-button--outline oa-button--small oa-button--copy"
                 disabled={share.kind === 'busy'}
                 aria-busy={share.kind === 'busy'}
                 onClick={() => void onCopy()}
               >
-                {C.copyLink}
+                {flash ? (
+                  <>
+                    <span aria-hidden="true">✓ </span>
+                    {C.copied}
+                  </>
+                ) : (
+                  C.copyLink
+                )}
               </button>
             )}
             {canEmail && (
               <button
+                ref={emailTriggerRef}
                 type="button"
                 class="oa-button oa-button--outline oa-button--small"
-                disabled={mail.kind === 'sending' || (mail.kind === 'done' && mail.sent)}
-                aria-expanded={mail.kind === 'confirm'}
-                onClick={() => setMail({ kind: 'confirm' })}
+                aria-haspopup="dialog"
+                aria-disabled={mail.kind === 'sent'}
+                onClick={() => mail.kind !== 'sent' && openEmail()}
               >
-                {C.email}
+                {mail.kind === 'sent' ? C.emailDone : C.email}
               </button>
             )}
           </>
@@ -157,42 +349,52 @@ export const ReportActions = ({ report, mode, onPdf, features, session, email }:
         </output>
       </div>
       {share.kind === 'shared' && (
-        <div class="oa-actions__share">
-          <input
-            ref={inputRef}
-            class="oa-actions__url"
-            type="text"
-            readOnly
-            value={share.url}
-            aria-label={C.linkLabel}
-            onFocus={(e) => (e.currentTarget as HTMLInputElement).select()}
-          />
-          <button type="button" class="oa-link-button oa-actions__delete" onClick={() => void onDelete()}>
-            {C.deleteLink}
-          </button>
-        </div>
-      )}
-      {canEmail && (mail.kind === 'confirm' || mail.kind === 'sending') && (
-        <div class="oa-actions__email">
-          <p class="oa-actions__email-text">{C.emailConfirm(maskEmail(email ?? ''))}</p>
-          <button
-            type="button"
-            class="oa-button oa-button--small"
-            disabled={mail.kind === 'sending'}
-            aria-busy={mail.kind === 'sending'}
-            onClick={() => void onSendEmail()}
-          >
-            {C.emailSend}
-          </button>
-          <button type="button" class="oa-link-button" disabled={mail.kind === 'sending'} onClick={() => setMail({ kind: 'idle' })}>
-            {C.emailCancel}
-          </button>
-        </div>
+        <SharePanel
+          share={share}
+          maskedEmail={maskEmail(email ?? '')}
+          inputRef={inputRef}
+          deleteRef={deleteTriggerRef}
+          onDelete={openDelete}
+        />
       )}
       {canEmail && (
-        <output class="oa-actions__status oa-actions__status--email">{mail.kind === 'done' ? mail.text : ''}</output>
+        <ConfirmDialog
+          id="oa-email-dialog"
+          dialogRef={dialogRef}
+          title={C.emailTitle}
+          text={C.emailConfirm(maskEmail(email ?? ''))}
+          confirmLabel={C.emailSend}
+          busyLabel={C.emailSending}
+          busy={mail.kind === 'sending'}
+          error={mail.kind === 'open' ? mail.error : undefined}
+          onConfirm={() => void onSendEmail()}
+          onClose={() => {
+            setMail((m) => (m.kind === 'sent' ? m : { kind: 'idle' }));
+            emailTriggerRef.current?.focus();
+          }}
+        />
       )}
-      <output class="oa-actions__status">{statusText}</output>
+      {share.kind === 'shared' && (
+        <ConfirmDialog
+          id="oa-delete-dialog"
+          dialogRef={deleteDialogRef}
+          title={C.deleteTitle}
+          text={C.deleteConfirm(linkEmailed)}
+          confirmLabel={C.deleteLink}
+          busyLabel={C.deleting}
+          busy={del.busy}
+          error={del.error}
+          danger
+          onConfirm={() => void confirmDelete()}
+          onClose={() => (deleteTriggerRef.current ?? copyRef.current)?.focus()}
+        />
+      )}
+      {canEmail && (
+        <output class="oa-actions__status oa-actions__status--email">{mail.kind === 'sent' && linkEmailed ? mail.text : ''}</output>
+      )}
+      <output class={`oa-actions__status${share.kind === 'deleted' ? ' oa-actions__status--notice' : ''}`}>
+        {statusText === C.linkCopied ? <span class="oa-visually-hidden">{statusText}</span> : statusText}
+      </output>
     </div>
   );
 };

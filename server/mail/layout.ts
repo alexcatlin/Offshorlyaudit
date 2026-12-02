@@ -19,8 +19,8 @@ export const C = {
   fail: '#e74c3c',
 } as const;
 
-export const FONT = "'Urbanist',Arial,Helvetica,sans-serif";
-export const BODY_FONT = "'Inter',Arial,Helvetica,sans-serif";
+export const FONT = "'Urbanist','Avenir Next',Roboto,'Segoe UI',Arial,Helvetica,sans-serif";
+export const BODY_FONT = "'Inter',-apple-system,BlinkMacSystemFont,Roboto,'Segoe UI',Arial,Helvetica,sans-serif";
 
 // Self-hosted from public/fonts (copied from @fontsource, OFL). Served by the app, never a third party.
 const FONT_FACES: ReadonlyArray<readonly [family: string, weight: number, file: string]> = [
@@ -32,12 +32,16 @@ const FONT_FACES: ReadonlyArray<readonly [family: string, weight: number, file: 
   ['Urbanist', 700, 'urbanist-latin-700-normal'],
 ];
 
-/** @font-face rules on the app's own https origin; nothing without one (stacks fall back to Arial). */
+const httpsOrigin = (origin: string | null | undefined): string | null =>
+  origin && /^https:\/\/[a-z0-9.-]+(:\d{1,5})?$/i.test(origin) ? origin : null;
+
+/** @font-face rules on the app's own https origin; nothing without one (stacks fall back to system fonts). */
 export const fontFaceHtml = (origin: string | null | undefined): string => {
-  if (!origin || !/^https:\/\/[a-z0-9.-]+(:\d{1,5})?$/i.test(origin)) return '';
+  const o = httpsOrigin(origin);
+  if (!o) return '';
   const rules = FONT_FACES.map(
     ([family, weight, file]) =>
-      `@font-face{font-family:'${family}';font-style:normal;font-weight:${weight};font-display:swap;src:url('${origin}/fonts/${file}.woff2') format('woff2')}`,
+      `@font-face{font-family:'${family}';font-style:normal;font-weight:${weight};font-display:swap;src:url('${o}/fonts/${file}.woff2') format('woff2')}`,
   );
   return `<style>${rules.join('')}</style>`;
 };
@@ -80,10 +84,11 @@ export const scoreBarHtml = (value: number, track: string): string => {
 export const eyebrowHtml = (text: string, colour: string = C.purpleText, size = 13): string =>
   `<div style="font-family:${FONT};font-size:${size}px;line-height:1.3;font-weight:600;text-transform:uppercase;letter-spacing:0.54px;color:${colour}">${e(text)}</div>`;
 
-export const h1Html = (text: string, size = 30, href?: string): string =>
-  `<h1 style="margin:6px 0 4px;font-family:${FONT};font-size:${size}px;line-height:1.15;font-weight:700;color:${C.dark};word-break:break-word;overflow-wrap:anywhere">${
-    href ? `<a href="${e(href)}" style="color:${C.dark};text-decoration:underline">${e(text)}</a>` : e(text)
-  }</h1>`;
+export const h1Html = (text: string, size = 30, href?: string, underline = true): string => {
+  const decoration = underline ? 'underline' : 'none';
+  const inner = href ? `<a href="${e(href)}" style="color:${C.dark};text-decoration:${decoration}">${e(text)}</a>` : e(text);
+  return `<h1 style="margin:6px 0 4px;font-family:${FONT};font-size:${size}px;line-height:1.15;font-weight:700;color:${C.dark};word-break:break-word;overflow-wrap:anywhere">${inner}</h1>`;
+};
 
 export const h2Html = (text: string, colour: string = C.dark, size = 20): string =>
   `<h2 style="margin:0 0 12px;font-family:${FONT};font-size:${size}px;line-height:1.25;font-weight:700;color:${colour}">${e(text)}</h2>`;
@@ -219,9 +224,19 @@ export interface ShellInput {
   tag: string;
   blocks: string[];
   footer: string;
-  /** The app's public https origin, for the self-hosted fonts. */
+  /** The app's public https origin, for the self-hosted fonts and the header wordmark. */
   fontOrigin?: string | null;
 }
+
+// 2x PNG of the app header lockup (icon + Urbanist "Offshorly"), on a baked-in C.dark background so Gmail dark mode cannot hide it; live text without an https origin.
+const WORDMARK_W = 125;
+const WORDMARK_H = 44;
+const brandHtml = (origin: string | null | undefined): string => {
+  const o = httpsOrigin(origin);
+  return o
+    ? `<img src="${o}/offshorly-wordmark.png" width="${WORDMARK_W}" height="${WORDMARK_H}" alt="Offshorly" style="display:block;border:0;width:${WORDMARK_W}px;height:${WORDMARK_H}px;font-family:${FONT};font-size:18px;line-height:${WORDMARK_H}px;font-weight:600;color:#ffffff">`
+    : 'Offshorly';
+};
 
 const PREHEADER_PAD = '&zwnj;&nbsp;'.repeat(30);
 
@@ -239,7 +254,7 @@ export const shellHtml = ({ title, preheader, tag, blocks, footer, fontOrigin }:
     '<!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->',
     `<table ${TABLE} style="max-width:600px">`,
     `<tr><td bgcolor="${C.dark}" style="background:${C.dark};border-radius:16px 16px 0 0;padding:16px 20px"><table ${TABLE}><tr>`,
-    `<td style="font-family:${FONT};font-size:20px;line-height:1.2;font-weight:700;color:#ffffff">Offshorly</td>`,
+    `<td style="font-family:${FONT};font-size:20px;line-height:1.2;font-weight:700;color:#ffffff">${brandHtml(fontOrigin)}</td>`,
     `<td align="right" style="font-family:${FONT};font-size:12px;line-height:1.2;font-weight:600;text-transform:uppercase;letter-spacing:0.54px;color:${C.onDark}">${e(tag)}</td>`,
     '</tr></table></td></tr>',
     `<tr><td height="4" bgcolor="${C.purple}" style="height:4px;line-height:4px;font-size:0;${EXACT};background:${C.purple};${GRAD}">&nbsp;</td></tr>`,

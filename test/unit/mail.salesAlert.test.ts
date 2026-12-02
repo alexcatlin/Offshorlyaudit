@@ -267,6 +267,7 @@ describe('buildSalesAlert', () => {
     expect(m.html).not.toMatch(/<img|<script|url\(|src=|pixel|utm_|<link |googleapis|gstatic/i);
     const withFonts = build({ lead: OPT(), request: REQ, fontOrigin: 'https://audit.example' }).html;
     expect(withFonts.match(/@font-face/g)).toHaveLength(6);
+    expect(withFonts.match(/<img [^>]*>/g)).toEqual([expect.stringContaining('src="https://audit.example/offshorly-wordmark.png"')]);
     expect(withFonts).toContain("src:url('https://audit.example/fonts/urbanist-latin-700-normal.woff2') format('woff2')");
     expect(withFonts).not.toMatch(/googleapis|gstatic|<link /);
     expect(m.html).toContain('<!--[if mso]><style>body,table,td,p,div,span,a,h1,h2,h3{font-family:Arial,Helvetica,sans-serif !important}</style><![endif]-->');

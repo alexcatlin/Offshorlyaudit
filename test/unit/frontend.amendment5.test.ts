@@ -273,7 +273,20 @@ describe('new error codes', () => {
   });
 
   it('exact copy strings', () => {
-    expect(COPY.actions.linkCopied('20 December 2026')).toBe('Link copied. Anyone with it can view this report, including your answers, until 20 December 2026.');
+    expect(COPY.actions.copied).toBe('Link copied');
+    expect(COPY.actions.linkCopied).toBe('Link copied.');
+    expect(COPY.actions.linkReady).toBe('Select the link and copy it.');
+    expect(COPY.actions.linkScope('20 December 2026')).toBe('Anyone with this link can view this report, including your answers, until 20 December 2026.');
+    expect(COPY.actions.linkEmailed('j•••@acme.com', '20 December 2026')).toBe(
+      'We emailed a link to j•••@acme.com. Anyone with it can view this report, including your answers, until 20 December 2026.',
+    );
+    expect(COPY.actions.deleteTitle).toBe('Delete this link?');
+    expect(COPY.actions.deleteConfirm(false)).toBe("Anyone who opens it will see that the report has expired or been deleted. You can't undo this.");
+    expect(COPY.actions.deleteConfirm(true)).toBe(
+      "Anyone who opens it will see that the report has expired or been deleted. The link in your email will stop working too. You can't undo this.",
+    );
+    expect(COPY.actions.deleting).toBe('Deleting…');
+    expect(COPY.actions.linkDeleted).toBe('Link deleted. Anyone who opens it now sees that it has expired. Use Copy link to make a new one.');
     expect(COPY.actions.pdfHint).toBe("In the print window, choose 'Save as PDF' as the destination.");
     expect(COPY.actions.waiting).toBe('Available when the report has finished loading.');
     expect(COPY.shared.expired).toBe('This report link has expired or been deleted.');
