@@ -87,13 +87,13 @@ Routes (`server/routes/share.ts`):
 - `DELETE /api/admin/share/:shareId` for deletion requests.
 - `app.ts` `reqSerializer`: rewrite `/r/<id>` → `/r/:id` and `/api/share/<id>` → `/api/share/:id` before logging (a shareId is a read capability).
 
-Front end: `src/shared/SharedApp.tsx` fetches the report and renders `<Report mode="shared">` (tabs work; actions row has only "Save as PDF", which toggles print mode in place and calls `window.print()`; no feedback, no restart; CTA "Run a free audit of your own site" → `CTA.auditPage`, default the tool origin `/`; 404 → expired page). `ReportActions` live mode gets **"Copy link"** (`POST /api/share`, then `navigator.clipboard.writeText`; fallback a read-only input with the URL selected; shows the URL, the visibility notice and "Delete link").
+Front end: `src/shared/SharedApp.tsx` fetches the report and renders `<Report mode="shared">` (tabs work; actions row has only "Save as PDF", which toggles print mode in place and calls `window.print()`; no feedback, no restart; CTA "Run a free audit of your own site" → `CTA.auditPage`, default the tool origin `/`; 404 → expired page). `ReportActions` live mode gets **"Copy link"** (`POST /api/share`, then `navigator.clipboard.writeText`; on success the button itself reads "Link copied" with a check for 2s (the status line carries a visually hidden "Link copied." for screen readers); if the clipboard refuses, helper text under the URL input says to select and copy it, with the URL selected; shows a share card with a visible label, the read-only URL, the visibility sentence and an outlined red "Delete link" that opens a confirm dialog).
 
 Copy (exact):
 
-- `actions.copyLink` "Copy link"
-- `actions.linkCopied` "Link copied. Anyone with it can view this report, including your answers, until {date}."
-- `actions.deleteLink` "Delete link"; `actions.linkDeleted` "Link deleted."
+- `actions.copyLink` "Copy link"; `actions.copied` "Link copied" (button label for 2s)
+- `actions.linkCopied` "Link copied."; `actions.linkReady` "Select the link and copy it."; `actions.linkScope` "Anyone with this link can view this report, including your answers, until {date}."
+- `actions.deleteLink` "Delete link"; `actions.deleteTitle` "Delete this link?"; `actions.deleteConfirm` "Anyone who opens it will see that the report has expired or been deleted. [The link in your email will stop working too.] You can't undo this."; `actions.deleting` "Deleting…"; `actions.linkDeleted` "Link deleted. Anyone who opens it now sees that it has expired. Use Copy link to make a new one."
 - `actions.sessionExpired` "This report is no longer held on our server, so it can't be shared or emailed. Run the audit again with the same site and email to share it."
 - `actions.shareUnavailable` "Sharing isn't available right now. Please try again later."
 - `shared.banner` "Shared report for {domain}, created {date}. This link stops working on {date}."
@@ -120,7 +120,7 @@ Route `POST /api/share/email {session, email}` → 202 `{sent:true, expiresAt}`:
 4. `session.emailSent` → 409 `already_sent`.
 5. Per-key cap 3 sends/24 h; global `MAIL_DAILY_MAX` → 503 `busy`.
 6. Create the share if none exists.
-7. Send: 10 s timeout, one retry on 5xx/network/429, `Idempotency-Key = sha256(session)`.
+7. Send: 10 s timeout, one retry on 5xx/network/429, `Idempotency-Key = sha256(session + ':' + shareId)`.
 8. ok → `emailSent=true`, log `report_email {emailHash, status:'sent'}`. Fail → 502 `email_failed`, log the status code only. Never log the address or the provider's response body.
 
 Feature on only when `MAIL_PROVIDER=resend`, `MAIL_API_KEY` set, `MAIL_FROM` parses, `PUBLIC_ORIGIN` is https, and the share store is on; otherwise `features.email=false`, button hidden, no boot failure.
@@ -131,9 +131,9 @@ Content (`server/mail/reportEmail.ts`, pure; plain text plus minimal inline-styl
 - Body: "Here's the link to the website audit you asked for: {url}" / "Website: {domain}, audited {date}" / "Buyer fit: {n}/100 · Security: {n}/100 · Website health: {n}/100 · AI ideas: {k}" (omit nulls) / "The link works until {expiry}. Anyone with it can view the report, so only forward it to people you trust." / "You're getting this one-off email because you asked for it on the Offshorly website audit. Questions? Just reply." / `{COMPANY.legalLine}`
 - No booking CTA in the email (service message under PECR).
 
-Front end: "Email me this report" opens an inline confirm "We'll email a link to this report to {masked}. We only send to the address you entered." with [Send]. Mask computed client-side (e.g. `j•••@acme.com`); the client re-sends the email in the body.
+Front end: "Email me this report" opens a native `<dialog>` modal titled "Email this report" with "We'll email a link to this report to {masked}. We only send to the address you entered." and [Cancel] [Send]. Esc, Cancel or a backdrop click closes it and focus returns to the button; in the embed it sits under the button (the iframe is full height). Errors show in the dialog; success closes it, the status line shows `emailSent` and the button reads "Report emailed" (aria-disabled). Mask computed client-side (e.g. `j•••@acme.com`); the client re-sends the email in the body. After a send the same share card shows without the URL ("We emailed a link to {masked}. Anyone with it can view this report, including your answers, until {date}.") with Delete link; Delete link opens a confirm dialog (Cancel focused, Esc/backdrop blocked while deleting); deleting then shows `linkDeletedEmailed`, clears the sent line and focuses Copy link; the button stays "Report emailed" (one send per session; delete does not reset it).
 
-Copy: `actions.email` "Email me this report"; `actions.emailSent` "Sent. It should arrive in a minute or two; check your spam folder if not."; `actions.emailFailed` "We couldn't send the email just now. Copy the link instead."; `actions.emailAlready` "We've already emailed this report."; `footer.privacy` appends when email is on: "If you ask us to email the report, we send it to the address you entered through our email provider, Resend."
+Copy: `actions.email` "Email me this report"; `actions.emailTitle` "Email this report"; `actions.emailSending` "Sending…"; `actions.emailDone` "Report emailed"; `actions.emailSent` "Sent. It should arrive in a minute or two; check your spam folder if not."; `actions.emailFailed` "We couldn't send the email just now. Copy the link instead."; `actions.emailAlready` "We've already emailed this report."; `actions.linkEmailed` "We emailed a link to {masked}. Anyone with it can view this report, including your answers, until {date}."; `actions.linkDeletedEmailed` "Link deleted. The link in your email no longer works. Use Copy link to make a new one."; `footer.privacy` appends when email is on: "If you ask us to email the report, we send it to the address you entered through our email provider, Resend."
 
 Tests: `reportEmail` (escapes the domain, no `<img`, contains no opportunity title text, omits null scores); `resend` with fake fetch (request shape per verified docs; 429 → retry; 400 → no retry; body not logged); `app.inject` (202; 403 for a different email; 409 second send; per-key cap; global cap → 503; 502 on provider failure with no `@` in the log stream; feature off when `PUBLIC_ORIGIN` unset; share auto-created); `config` (`MAIL_*` parsing; production http `PUBLIC_ORIGIN` → mail off plus a warning).
 

@@ -180,6 +180,25 @@ describe('Phase 4: POST /api/share/email', () => {
     expect(m.sent).toHaveLength(1);
   });
 
+  it('DELETE after an email: the emailed link 404s, a second send stays 409 already_sent, Copy link makes a new id', async () => {
+    const m = fakeMailer();
+    app = await build({ mailer: m.mailer });
+    const email = nextEmail();
+    const r = await start(app, email);
+    expect((await sendEmail(app, r.session, email)).statusCode).toBe(202);
+    const oldId = /\/r\/([A-Za-z0-9_-]{22})/.exec(m.sent[0]!.text)![1]!;
+    const del = await app.inject({ method: 'DELETE', url: '/api/share', headers: ORIGIN, payload: { session: r.session } });
+    expect(del.statusCode).toBe(204);
+    expect((await app.inject({ method: 'GET', url: `/api/share/${oldId}` })).statusCode).toBe(404);
+    const again = await sendEmail(app, r.session, email);
+    expect(again.statusCode).toBe(409);
+    expect(again.json()).toMatchObject({ code: 'already_sent' });
+    expect(m.sent).toHaveLength(1);
+    const share = await app.inject({ method: 'POST', url: '/api/share', headers: ORIGIN, payload: { session: r.session } });
+    expect(share.statusCode).toBe(201);
+    expect(share.json<{ shareId: string }>().shareId).not.toBe(oldId);
+  });
+
   it('per-key cap: 3 sends per email per 24 h across sessions → 429', async () => {
     const m = fakeMailer();
     app = await build({ mailer: m.mailer });

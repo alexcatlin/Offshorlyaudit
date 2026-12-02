@@ -1,9 +1,11 @@
 // Amendment 5 Phase 4: the report email body, the Resend adapter (fake fetch, no network) and
 // the MAIL_* configuration.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfigError, DEFAULT_MAIL_FOOTER, loadConfig, parseMailFrom, sanitiseFooterLine } from '../../server/config.js';
 import { CTA } from '../../shared/services.js';
-import { buttonHtml, escapeHtml, oneLine, scoreBarHtml, scoreBlockHtml, shellHtml } from '../../server/mail/layout.js';
+import { BODY_FONT, buttonHtml, escapeHtml, FONT, oneLine, scoreBarHtml, scoreBlockHtml, shellHtml } from '../../server/mail/layout.js';
 import { BOOKING_HEADING, bookingText, buildReportEmail, reportEmailFields } from '../../server/mail/reportEmail.js';
 import type { ReportEmailInput } from '../../server/mail/reportEmail.js';
 import { createResendMailer, MAIL_TIMEOUT_MS, parseRetryAfter, RESEND_ENDPOINT, RESEND_REPLY_TO_FIELD } from '../../server/mail/resend.js';
@@ -39,7 +41,7 @@ describe('reportEmail', () => {
         `Open your report: ${URL_}`,
         'Audited 20 November 2026\nCustomer fit: 62/100 (Credible, with gaps this customer will notice)\nSecurity: 45/100\nWebsite health: 83/100\nAI ideas for your business: 3',
         "Your report stays online until 20 December 2026. Anyone with the link can open it, so share it only with people you'd want to see it.",
-        `${BOOKING_HEADING}. ${bookingText('acme.example')}\n${CTA.consultation.label}: ${BOOKING}`,
+        `${BOOKING_HEADING}. ${bookingText()}\n${CTA.consultation.label}: ${BOOKING}`,
         'Offshorly Ltd\nRegistered in England and Wales · Company no. 10575851\nRegistered office: 10 Foundry Road, Stamford, Lincs, PE9 2PY\n\nWe sent this once, because you asked us to email your audit report. Got a question? Just reply to this email.',
       ].join('\n\n') + '\n',
     );
@@ -63,7 +65,7 @@ describe('reportEmail', () => {
     const e = buildReportEmail(input({ domain: '<b>evil</b>.example"', footerLine: 'A & B <Ltd>' }));
     expect(e.html).not.toContain('<b>evil</b>');
     expect(e.html).toContain('&lt;b&gt;evil&lt;/b&gt;.example&quot;');
-    expect(e.html).toMatch(/<h1 [^>]*>&lt;b&gt;evil&lt;\/b&gt;\.example&quot;<\/h1>/);
+    expect(e.html).toMatch(/<h1 [^>]*><a [^>]*>&lt;b&gt;evil&lt;\/b&gt;\.example&quot;<\/a><\/h1>/);
     expect(e.html).toContain('A &amp; B &lt;Ltd&gt;');
   });
 
@@ -71,21 +73,23 @@ describe('reportEmail', () => {
     const html = buildReportEmail(input()).html;
     expect(html).toMatch(/letter-spacing:0\.54px;color:#b9b9c0">Website audit<\/td>/);
     expect(html).toMatch(/>Your website audit<\/div>/);
-    expect(html).toMatch(/<h1 [^>]*font-size:30px[^>]*word-break:break-word;overflow-wrap:anywhere">acme\.example<\/h1>/);
+    expect(html).toMatch(/<h1 [^>]*font-size:30px[^>]*word-break:break-word;overflow-wrap:anywhere"><a href="https:\/\/audit\.example\/r\/AAAAAAAAAAAAAAAAAAAAAA" style="color:#1c1c22;text-decoration:none">acme\.example<\/a><\/h1>/);
     expect(html).toContain('>Audited 20 November 2026</p>');
-    expect(html).toContain('Thanks for trying the audit. Here&#39;s how acme.example scored. The full report explains each score and lists what to fix first.');
+    const intro = "Thanks for trying the audit. Here&#39;s how your website scored. The full report explains each score and lists what to fix first.";
+    expect(html).toContain(intro);
+    expect(intro).not.toContain('acme.example');
     expect(html).toMatch(/<td align="center" bgcolor="#5b43d6"[^>]*><a href="https:\/\/audit\.example\/r\/AAAAAAAAAAAAAAAAAAAAAA" style="display:block;text-align:center;padding:14px 22px;font-family:'Urbanist'[^>]*font-size:16px[^>]*>Open your report<\/a>/);
     expect(count(html, '20 December 2026')).toBe(1);
     expect(html).toContain('Your report stays online until 20 December 2026. Anyone with the link can open it');
     expect(html).not.toMatch(/Copy this link|Button not working|link works until|Every check, what we found/);
-    expect(count(html, URL_)).toBe(1);
+    expect(count(html, URL_)).toBe(2);
   });
 
   it('footer: centred under a border-top hairline; name bold Urbanist muted, registered lines, blank line, then the note; no spacer rule', () => {
     const html = buildReportEmail(input()).html;
     expect(html).toContain('<td align="center" style="border-top:1px solid #dfe1e5;padding:20px 20px 0;text-align:center"><p style="margin:0;');
     expect(html).toContain(
-      '<span style="font-family:\'Urbanist\',Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;color:#64646e">Offshorly Ltd</span><br>Registered in England and Wales · Company no. 10575851<br>Registered office: 10 Foundry Road, Stamford, Lincs, PE9 2PY<br><br>We sent this once, because you asked us to email your audit report. Got a question? Just reply to this email.</p>',
+      '<span style="font-family:\'Urbanist\',\'Avenir Next\',Roboto,\'Segoe UI\',Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;color:#64646e">Offshorly Ltd</span><br>Registered in England and Wales · Company no. 10575851<br>Registered office: 10 Foundry Road, Stamford, Lincs, PE9 2PY<br><br>We sent this once, because you asked us to email your audit report. Got a question? Just reply to this email.</p>',
     );
     expect(html).not.toContain('height="1"');
     expect(html).not.toContain("one-off email");
@@ -99,13 +103,43 @@ describe('reportEmail', () => {
     }
     expect(html.match(/@font-face/g)).toHaveLength(6);
     expect(html.match(/url\('([^']+)'\)/g)?.every((u) => u.startsWith("url('https://audit.example/fonts/"))).toBe(true);
-    // No origin, or not https: no @font-face at all (never a relative URL); stacks fall back to Arial.
+    // No origin, or not https: no @font-face at all (never a relative URL); stacks fall back to system fonts.
     for (const fontOrigin of [undefined, null, 'http://audit.example', "https://x.test');x"]) {
       expect(buildReportEmail(input({ fontOrigin })).html).not.toMatch(/@font-face|url\(/);
     }
     expect(html).toContain('<!--[if mso]><style>body,table,td,p,div,span,a,h1,h2,h3{font-family:Arial,Helvetica,sans-serif !important}</style><![endif]-->');
-    expect(html).toContain("font-family:'Urbanist',Arial,Helvetica,sans-serif");
+    expect(html).toContain(`font-family:${FONT}`);
+    expect(FONT).toBe("'Urbanist','Avenir Next',Roboto,'Segoe UI',Arial,Helvetica,sans-serif");
+    expect(BODY_FONT).toBe("'Inter',-apple-system,BlinkMacSystemFont,Roboto,'Segoe UI',Arial,Helvetica,sans-serif");
+    expect(html).toContain(`font-family:${BODY_FONT}`);
+    expect(FONT + BODY_FONT).not.toContain('"');
     expect(html).not.toContain("'Urbanist','Inter'");
+  });
+
+  it('header wordmark: one first-party <img> on PUBLIC_ORIGIN; live text otherwise; PNG matches attrs', () => {
+    const html = buildReportEmail(input({ fontOrigin: 'https://audit.example', bookingUrl: BOOKING })).html;
+    const imgs = html.match(/<img [^>]*>/g) ?? [];
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toContain('src="https://audit.example/offshorly-wordmark.png"');
+    expect(imgs[0]).toContain('alt="Offshorly"');
+    expect(imgs[0]).toContain('style="display:block;border:0;');
+    const dims = /width="(\d+)" height="(\d+)"/.exec(imgs[0]!);
+    const w = Number(dims?.[1]);
+    const h = Number(dims?.[2]);
+    expect(h).toBe(44);
+    const png = readFileSync(fileURLToPath(new URL('../../public/offshorly-wordmark.png', import.meta.url)));
+    expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([2 * w, 2 * h]);
+    expect(png[25]).toBe(2);
+    const hostOf = (m: RegExpMatchArray): string => new URL(m[1]!.replaceAll('&amp;', '&')).host;
+    expect([...html.matchAll(/src="(https?:[^"]+)"/g)].map(hostOf)).toEqual(['audit.example']);
+    expect(new Set([...html.matchAll(/href="(https?:[^"]+)"/g)].map(hostOf))).toEqual(new Set(['audit.example', 'cal.com']));
+    expect(html).not.toContain('>Offshorly</td>');
+    for (const fontOrigin of [undefined, null, 'http://audit.example', "https://x.test');x", 'https://x.test"><b>']) {
+      const plain = buildReportEmail(input({ fontOrigin })).html;
+      expect(plain).not.toMatch(/<img|src=/);
+      expect(plain).toContain('>Offshorly</td>');
+    }
   });
 
   it('customer fit card: dark, 64px number, band line from scoreBand, white not gradient text', () => {
@@ -181,7 +215,7 @@ describe('reportEmail', () => {
     expect(`${plain.text}${plain.html}`).not.toMatch(/Talk it through|consultation|book a|calendly|cal\.com/i);
     const e = buildReportEmail(input({ bookingUrl: BOOKING }));
     expect(count(e.html, `href="${BOOKING_ESCAPED}"`)).toBe(1);
-    expect(e.html).toContain(escapeHtml(bookingText('acme.example')));
+    expect(e.html).toContain(escapeHtml(bookingText()));
     expect(`${e.text}${e.html}`).not.toMatch(/developer/i);
     const html = e.html;
     expect(html.indexOf('>Open your report</a>')).toBeLessThan(html.indexOf(BOOKING_HEADING));
@@ -196,10 +230,11 @@ describe('reportEmail', () => {
     expect(html).toContain('padding:22px 20px 24px"><h2');
   });
 
-  it('booking text escapes a hostile domain', () => {
+  it('H1 escapes a hostile domain inside the report link', () => {
     const e = buildReportEmail(input({ domain: '<i>x</i>.example', bookingUrl: BOOKING }));
     expect(e.html).not.toContain('<i>x</i>');
-    expect(e.html).toContain('go through the &lt;i&gt;x&lt;/i&gt;.example report with you');
+    expect(e.html).toMatch(/<h1 [^>]*><a href="[^"]+" style="[^"]*">&lt;i&gt;x&lt;\/i&gt;\.example<\/a><\/h1>/);
+    expect(bookingText()).not.toContain('example');
   });
 
   it('contains no model prose: no opportunity titles, summaries or quotes', () => {

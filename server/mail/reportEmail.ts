@@ -1,5 +1,5 @@
 // The report email (Amendment 5 Phase 4). Pure: server-owned wording only. No model prose, no site
-// quotes, no idea titles, no remote images, no open or click tracking. No booking CTA either
+// quotes, no idea titles, no remote images except the first-party header wordmark, no open or click tracking. No booking CTA either
 // (a one-off service message under PECR), except when the visitor ticked "Email me occasional
 // ideas and offers": the caller then passes `bookingUrl`. Every interpolated value is escaped
 // in the HTML part.
@@ -22,7 +22,7 @@ export interface ReportEmailInput {
   footerLine: string;
   /** The tagged booking link. Pass it only for a visitor who opted in to offers; absent = no booking line. */
   bookingUrl?: string;
-  /** PUBLIC_ORIGIN, for the self-hosted fonts. */
+  /** PUBLIC_ORIGIN, for the self-hosted fonts and the header wordmark. */
   fontOrigin?: string | null;
 }
 
@@ -54,8 +54,8 @@ export const reportEmailFields =(
 });
 
 export const BOOKING_HEADING = 'Talk it through with us';
-export const bookingText = (domain: string): string =>
-  `Book a free 30-minute call and we'll go through the ${domain} report with you: what matters most, and what to tackle first.`;
+export const bookingText = (): string =>
+  "Book a free 30-minute call and we'll go through your report with you: what matters most, and what to tackle first.";
 
 export const AI_SECTION_HEADING = 'Where AI can help';
 const ideasTitle = (n: number): string => `AI ${n === 1 ? 'idea' : 'ideas'} for your business`;
@@ -86,7 +86,7 @@ const textPart = (input: ReportEmailInput, ctx: EmailCtx): string =>
     `Open your report: ${ctx.url}`,
     factLines(input, ctx).join('\n'),
     ctx.smallPrint,
-    ...(ctx.booking ? [`${BOOKING_HEADING}. ${bookingText(ctx.domain)}\n${CTA.consultation.label}: ${ctx.booking}`] : []),
+    ...(ctx.booking ? [`${BOOKING_HEADING}. ${bookingText()}\n${CTA.consultation.label}: ${ctx.booking}`] : []),
     [ctx.footer, ...FOOTER_LINES].join('\n'),
   ].join('\n\n') + '\n';
 
@@ -112,9 +112,9 @@ const withSpacer = (html: string): string[] => (html ? [html, spacerHtml(12)] : 
 const mainBlock = (input: ReportEmailInput, ctx: EmailCtx): string =>
   [
     eyebrowHtml('Your website audit'),
-    h1Html(ctx.domain),
+    h1Html(ctx.domain, 30, ctx.url, false),
     pHtml(e(`Audited ${ctx.audited}`), { size: 14, colour: C.muted, margin: '0 0 16px' }),
-    pHtml(e(`Thanks for trying the audit. Here's how ${ctx.domain} scored. The full report explains each score and lists what to fix first.`), { size: 16, margin: '0 0 20px' }),
+    pHtml(e(`Thanks for trying the audit. Here's how your website scored. The full report explains each score and lists what to fix first.`), { size: 16, margin: '0 0 20px' }),
     ...withSpacer(scoreBlockHtml({ fit: input.buyerFit, security: input.security, health: input.health })),
     ...withSpacer(ideasTileHtml(ctx.ideas)),
     spacerHtml(12),
@@ -122,10 +122,10 @@ const mainBlock = (input: ReportEmailInput, ctx: EmailCtx): string =>
     pHtml(e(ctx.smallPrint), { size: 13, colour: C.muted, margin: '14px 0 0' }),
   ].join('');
 
-const bookingCardHtml = (booking: string, domain: string): string =>
+const bookingCardHtml = (booking: string): string =>
   booking
     ? darkCardHtml(
-        h2Html(BOOKING_HEADING, '#ffffff', 22) + pHtml(e(bookingText(domain)), { colour: C.onDark, margin: '0 0 18px' }) + buttonHtml(booking, CTA.consultation.label, 'onDark'),
+        h2Html(BOOKING_HEADING, '#ffffff', 22) + pHtml(e(bookingText()), { colour: C.onDark, margin: '0 0 18px' }) + buttonHtml(booking, CTA.consultation.label, 'onDark'),
         '22px 20px 24px',
         true,
       )
@@ -144,7 +144,7 @@ export const buildReportEmail = (input: ReportEmailInput): ReportEmail => {
     smallPrint: `Your report stays online until ${expiry}. Anyone with the link can open it, so share it only with people you'd want to see it.`,
   };
   const subject = `Your website audit for ${domain}`;
-  const bookingCard = bookingCardHtml(ctx.booking, domain);
+  const bookingCard = bookingCardHtml(ctx.booking);
   const html = shellHtml({
     title: subject,
     preheader: preheaderOf(input, domain),
