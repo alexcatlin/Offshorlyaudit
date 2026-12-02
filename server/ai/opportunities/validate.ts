@@ -173,8 +173,21 @@ const firstStepFor = (value: unknown, figureSources: readonly string[], names: r
     : FIRST_STEP_FALLBACK;
 };
 
-const validateOne = (raw: Record<string, unknown>, sh: Shared): Classified => {
-  const { ctx, industry } = sh;
+type Pattern = NonNullable<ReturnType<typeof findPattern>>;
+type Kind = 'site' | 'industry';
+
+const answerFieldFor = (ctx: ValidateContext, timeSink: string, tools: string): 'timeSink' | 'tools' | 'teamSize' | null => {
+  if (timeSink) return 'timeSink';
+  if (tools) return 'tools';
+  return ctx.teamSize ? 'teamSize' : null;
+};
+
+const siteEvidence = (
+  raw: Record<string, unknown>,
+  ctx: ValidateContext,
+  timeSink: string,
+  tools: string,
+): { quotes: EvidenceQuote[]; siteBasis: Basis[] } => {
   // Site basis: verified quotes, detected tech, a real answer.
   const quotes: EvidenceQuote[] = verifyQuotes(raw.quotes, ctx.pages);
   const detected = new Map(ctx.stack.map((t) => [t.id, t]));
@@ -182,13 +195,7 @@ const validateOne = (raw: Record<string, unknown>, sh: Shared): Classified => {
   const techIds = [...new Set(asArray(raw.techIds).filter((t): t is string => typeof t === 'string'))].filter(
     (id) => detected.has(id) && detected.get(id)?.category !== FORMS_CATEGORY,
   );
-  const timeSink = (ctx.timeSink ?? '').trim();
-  const tools = (ctx.tools ?? '').trim();
-  const businessType = (ctx.businessType ?? '').trim();
-  let answerField: 'timeSink' | 'tools' | 'teamSize' | null = null;
-  if (timeSink) answerField = 'timeSink';
-  else if (tools) answerField = 'tools';
-  else if (ctx.teamSize) answerField = 'teamSize';
+  const answerField = answerFieldFor(ctx, timeSink, tools);
   const usesAnswer = raw.usesAnswer === true && answerField !== null;
 
   const siteBasis: Basis[] = [
@@ -197,95 +204,145 @@ const validateOne = (raw: Record<string, unknown>, sh: Shared): Classified => {
     ...techIds.map((id): Basis => ({ kind: 'stack', techId: id, name: detected.get(id)?.name ?? id })),
   ];
   if (usesAnswer && answerField) siteBasis.push({ kind: 'answer', field: answerField });
+  return { quotes, siteBasis };
+};
 
+const patternFor = (raw: Record<string, unknown>, patternIds: ReadonlySet<string>): Pattern | undefined => {
   const patternRaw = typeof raw.patternId === 'string' ? raw.patternId.trim() : '';
-  const pattern = patternRaw && sh.patternIds.has(patternRaw) ? findPattern(patternRaw) : undefined;
-  const declared = raw.source === 'industry' ? 'industry' : 'site';
+  return patternRaw && patternIds.has(patternRaw) ? findPattern(patternRaw) : undefined;
+};
 
-  let kind: 'site' | 'industry';
-  if (declared === 'site') {
-    if (siteBasis.length) kind = 'site';
-    else if (pattern) kind = 'industry'; // no site basis, but a valid pattern: an industry idea
-    else return { kind: 'drop', reason: 'noBasis' };
-  } else {
-    if (!pattern) return { kind: 'drop', reason: 'badPattern' };
-    kind = 'industry';
+const classifyKind = (source: unknown, hasSiteBasis: boolean, pattern: Pattern | undefined): Kind | 'noBasis' | 'badPattern' => {
+  if (source !== 'industry') {
+    if (hasSiteBasis) return 'site';
+    // no site basis, but a valid pattern: an industry idea
+    return pattern ? 'industry' : 'noBasis';
   }
+  return pattern ? 'industry' : 'badPattern';
+};
+
+const proseDropReason = (
+  raw: Record<string, unknown>,
+  kind: Kind,
+  itemNames: readonly string[],
+  figureSources: readonly string[],
+): OpportunityDropReason | null => {
+  const uncapped = [raw.title, raw.process, raw.aiApproach, raw.measureFirst].map(cleanUncapped);
+  // Industry ideas carry no site evidence, so model prose naming a company or product it can't
+  // have read anywhere is dropped. Each field starts a sentence, so a title's first word is skipped.
+  if (kind === 'industry' && uncapped.flatMap((t) => unknownProperNouns(t, itemNames)).length) return 'properNoun';
+  // Figures: allowed only if verbatim in a visitor answer or one of this idea's verified quotes.
+  // Banned security words: never in model prose. Either drops the idea.
+  if (uncapped.some(hasBannedWords)) return 'banned';
+  if (uncapped.some((t) => disallowedFigures(t, figureSources).length > 0)) return 'figure';
+  return null;
+};
+
+const coreText = (raw: Record<string, unknown>) => {
+  const title = cleanText(raw.title, { words: 8, chars: 80 });
+  const process = cleanText(raw.process, { words: 40, chars: 320 });
+  const aiApproach = cleanText(raw.aiApproach, { words: 40, chars: 300 });
+  if (!title || !process || !aiApproach) return null;
+  const measureFirst = cleanText(raw.measureFirst, { words: 20, chars: 160 }) || MEASURE_FIRST_FALLBACK;
+  return { title, process, aiApproach, measureFirst };
+};
+
+const industryContextFor = (value: unknown, figureSources: readonly string[], itemNames: readonly string[]): string => {
+  // Industry context: general knowledge, so stricter: no figures, no adoption claims or research,
+  // no names we can't trace. Any failure blanks the field; the idea stays.
+  const ctxRaw = cleanUncapped(value);
+  return ctxRaw &&
+    proseAllowed(ctxRaw, figureSources) &&
+    !hasAdoptionClaim(ctxRaw) &&
+    unknownProperNouns(ctxRaw, itemNames).length === 0
+    ? cleanText(value, { words: 35, chars: 260 })
+    : '';
+};
+
+const serviceIdFor = (
+  raw: Record<string, unknown>,
+  kind: Kind,
+  siteBasis: readonly Basis[],
+  quoteCount: number,
+  remaps: OpportunityStats['remaps'],
+): OpportunityServiceId => {
+  // Service: opportunity ids only, with the mapping rules the server can check.
+  const stackBases = siteBasis.filter((b) => b.kind === 'stack').length;
+  let serviceId: OpportunityServiceId = isOpportunityServiceId(raw.serviceId) ? raw.serviceId : SERVICE_FALLBACK;
+  if (serviceId === 'ai-saas-enhancer' && (kind === 'industry' || stackBases < 2)) serviceId = 'ai-automation';
+  if (serviceId === 'ai-product-development' && (kind === 'industry' || quoteCount === 0)) serviceId = SERVICE_FALLBACK;
+  if (raw.serviceId !== serviceId) remaps.push({ from: logId(raw.serviceId), to: serviceId });
+  return serviceId;
+};
+
+const basisFor = (
+  kind: Kind,
+  pattern: Pattern | undefined,
+  industry: ResolvedIndustry,
+  cited: readonly ResearchSource[],
+  siteBasis: Basis[],
+): Basis[] =>
+  kind === 'industry' && pattern
+    ? [
+        { kind: 'industry', patternId: pattern.id, industryLabel: industry.label, text: pattern.text },
+        ...cited.map((c): Basis => ({ kind: 'source', ...exampleSource(c) })),
+      ]
+    : siteBasis;
+
+const proofFor = (raw: Record<string, unknown>, serviceId: OpportunityServiceId): Pick<AiOpportunity, 'proof'> => {
+  const proofId = raw.proofId;
+  return typeof proofId === 'string' && isProofId(proofId) && proofAllowedFor(proofId, serviceId)
+    ? { proof: { id: proofId, text: PROOFS[proofId].text, url: proofUrl(proofId) } }
+    : {};
+};
+
+const classified = (kind: Kind, pattern: Pattern | undefined, opp: AiOpportunity): Classified =>
+  kind === 'industry' && pattern
+    ? { kind: 'industry', opp, patternId: pattern.id }
+    : { kind: 'site', opp, patternId: pattern?.id ?? null };
+
+const validateOne = (raw: Record<string, unknown>, sh: Shared): Classified => {
+  const { ctx } = sh;
+  const timeSink = (ctx.timeSink ?? '').trim();
+  const tools = (ctx.tools ?? '').trim();
+  const businessType = (ctx.businessType ?? '').trim();
+  const { quotes, siteBasis } = siteEvidence(raw, ctx, timeSink, tools);
+  const pattern = patternFor(raw, sh.patternIds);
+
+  const kind = classifyKind(raw.source, siteBasis.length > 0, pattern);
+  if (kind === 'noBasis' || kind === 'badPattern') return { kind: 'drop', reason: kind };
 
   // Phase 5: an industry idea may cite search results; their titles and snippets may then supply
   // names. Site ideas' sourceIds are ignored.
   const cited = kind === 'industry' ? citedSources(raw.sourceIds, sh.sources) : [];
   const itemNames = cited.length ? [...sh.nameSources, ...citedWords(cited)] : sh.nameSources;
 
-  // Industry ideas carry no site evidence, so model prose naming a company or product it can't
-  // have read anywhere is dropped. Each field starts a sentence, so a title's first word is skipped.
-  if (kind === 'industry') {
-    const names = [raw.title, raw.process, raw.aiApproach, raw.measureFirst]
-      .map(cleanUncapped)
-      .flatMap((t) => unknownProperNouns(t, itemNames));
-    if (names.length) return { kind: 'drop', reason: 'properNoun' };
-  }
-
-  // Figures: allowed only if verbatim in a visitor answer or one of this idea's verified quotes.
-  // Banned security words: never in model prose. Either drops the idea.
   const figureSources = [timeSink, tools, businessType, ...(kind === 'site' ? quotes.map((q) => q.quote) : [])].filter(Boolean);
-  const uncapped = [raw.title, raw.process, raw.aiApproach, raw.measureFirst].map(cleanUncapped);
-  if (uncapped.some(hasBannedWords)) return { kind: 'drop', reason: 'banned' };
-  if (uncapped.some((t) => disallowedFigures(t, figureSources).length > 0)) return { kind: 'drop', reason: 'figure' };
+  const dropReason = proseDropReason(raw, kind, itemNames, figureSources);
+  if (dropReason) return { kind: 'drop', reason: dropReason };
 
-  const title = cleanText(raw.title, { words: 8, chars: 80 });
-  const process = cleanText(raw.process, { words: 40, chars: 320 });
-  const aiApproach = cleanText(raw.aiApproach, { words: 40, chars: 300 });
-  if (!title || !process || !aiApproach) return { kind: 'drop', reason: 'empty' };
-  const measureFirst = cleanText(raw.measureFirst, { words: 20, chars: 160 }) || MEASURE_FIRST_FALLBACK;
+  const core = coreText(raw);
+  if (!core) return { kind: 'drop', reason: 'empty' };
 
-  // Industry context: general knowledge, so stricter: no figures, no adoption claims or research,
-  // no names we can't trace. Any failure blanks the field; the idea stays.
-  const ctxRaw = cleanUncapped(raw.industryContext);
-  const industryContext =
-    ctxRaw &&
-    proseAllowed(ctxRaw, figureSources) &&
-    !hasAdoptionClaim(ctxRaw) &&
-    unknownProperNouns(ctxRaw, itemNames).length === 0
-      ? cleanText(raw.industryContext, { words: 35, chars: 260 })
-      : '';
-
-  // Service: opportunity ids only, with the mapping rules the server can check.
-  const stackBases = siteBasis.filter((b) => b.kind === 'stack').length;
-  let serviceId: OpportunityServiceId = isOpportunityServiceId(raw.serviceId) ? raw.serviceId : SERVICE_FALLBACK;
-  if (serviceId === 'ai-saas-enhancer' && (kind === 'industry' || stackBases < 2)) serviceId = 'ai-automation';
-  if (serviceId === 'ai-product-development' && (kind === 'industry' || quotes.length === 0)) serviceId = SERVICE_FALLBACK;
-  if (raw.serviceId !== serviceId) sh.remaps.push({ from: logId(raw.serviceId), to: serviceId });
-
-  const basis: Basis[] =
-    kind === 'industry' && pattern
-      ? [
-          { kind: 'industry', patternId: pattern.id, industryLabel: industry.label, text: pattern.text },
-          ...cited.map((c): Basis => ({ kind: 'source', ...exampleSource(c) })),
-        ]
-      : siteBasis;
+  const industryContext = industryContextFor(raw.industryContext, figureSources, itemNames);
+  const serviceId = serviceIdFor(raw, kind, siteBasis, quotes.length, sh.remaps);
 
   const out: AiOpportunity = {
-    title,
-    process,
-    basis,
-    aiApproach,
+    title: core.title,
+    process: core.process,
+    basis: basisFor(kind, pattern, sh.industry, cited, siteBasis),
+    aiApproach: core.aiApproach,
     efficiency: coerceEnum<Efficiency>(raw.efficiency, EFFICIENCY_VALUES, 'time-per-task'),
-    measureFirst,
+    measureFirst: core.measureFirst,
     firstStep: firstStepFor(raw.firstStep, figureSources, itemNames),
     // Industry ideas are never more than worth checking: nothing on the site backs them.
     confidence: kind === 'industry' ? 'worth-checking' : coerceEnum<Confidence>(raw.confidence, CONFIDENCE_VALUES, 'worth-checking'),
     service: { id: serviceId, name: SERVICES[serviceId].name, url: serviceUrl(serviceId) },
     source: kind,
     ...(industryContext ? { industryContext } : {}),
+    ...proofFor(raw, serviceId),
   };
-  const proofId = raw.proofId;
-  if (typeof proofId === 'string' && isProofId(proofId) && proofAllowedFor(proofId, serviceId)) {
-    out.proof = { id: proofId, text: PROOFS[proofId].text, url: proofUrl(proofId) };
-  }
-  return kind === 'industry' && pattern
-    ? { kind: 'industry', opp: out, patternId: pattern.id }
-    : { kind: 'site', opp: out, patternId: pattern?.id ?? null };
+  return classified(kind, pattern, out);
 };
 
 const emptyDropped = (): Record<OpportunityDropReason, number> => ({
@@ -336,18 +393,57 @@ const validateExamples = (raw: unknown, sh: Shared): { kept: IndustryExample[]; 
   return { kept, dropped };
 };
 
+const proseOrFallback = (
+  value: unknown,
+  sources: readonly string[],
+  limits: Parameters<typeof cleanText>[1],
+  fallback: string,
+): string => {
+  const valueRaw = cleanUncapped(value);
+  return valueRaw && proseAllowed(valueRaw, sources) ? cleanText(value, limits) : fallback;
+};
+
+const resolveResearch = (
+  research: IndustryResearchInput | undefined,
+  industryId: IndustryChoice,
+): { searched: IndustryResearchInput | null; mismatch: boolean; sources: Map<string, ResearchSource> } => {
+  // Phase 5: results count only for the industry they were searched for. A different resolved
+  // industry (e.g. a wrong keyword guess) drops every example and source basis.
+  const searched = research?.industryId && research.sources.length ? research : null;
+  const mismatch = !!searched && searched.industryId !== industryId;
+  const sources = new Map<string, ResearchSource>(searched && !mismatch ? searched.sources.map((r) => [r.id, r]) : []);
+  return { searched, mismatch, sources };
+};
+
+type IndustryClassified = Extract<Classified, { kind: 'industry' }>;
+
+const dedupeIndustry = (
+  ind: IndustryClassified[],
+  keptSite: readonly Extract<Classified, { kind: 'site' }>[],
+  dropped: Record<OpportunityDropReason, number>,
+): IndustryClassified[] => {
+  // An industry idea repeating a pattern a kept site idea already cites (or another industry idea
+  // already used) adds nothing.
+  const cited = new Set(keptSite.map((s) => s.patternId).filter((p): p is string => !!p));
+  const uniqueInd: IndustryClassified[] = [];
+  for (const c of ind) {
+    if (cited.has(c.patternId)) {
+      dropped.duplicate++;
+      continue;
+    }
+    cited.add(c.patternId);
+    uniqueInd.push(c);
+  }
+  return uniqueInd;
+};
+
 export const validateOpportunities = (data: unknown, ctx: ValidateContext): OpportunitiesResult => {
   const raw = isRecord(data) ? data : {};
   const business = isRecord(raw.business) ? raw.business : {};
   const answers = [ctx.timeSink, ctx.tools, ctx.businessType].map((s) => (s ?? '').trim()).filter(Boolean);
 
-  const summaryRaw = cleanUncapped(business.summary);
-  const summary =
-    summaryRaw && proseAllowed(summaryRaw, answers) ? cleanText(business.summary, { words: 30, chars: 240 }) : SUMMARY_FALLBACK;
-
-  const notWorthItRaw = cleanUncapped(raw.notWorthIt);
-  const notWorthIt =
-    notWorthItRaw && proseAllowed(notWorthItRaw, answers) ? cleanText(raw.notWorthIt, { words: 40, chars: 320 }) : NOT_WORTH_IT_FALLBACK;
+  const summary = proseOrFallback(business.summary, answers, { words: 30, chars: 240 }, SUMMARY_FALLBACK);
+  const notWorthIt = proseOrFallback(raw.notWorthIt, answers, { words: 40, chars: 320 }, NOT_WORTH_IT_FALLBACK);
 
   // Words a capitalised name may come from, before the industry label. Pattern words are added per
   // industry below; for `other` they are the generic patterns, the only ones an `other` label sees.
@@ -367,12 +463,8 @@ export const validateOpportunities = (data: unknown, ctx: ValidateContext): Oppo
     ...(industry.id === OTHER_INDUSTRY ? [] : [industry.label]),
     ...patternWords(industry.id),
   ];
-  // Phase 5: results count only for the industry they were searched for. A different resolved
-  // industry (e.g. a wrong keyword guess) drops every example and source basis.
   const research = ctx.research;
-  const searched = research?.industryId && research.sources.length ? research : null;
-  const mismatch = !!searched && searched.industryId !== industry.id;
-  const sources = new Map<string, ResearchSource>(searched && !mismatch ? searched.sources.map((r) => [r.id, r]) : []);
+  const { searched, mismatch, sources } = resolveResearch(research, industry.id);
   const shared: Shared = {
     ctx,
     industry,
@@ -396,18 +488,7 @@ export const validateOpportunities = (data: unknown, ctx: ValidateContext): Oppo
   const keptSite = likelyFirst(site).slice(0, MAX_SITE_OPPORTUNITIES);
   dropped.cap += site.length - keptSite.length;
 
-  // An industry idea repeating a pattern a kept site idea already cites (or another industry idea
-  // already used) adds nothing.
-  const cited = new Set(keptSite.map((s) => s.patternId).filter((p): p is string => !!p));
-  const uniqueInd: typeof ind = [];
-  for (const c of ind) {
-    if (cited.has(c.patternId)) {
-      dropped.duplicate++;
-      continue;
-    }
-    cited.add(c.patternId);
-    uniqueInd.push(c);
-  }
+  const uniqueInd = dedupeIndustry(ind, keptSite, dropped);
   const keptInd = uniqueInd.slice(0, MAX_INDUSTRY_OPPORTUNITIES);
   dropped.cap += uniqueInd.length - keptInd.length;
 
