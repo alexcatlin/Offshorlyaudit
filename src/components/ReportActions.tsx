@@ -58,61 +58,69 @@ export interface ConfirmDialogProps {
   onClose: () => void;
 }
 
-export const ConfirmDialog = (p: ConfirmDialogProps) => (
-  <dialog
-    ref={p.dialogRef}
-    id={p.id}
-    class="oa-dialog"
-    role={p.danger ? 'alertdialog' : undefined}
-    aria-labelledby={`${p.id}-title`}
-    aria-describedby={`${p.id}-text`}
-    onCancel={(e) => p.busy && e.preventDefault()}
-    onClose={p.onClose}
-    onClick={(e) => e.target === e.currentTarget && !p.busy && p.dialogRef.current?.close()}
-  >
-    <div class="oa-dialog__body">
-      <h2 id={`${p.id}-title`} class="oa-dialog__title">
-        {p.title}
-      </h2>
-      <p id={`${p.id}-text`} class="oa-dialog__text">
-        {p.text}
-      </p>
-      {p.error && (
-        <p role="alert" class="oa-dialog__error">
-          {p.error}
+export const ConfirmDialog = (p: ConfirmDialogProps) => {
+  useEffect(() => {
+    const d = p.dialogRef.current;
+    if (!d) return;
+    const onClick = (e: MouseEvent) => e.target === d && !p.busy && d.close();
+    d.addEventListener('click', onClick);
+    return () => d.removeEventListener('click', onClick);
+  }, [p.dialogRef, p.busy]);
+  return (
+    <dialog
+      ref={p.dialogRef}
+      id={p.id}
+      class="oa-dialog"
+      role={p.danger ? 'alertdialog' : undefined}
+      aria-labelledby={`${p.id}-title`}
+      aria-describedby={`${p.id}-text`}
+      onCancel={(e) => p.busy && e.preventDefault()}
+      onClose={p.onClose}
+    >
+      <div class="oa-dialog__body">
+        <h2 id={`${p.id}-title`} class="oa-dialog__title">
+          {p.title}
+        </h2>
+        <p id={`${p.id}-text`} class="oa-dialog__text">
+          {p.text}
         </p>
-      )}
-      <div class="oa-dialog__actions">
-        <button
-          type="button"
-          class="oa-button oa-button--outline"
-          autofocus={p.danger}
-          disabled={p.busy}
-          onClick={() => p.dialogRef.current?.close()}
-        >
-          {C.emailCancel}
-        </button>
-        <button
-          type="button"
-          class={`oa-button ${p.danger ? 'oa-button--danger' : 'oa-button--primary'}`}
-          autofocus={!p.danger}
-          disabled={p.busy}
-          aria-busy={p.busy}
-          onClick={p.onConfirm}
-        >
-          {p.busy ? (
-            <>
-              <Spinner small />
-              {p.busyLabel}
-            </>
-          ) : (
-            p.confirmLabel
-          )}
-        </button>
+        {p.error && (
+          <p role="alert" class="oa-dialog__error">
+            {p.error}
+          </p>
+        )}
+        <div class="oa-dialog__actions">
+          <button
+            type="button"
+            class="oa-button oa-button--outline"
+            autofocus={p.danger}
+            disabled={p.busy}
+            onClick={() => p.dialogRef.current?.close()}
+          >
+            {C.emailCancel}
+          </button>
+          <button
+            type="button"
+            class={`oa-button ${p.danger ? 'oa-button--danger' : 'oa-button--primary'}`}
+            autofocus={!p.danger}
+            disabled={p.busy}
+            aria-busy={p.busy}
+            onClick={p.onConfirm}
+          >
+            {p.busy ? (
+              <>
+                <Spinner small />
+                {p.busyLabel}
+              </>
+            ) : (
+              p.confirmLabel
+            )}
+          </button>
+        </div>
       </div>
-    </div>
-  </dialog>
-);
+    </dialog>
+  );
+};
 
 export interface SharePanelProps {
   share: Shared;
