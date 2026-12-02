@@ -5,6 +5,7 @@ import { CTA } from '../../shared/services.js';
 import { buildNote } from '../../server/crm/summary.js';
 import type { CrmLead } from '../../server/crm/summary.js';
 import { companyDomainFor, createCrmSync, splitName } from '../../server/crm/sync.js';
+import { SESSION_MAX_ENTRIES } from '../../server/http/sessions.js';
 import type { CrmLog } from '../../server/crm/sync.js';
 import { createTwentyClient, hostOfLink } from '../../server/crm/twenty.js';
 import type { TwentyFetch } from '../../server/crm/twenty.js';
@@ -367,6 +368,19 @@ describe('CRM sync', () => {
       expect(await sync.drain(1_000)).toBe(0);
       expect(calls).toHaveLength(0);
       expect(logs.entries.find((e) => e.msg === 'crm share link skipped')?.extra).toMatchObject({ step: 'share', status: 'no_note' });
+    });
+
+    it('remembers at most SESSION_MAX_ENTRIES Notes, oldest dropped first', async () => {
+      const h = baseHandlers();
+      h['GET /rest/notes/:id'] = () => ({ status: 200, body: { data: { note: { bodyV2: { markdown: 'CRM body' } } } } });
+      const { sync, calls, logs } = setup(h, { maxQueue: SESSION_MAX_ENTRIES + 5 });
+      const hashOf = (i: number) => i.toString(16).padStart(32, '0');
+      for (let i = 0; i <= SESSION_MAX_ENTRIES; i++) sync.enqueue(lead({ emailHash: hashOf(i) }), entry());
+      sync.shareLinked(hashOf(0), 'acme.example', URL_A);
+      sync.shareLinked(hashOf(SESSION_MAX_ENTRIES), 'acme.example', URL_B);
+      expect(await sync.drain(5_000)).toBe(0);
+      expect(logs.entries.find((e) => e.msg === 'crm share link skipped')?.extra).toMatchObject({ status: 'no_note' });
+      expect(patches(calls).map(markdownOf)).toEqual([`CRM body\n\n**Shared report:** <${URL_B}>`]);
     });
 
     it('a re-share replaces the old link line, never stacks two', async () => {

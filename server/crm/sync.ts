@@ -81,7 +81,7 @@ type Job = { kind: 'audit'; lead: CrmLead; entry: AuditEntry; cacheHit: boolean 
 const jobMeta = (job: Job) =>
   job.kind === 'audit' ? { emailHash: job.lead.emailHash, domain: job.entry.report.domain } : { emailHash: job.emailHash, domain: job.domain };
 
-const isSharedLine = (line: string) => line.startsWith('**Shared report:') || line.startsWith('\\*\\*Shared report:');
+const isSharedLine = (line: string) => line.startsWith('**Shared report:') || line.startsWith(String.raw`\*\*Shared report:`);
 
 class StepFailed extends Error {}
 
