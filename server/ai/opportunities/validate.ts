@@ -167,7 +167,7 @@ const firstStepFor = (value: unknown, figureSources: readonly string[], names: r
   const stepRaw = cleanUncapped(value);
   return stepRaw &&
     proseAllowed(stepRaw, figureSources) &&
-    !/offshorly|consultation|proof[- ]of[- ]concept|fixed[- ]price/i.test(stepRaw) &&
+    !/offshorly|consultation|proof[- ]of[- ]concept|\bpric(?:e|ing)/i.test(stepRaw) &&
     unknownProperNouns(stepRaw, names).length === 0
     ? cleanText(value, { words: 25, chars: 200 }) || FIRST_STEP_FALLBACK
     : FIRST_STEP_FALLBACK;

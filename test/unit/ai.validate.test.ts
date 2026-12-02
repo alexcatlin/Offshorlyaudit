@@ -201,7 +201,7 @@ describe('validateOpportunities', () => {
     const step = (firstStep: unknown) => first(validateOpportunities(raw([opp({ title: 'Kept idea', firstStep })]), ctx));
     expect(step('Gather recent referencing emails into one folder.').firstStep).toBe('Gather recent referencing emails into one folder.');
     expect(step(undefined).firstStep).toBe(FIRST_STEP_FALLBACK);
-    for (const bad of ['Patch the insecure form first.', 'Track 12 hours of work', 'Book a free proof of concept', 'Ask for a fixed-price quote', 'Book a free consultation to plan this.', 'Offshorly can map this work with you.']) {
+    for (const bad of ['Patch the insecure form first.', 'Track 12 hours of work', 'Book a free proof of concept', 'Ask for a fixed-price quote', 'Ask a developer for a price.', 'Review your pricing page.', 'Book a free consultation to plan this.', 'Offshorly can map this work with you.']) {
       const o = step(bad);
       expect(o.firstStep, bad).toBe(FIRST_STEP_FALLBACK);
       expect(o.title).toBe('Kept idea');
