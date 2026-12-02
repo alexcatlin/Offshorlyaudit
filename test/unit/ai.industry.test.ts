@@ -4,7 +4,7 @@ import { INDUSTRIES } from '../../shared/industries.js';
 import { buildOpportunitiesPrompt } from '../../server/ai/opportunities/prompt.js';
 import { runOpportunities } from '../../server/ai/opportunities/run.js';
 import { OPPORTUNITIES_SCHEMA } from '../../server/ai/opportunities/schema.js';
-import { validateOpportunities, type ValidateContext } from '../../server/ai/opportunities/validate.js';
+import { FIRST_STEP_FALLBACK, validateOpportunities, type ValidateContext } from '../../server/ai/opportunities/validate.js';
 import { createBoundary } from '../../server/ai/prompt.js';
 import { EMAIL_REDACTED, hasAdoptionClaim, redactEmails, unknownProperNouns } from '../../server/ai/text.js';
 import { fakeCall, PAGES, STACK } from '../fixtures/aiPages.js';
@@ -200,13 +200,14 @@ describe('industry ideas (validate)', () => {
     expect(none.stats!.dropped.noBasis).toBe(1);
   });
 
-  it('caps at 3 site + 2 industry (5 total) and drops an industry idea repeating a cited pattern', () => {
+  it('caps at 4 site + 2 industry (6 total) and drops an industry idea repeating a cited pattern', () => {
     const r = validateOpportunities(
       raw([
         site({ title: 'Site one', patternId: 'property.referencing' }),
         site({ title: 'Site two', confidence: 'worth-checking' }),
         site({ title: 'Site three' }),
         site({ title: 'Site four' }),
+        site({ title: 'Site five', confidence: 'worth-checking' }),
         industry({ title: 'Dup of site one', patternId: 'property.referencing' }),
         industry({ title: 'Industry one' }),
         industry({ title: 'Industry dup', patternId: 'property.compliance-dates' }),
@@ -215,8 +216,8 @@ describe('industry ideas (validate)', () => {
       ]),
       ctx,
     );
-    expect(r.ai!.opportunities.map((o) => o.title)).toEqual(['Site one', 'Site three', 'Site four', 'Industry one', 'Industry two']);
-    expect(r.stats).toMatchObject({ raw: 9, kept: { site: 3, industry: 2 } });
+    expect(r.ai!.opportunities.map((o) => o.title)).toEqual(['Site one', 'Site three', 'Site four', 'Site two', 'Industry one', 'Industry two']);
+    expect(r.stats).toMatchObject({ raw: 10, kept: { site: 4, industry: 2 } });
     expect(r.stats!.dropped).toMatchObject({ cap: 2, duplicate: 2 });
   });
 
@@ -250,6 +251,12 @@ describe('industry ideas (validate)', () => {
     // A title's first word is a sentence start, not a name.
     const ok = validateOpportunities(raw([industry({ title: 'Tracking certificates before Christmas' })]), ctx);
     expect(ok.ai!.opportunities).toHaveLength(1);
+  });
+
+  it('an industry idea whose firstStep names an unknown product gets the fallback; the idea stays', () => {
+    const r = validateOpportunities(raw([industry({ firstStep: 'List the reminders you send from Fixflo today.' })]), ctx);
+    expect(r.ai!.opportunities).toHaveLength(1);
+    expect(r.ai!.opportunities[0]!.firstStep).toBe(FIRST_STEP_FALLBACK);
   });
 
   it('figure sources include tools and business type answers', () => {
@@ -405,7 +412,10 @@ describe('opportunities prompt (Amendment 4)', () => {
     expect(item.properties.source.enum).toEqual(['site', 'industry']);
     expect(item.properties.patternId.anyOf).toEqual([{ type: 'string' }, { type: 'null' }]);
     expect(item.required).toContain('industryContext');
+    expect(item.required).toContain('firstStep');
     expect(item.properties.serviceId.enum).not.toContain('free-ai-consultation');
-    expect(s.properties.opportunities.description).toBe('3 to 5 items, site ideas first.');
+    expect(s.properties.opportunities.description).toBe(
+      '3 to 6 items when the evidence supports them: up to 4 site ideas, strongest first, then 1-2 industry ideas. Never pad with weak ideas.',
+    );
   });
 });

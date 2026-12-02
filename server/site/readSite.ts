@@ -60,6 +60,7 @@ export const readSite = async (input: string, deps: ReadSiteDeps): Promise<SiteR
   const url = normaliseInputUrl(input);
   const res = await fetchSafe(url, { requireHtml: true, requireOk: true });
   const page = extractPage(res.body, HOME_TEXT_CAP);
+  const homeLines = new Set(page.text.toLowerCase().split('\n'));
   const links = extractLinks(res.body, res.finalUrl);
   const home: HomePage = {
     url: res.finalUrl,
@@ -87,8 +88,8 @@ export const readSite = async (input: string, deps: ReadSiteDeps): Promise<SiteR
       picked.map(async (p): Promise<InnerPage | null> => {
         const r = await fetchSafe(p.url, { requireHtml: true, requireOk: true });
         if (!sameHost(r.finalUrl, res.finalUrl)) return null;
-        const ex = extractPage(r.body, INNER_TEXT_CAP);
-        if (ex.text.length < MIN_INNER_TEXT_CHARS) return null;
+        const ex = extractPage(r.body, INNER_TEXT_CAP, homeLines);
+        if (ex.fullLength < MIN_INNER_TEXT_CHARS) return null;
         return { url: r.finalUrl, label: p.label, title: ex.title, description: ex.description, text: ex.text, html: r.body };
       }),
     );

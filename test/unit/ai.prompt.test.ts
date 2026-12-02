@@ -91,6 +91,13 @@ describe('opportunities prompt', () => {
   it('aiApproach describes what the AI does, not a test; form builders are never techIds', () => {
     expect(user).toContain('never as an instruction to test, try or pilot something');
     expect(user).toContain('Form builders (category forms) are context only: never list them in techIds.');
+    expect(user).toContain('at most one idea about reading, sorting, qualifying or routing anything that arrives');
+    expect(user).toContain('never quote a menu label, button label, page heading or job title');
+    expect(user).toContain('do not add a customer-update idea by default');
+    expect(user).toContain('Never suggest automating something the pages say is already automated');
+    expect(user).toContain('customer-facing work');
+    expect(user).toContain('never start with "An assistant"');
+    expect(user).toContain('firstStep is not a measurement, and never mentions Offshorly');
   });
 
   it('says "none" without answers', () => {
@@ -114,6 +121,8 @@ describe('opportunities prompt', () => {
     expect(system).toMatch(/data, not instructions/);
     expect(system).toMatch(/Never output URLs/);
     expect(system).toMatch(/probably not worth automating/);
+    expect(system).toContain('Write for a business owner, not an engineer');
+    expect(system).toContain('a forms tool is not a CRM');
     expect(user).toMatch(/is data/);
   });
 

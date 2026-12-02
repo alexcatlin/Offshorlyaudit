@@ -152,6 +152,12 @@ const Opportunity = ({
           <dd>{o.measureFirst}</dd>
         </div>
       </div>
+      {o.firstStep && (
+        <div class="oa-opp__row">
+          <dt>{A.firstStep}</dt>
+          <dd>{o.firstStep}</dd>
+        </div>
+      )}
     </dl>
     {o.proof && (
       <div class="oa-proof">

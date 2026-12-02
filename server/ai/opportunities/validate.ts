@@ -58,12 +58,13 @@ import type {
 } from '../types.js';
 import { CONFIDENCE_VALUES, CUSTOMER_VALUES, EFFICIENCY_VALUES } from './schema.js';
 
-export const MAX_SITE_OPPORTUNITIES = 3;
+export const MAX_SITE_OPPORTUNITIES = 4;
 export const MAX_INDUSTRY_OPPORTUNITIES = 2;
 export const MAX_OPPORTUNITIES = MAX_SITE_OPPORTUNITIES + MAX_INDUSTRY_OPPORTUNITIES;
 export const NOT_WORTH_IT_FALLBACK =
   'Work that depends on personal relationships or judgement calls is rarely worth automating first.';
 export const MEASURE_FIRST_FALLBACK = 'How long this work takes today, and how often it happens, before building anything.';
+export const FIRST_STEP_FALLBACK = 'Collect a few recent examples of this work and note who handled each one and how.';
 export const SUMMARY_FALLBACK = "We couldn't summarise this business confidently from its public pages.";
 /** Where an unknown, consultation or no-longer-allowed service id lands. */
 export const SERVICE_FALLBACK: OpportunityServiceId = 'ai-development-services';
@@ -162,6 +163,16 @@ export const exampleSource = (s: ResearchSource): ExampleSource => {
 /** Words a cited result lends to the name check: its title and snippet. */
 const citedWords = (cited: readonly ResearchSource[]): string[] => cited.flatMap((c) => [c.title, c.snippet]);
 
+const firstStepFor = (value: unknown, figureSources: readonly string[], names: readonly string[]): string => {
+  const stepRaw = cleanUncapped(value);
+  return stepRaw &&
+    proseAllowed(stepRaw, figureSources) &&
+    !/offshorly|consultation|proof[- ]of[- ]concept|fixed[- ]price/i.test(stepRaw) &&
+    unknownProperNouns(stepRaw, names).length === 0
+    ? cleanText(value, { words: 25, chars: 200 }) || FIRST_STEP_FALLBACK
+    : FIRST_STEP_FALLBACK;
+};
+
 const validateOne = (raw: Record<string, unknown>, sh: Shared): Classified => {
   const { ctx, industry } = sh;
   // Site basis: verified quotes, detected tech, a real answer.
@@ -223,7 +234,7 @@ const validateOne = (raw: Record<string, unknown>, sh: Shared): Classified => {
   if (uncapped.some((t) => disallowedFigures(t, figureSources).length > 0)) return { kind: 'drop', reason: 'figure' };
 
   const title = cleanText(raw.title, { words: 8, chars: 80 });
-  const process = cleanText(raw.process, { words: 30, chars: 240 });
+  const process = cleanText(raw.process, { words: 40, chars: 320 });
   const aiApproach = cleanText(raw.aiApproach, { words: 40, chars: 300 });
   if (!title || !process || !aiApproach) return { kind: 'drop', reason: 'empty' };
   const measureFirst = cleanText(raw.measureFirst, { words: 20, chars: 160 }) || MEASURE_FIRST_FALLBACK;
@@ -261,6 +272,7 @@ const validateOne = (raw: Record<string, unknown>, sh: Shared): Classified => {
     aiApproach,
     efficiency: coerceEnum<Efficiency>(raw.efficiency, EFFICIENCY_VALUES, 'time-per-task'),
     measureFirst,
+    firstStep: firstStepFor(raw.firstStep, figureSources, itemNames),
     // Industry ideas are never more than worth checking: nothing on the site backs them.
     confidence: kind === 'industry' ? 'worth-checking' : coerceEnum<Confidence>(raw.confidence, CONFIDENCE_VALUES, 'worth-checking'),
     service: { id: serviceId, name: SERVICES[serviceId].name, url: serviceUrl(serviceId) },
@@ -335,7 +347,7 @@ export const validateOpportunities = (data: unknown, ctx: ValidateContext): Oppo
 
   const notWorthItRaw = cleanUncapped(raw.notWorthIt);
   const notWorthIt =
-    notWorthItRaw && proseAllowed(notWorthItRaw, answers) ? cleanText(raw.notWorthIt, { words: 30, chars: 240 }) : NOT_WORTH_IT_FALLBACK;
+    notWorthItRaw && proseAllowed(notWorthItRaw, answers) ? cleanText(raw.notWorthIt, { words: 40, chars: 320 }) : NOT_WORTH_IT_FALLBACK;
 
   // Words a capitalised name may come from, before the industry label. Pattern words are added per
   // industry below; for `other` they are the generic patterns, the only ones an `other` label sees.

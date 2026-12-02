@@ -221,7 +221,7 @@ export type Confidence = 'likely' | 'worth-checking';
 export interface AiOpportunity {
   /** ≤8 words */
   title: string;
-  /** ≤30 words, the manual work as inferred */
+  /** ≤40 words */
   process: string;
   /** ≥1 after validation */
   basis: Basis[];
@@ -230,6 +230,8 @@ export interface AiOpportunity {
   efficiency: Efficiency;
   /** ≤20 words */
   measureFirst: string;
+  /** ≤25 words: one thing the team can do themselves first. Absent in older JSON. */
+  firstStep?: string;
   confidence: Confidence;
   /** Server-attached from the catalogue. */
   service: { id: ServiceId; name: string; url: string };
@@ -247,7 +249,7 @@ export interface AiSection {
   business: { summary: string; customers: Customers };
   /** The industry used for the playbook ideas. Absent in older JSON. */
   industry?: { id: IndustryChoice; label: string; inferred: boolean };
-  /** 0–5: up to 3 site ideas first, then up to 2 industry ideas. */
+  /** 0–6: up to 4 site ideas first, then up to 2 industry ideas. */
   opportunities: AiOpportunity[];
   notWorthIt: string;
   /** Phase 5: 0–3 examples from an industry web search. Absent in older JSON or without search. */
@@ -271,6 +273,8 @@ export interface RawAiOutput {
     industryContext: string;
     efficiency: string;
     measureFirst: string;
+    /** Absent in older output. */
+    firstStep?: string;
     confidence: string;
     serviceId: string;
     proofId: string | null;
