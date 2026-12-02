@@ -118,7 +118,7 @@ describe('Phase 4: email action', () => {
   it('footer CRM sentence names the sales email only while the alert is on', () => {
     const crm = (f: Parameters<typeof footerItems>[0]) => renderToString(h(ReportFooter, { report: report(), features: f }));
     const plain = COPY.footer.crm;
-    expect(plain).toBe('We keep your email, your site, your answers and a summary of the results in our CRM so we can follow up.');
+    expect(plain).toBe('To follow up, we keep your name, email, site, answers and a results summary in our CRM. If you share or email your report, we add its link too.');
     expect(crm({ share: true, shareRetentionDays: 30, email: true })).toContain(plain);
     expect(crm({ share: true, shareRetentionDays: 30, salesAlert: false })).toContain(plain);
     expect(crm(null)).toContain(plain);
@@ -126,7 +126,7 @@ describe('Phase 4: email action', () => {
     expect(on).toContain(COPY.footer.crmWithAlert);
     expect(on).not.toContain(plain);
     expect(COPY.footer.crmWithAlert).toBe(
-      'We keep your email, your site, your answers and a summary of the results in our CRM, and email them to our sales team through our email provider, Resend, so we can follow up.',
+      'To follow up, we keep your name, email, site, answers and a results summary in our CRM and email them to our sales team via Resend. If you share or email your report, we add its link to the CRM too.',
     );
   });
 

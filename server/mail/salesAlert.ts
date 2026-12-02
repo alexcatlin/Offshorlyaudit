@@ -260,7 +260,7 @@ export const createSalesAlert = (opts: SalesAlertOptions): SalesAlert => {
           idempotencyKey: createHash('sha256').update(`sales-alert:${lead.emailHash}|${entry.report.domain}`).digest('hex'),
         });
         if (!result.ok) seen.delete(key);
-        opts.log(result.ok ? 'info' : 'warn', 'sales_alert', { ...meta, status: result.ok ? 'sent' : 'failed', ...(result.ok ? {} : { providerStatus: result.status }) });
+        opts.log(result.ok ? 'info' : 'warn', 'sales_alert', { ...meta, status: result.ok ? 'sent' : 'failed', ...(result.ok ? {} : { providerStatus: result.status, ...(result.errorName ? { providerError: result.errorName } : {}) }) });
       })().catch((err: unknown) => {
         seen.delete(key);
         opts.log('error', 'sales_alert', { ...meta, status: err instanceof Error ? err.name : 'error' });

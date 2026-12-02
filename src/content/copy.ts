@@ -494,9 +494,9 @@ export const COPY = {
     heading: 'About this report',
     disclaimer: 'We only look at what your site shows any visitor. This is not a penetration test.',
     ai: "Your pages and answers are analysed by Anthropic's Claude. Your email is never sent to Anthropic.",
-    crm: 'We keep your email, your site, your answers and a summary of the results in our CRM so we can follow up.',
+    crm: 'To follow up, we keep your name, email, site, answers and a results summary in our CRM. If you share or email your report, we add its link too.',
     crmWithAlert:
-      'We keep your email, your site, your answers and a summary of the results in our CRM, and email them to our sales team through our email provider, Resend, so we can follow up.',
+      'To follow up, we keep your name, email, site, answers and a results summary in our CRM and email them to our sales team via Resend. If you share or email your report, we add its link to the CRM too.',
     /** The <summary> of the folded list. */
     more: 'How we handle your data',
     savedLabel: 'Saved reports',

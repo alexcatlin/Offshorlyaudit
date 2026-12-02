@@ -12,8 +12,8 @@ export interface MailMessage {
   idempotencyKey: string;
 }
 
-/** `status` is the provider's HTTP status (or 'network' for no response / timeout). Never a body. */
-export type MailResult = { ok: true } | { ok: false; status: number | 'network' };
+/** `status` is the provider's HTTP status (or 'network'); `errorName` its short error code. Never a body. */
+export type MailResult = { ok: true } | { ok: false; status: number | 'network'; errorName?: string };
 
 export interface Mailer {
   readonly name: 'resend';

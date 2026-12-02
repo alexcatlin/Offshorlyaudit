@@ -210,7 +210,7 @@ describe('Phase 4: POST /api/share/email', () => {
   });
 
   it('502 email_failed on provider failure; the status code is logged, never the address; a retry may succeed', async () => {
-    const m = fakeMailer([{ ok: false, status: 500 }]);
+    const m = fakeMailer([{ ok: false, status: 500, errorName: 'validation_error' }]);
     const sink = logSink();
     app = await build({ mailer: m.mailer, logger: sink.logger });
     const email = 'Secret.Visitor@acme.example';
@@ -221,6 +221,7 @@ describe('Phase 4: POST /api/share/email', () => {
     const logs = sink.text();
     expect(logs).toContain('report_email');
     expect(logs).toContain('"providerStatus":500');
+    expect(logs).toContain('"providerError":"validation_error"');
     expect(logs).toContain(logHash(emailKey(SECRET, email)));
     expect(logs).not.toContain('@');
     expect(logs.toLowerCase()).not.toContain('secret.visitor');

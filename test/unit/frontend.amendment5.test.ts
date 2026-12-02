@@ -287,6 +287,6 @@ describe('new error codes', () => {
     );
     expect(COPY.footer.disclaimer).toBe('We only look at what your site shows any visitor. This is not a penetration test.');
     expect(COPY.footer.ai).toBe("Your pages and answers are analysed by Anthropic's Claude. Your email is never sent to Anthropic.");
-    expect(COPY.footer.crm).toBe('We keep your email, your site, your answers and a summary of the results in our CRM so we can follow up.');
+    expect(COPY.footer.crm).toBe('To follow up, we keep your name, email, site, answers and a results summary in our CRM. If you share or email your report, we add its link too.');
   });
 });

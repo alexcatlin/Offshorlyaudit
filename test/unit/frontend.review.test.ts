@@ -352,7 +352,7 @@ describe('§6 footer', () => {
   it('"About this report": three visible lines and a privacy link, the rest folded in a closed <details>', () => {
     const html = renderToString(h(ReportFooter, { report: report({ attributions: ['Wordfence Intelligence (vulnerability data, https://www.wordfence.com/threat-intel/)'] }), features }));
     expect(html).toMatch(
-      /<footer class="oa-report-foot"><h3 class="oa-report-foot__heading">About this report<\/h3><p>We only look at.*?<\/p><p>Your pages and answers.*?<\/p><p>We keep your email.*?<a href="[^"]+"[^>]*>Privacy policy.*?<\/a><\/p><details class="oa-report-foot__more"><summary>How we handle your data<\/summary><dl/s,
+      /<footer class="oa-report-foot"><h3 class="oa-report-foot__heading">About this report<\/h3><p>We only look at.*?<\/p><p>Your pages and answers.*?<\/p><p>To follow up, we keep your name, email.*?<a href="[^"]+"[^>]*>Privacy policy.*?<\/a><\/p><details class="oa-report-foot__more"><summary>How we handle your data<\/summary><dl/s,
     );
     const labels = [...html.matchAll(/<dt>([^<]+)<\/dt>/g)].map((m) => m[1]);
     expect(labels).toEqual(['Saved reports', 'Idea ratings', 'Usage counts', 'Emailed reports', 'Data sources']);

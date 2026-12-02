@@ -401,29 +401,60 @@ describe('Resend adapter', () => {
   it('400, 403, 422 and 409 (idempotency conflicts) are final: no retry', async () => {
     for (const status of [400, 403, 409, 422]) {
       const f = fakeFetch([json(status, { name: 'invalid_idempotent_request', message: 'Visitor@Acme.example' })]);
-      expect(await mailer(f.impl).m.send(MESSAGE)).toEqual({ ok: false, status });
+      expect(await mailer(f.impl).m.send(MESSAGE)).toEqual({ ok: false, status, errorName: 'invalid_idempotent_request' });
       expect(f.calls).toHaveLength(1);
     }
   });
 
-  it('never reads or logs the response body', async () => {
+  it('a failed send without a name carries no message and logs nothing', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const res = json(422, { message: 'The to field contains Visitor@Acme.example' });
-    const text = vi.spyOn(res, 'text');
-    const jsonSpy = vi.spyOn(res, 'json');
-    const f = fakeFetch([res]);
-    const result = await mailer(f.impl).m.send(MESSAGE);
+    const result = await mailer(fakeFetch([json(422, { message: 'The to field contains Visitor@Acme.example' })]).impl).m.send(MESSAGE);
+    expect(result).toEqual({ ok: false, status: 422 });
     expect(JSON.stringify(result)).not.toContain('@');
-    expect(text).not.toHaveBeenCalled();
-    expect(jsonSpy).not.toHaveBeenCalled();
     expect(log).not.toHaveBeenCalled();
     expect(info).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
     log.mockRestore();
     info.mockRestore();
     warn.mockRestore();
+  });
+
+  it('a 2xx body is never read', async () => {
+    const res = json(200, { id: 'x' });
+    const text = vi.spyOn(res, 'text');
+    const jsonSpy = vi.spyOn(res, 'json');
+    expect(await mailer(fakeFetch([res]).impl).m.send(MESSAGE)).toEqual({ ok: true });
+    expect(text).not.toHaveBeenCalled();
+    expect(jsonSpy).not.toHaveBeenCalled();
+  });
+
+  it('a failed send surfaces only the error name, never the message', async () => {
+    const result = await mailer(fakeFetch([json(422, { name: 'validation_error', message: 'bad address Visitor@Acme.example' })]).impl).m.send(MESSAGE);
+    expect(result).toEqual({ ok: false, status: 422, errorName: 'validation_error' });
+    expect(JSON.stringify(result)).not.toContain('@');
+  });
+
+  it('after a retry the last attempt’s name is reported', async () => {
+    const f = fakeFetch([json(503, { name: 'application_error' }), json(500, { name: 'internal_server_error' })]);
+    expect(await mailer(f.impl).m.send(MESSAGE)).toEqual({ ok: false, status: 500, errorName: 'internal_server_error' });
+  });
+
+  it('a non-JSON error body gives no name and does not throw', async () => {
+    const res = new Response('<html>Bad gateway</html>', { status: 502, headers: { 'content-type': 'text/html' } });
+    const f = fakeFetch([res, new Response('<html>again</html>', { status: 502, headers: { 'content-type': 'text/html' } })]);
+    expect(await mailer(f.impl).m.send(MESSAGE)).toEqual({ ok: false, status: 502 });
+  });
+
+  it.each(['Visitor@Acme.example', 'a\nb', 'x'.repeat(65), 'Validation_Error', 123, {}])('hostile error name %j is dropped', async (name) => {
+    const result = await mailer(fakeFetch([json(422, { name })]).impl).m.send(MESSAGE);
+    expect(result).toEqual({ ok: false, status: 422 });
+  });
+
+  it('a network failure has no error name', async () => {
+    const f = fakeFetch([new Error('a'), new Error('b')]);
+    expect(await mailer(f.impl).m.send(MESSAGE)).toEqual({ ok: false, status: 'network' });
   });
 
   it('parseRetryAfter: seconds only', () => {

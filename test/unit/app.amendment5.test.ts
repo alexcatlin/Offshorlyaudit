@@ -10,6 +10,7 @@ import type { AuditStartResponse, ShareCreated, SharedReport } from '../../share
 import { buildApp, logPath, sharedPageHtml } from '../../server/app.js';
 import type { AppDeps } from '../../server/app.js';
 import { runAudit } from '../../server/audit/runAudit.js';
+import type { CrmSync } from '../../server/crm/sync.js';
 import { MemoryFeedbackStore } from '../../server/feedback/store.js';
 import { emailKey } from '../../server/lead/email.js';
 import { SESSION_RE } from '../../server/http/sessions.js';
@@ -324,6 +325,32 @@ describe('Phase 3: share links', () => {
     expect(got.body).not.toContain('@');
     expect(snap.answers).toEqual({ timeSink: 'chasing invoices' });
     expect(snap.report.aiStatus).toBe('fixture');
+  });
+
+  it('a new share link goes to the CRM once; the reuse path does not; a throwing CRM still gets 201', async () => {
+    const calls: [string, string, string][] = [];
+    const crm: CrmSync = { enqueue: () => undefined, drain: async () => 0, shareLinked: (h, d, u) => void calls.push([h, d, u]) };
+    app = await build({ crm });
+    const email = nextEmail();
+    const r = await start(app, {}, email);
+    await settle(app, r.auditId);
+    const created = (await share(app, r.session)).json<ShareCreated>();
+    expect(calls).toEqual([[emailKey(SECRET, email), 'acme.example', created.url]]);
+    await share(app, r.session);
+    expect(calls).toHaveLength(1);
+
+    await app.close();
+    const boom: CrmSync = {
+      enqueue: () => undefined,
+      drain: async () => 0,
+      shareLinked: () => {
+        throw new Error('boom');
+      },
+    };
+    app = await build({ crm: boom });
+    const r2 = await start(app);
+    await settle(app, r2.auditId);
+    expect((await share(app, r2.session)).statusCode).toBe(201);
   });
 
   it('url falls back to the request host when PUBLIC_ORIGIN is unset', async () => {

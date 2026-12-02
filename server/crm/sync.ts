@@ -9,10 +9,11 @@
 // Logs: {emailHash: <12 hex>, domain, step, status}. Never the email, never a Twenty body.
 import type { AiResult, BuyerFitResult } from '../../shared/types.js';
 import type { AiCostSummary } from '../ai/pricing.js';
+import { SESSION_MAX_ENTRIES } from '../http/sessions.js';
 import { canonicalEmail, emailDomain, logHash, validEmail } from '../lead/email.js';
 import { isFreemailDomain } from '../lead/freemail.js';
 import type { AuditEntry } from '../routes/audit.js';
-import { buildNote } from './summary.js';
+import { autolink, buildNote } from './summary.js';
 import type { CrmLead } from './summary.js';
 import { TwentyError } from './twenty.js';
 import type { TwentyClient, TwentyPerson } from './twenty.js';
@@ -22,6 +23,7 @@ export type { CrmLead } from './summary.js';
 export interface CrmSync {
   /** `cacheHit`: the entry came from the audit cache, so its AI cost was paid by an earlier run. */
   enqueue(lead: CrmLead, entry: AuditEntry, opts?: { cacheHit?: boolean }): void;
+  shareLinked(emailHash: string, domain: string, url: string): void;
   /** Waits up to `ms` for queued jobs; resolves with the number left undone. */
   drain(ms: number): Promise<number>;
 }
@@ -74,11 +76,12 @@ export const wait = <T>(p: Promise<T> | null, ms: number): Promise<T | null> => 
   return Promise.race([p.catch(() => null), t]).finally(() => clearTimeout(timer));
 };
 
-interface Job {
-  lead: CrmLead;
-  entry: AuditEntry;
-  cacheHit: boolean;
-}
+type Job = { kind: 'audit'; lead: CrmLead; entry: AuditEntry; cacheHit: boolean } | { kind: 'share'; emailHash: string; domain: string; url: string };
+
+const jobMeta = (job: Job) =>
+  job.kind === 'audit' ? { emailHash: job.lead.emailHash, domain: job.entry.report.domain } : { emailHash: job.emailHash, domain: job.domain };
+
+const isSharedLine = (line: string) => line.startsWith('**Shared report:') || line.startsWith('\\*\\*Shared report:');
 
 class StepFailed extends Error {}
 
@@ -93,6 +96,7 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
 
   const queue: Job[] = [];
   const seen = new Map<string, number>();
+  const notes = new Map<string, string>();
   let running = false;
   let idle: (() => void)[] = [];
 
@@ -101,10 +105,16 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
     const base = email.slice(0, at).split('+')[0];
     if (at < 0 || !base) return null;
     const want = canonicalEmail(email);
+    const exact = `${base}${email.slice(at)}`;
     // ponytail: a failed tag-variant lookup is swallowed, so a new Person is created
-    return client
-      .findPersonByEmailLike(`${base}%${email.slice(at)}`, (p) => validEmail(p) !== null && canonicalEmail(p) === want)
-      .catch(() => null);
+    try {
+      return (
+        (exact !== email ? await client.findPersonByEmail(exact) : null) ??
+        (await client.findPersonByEmailLike(`${base}+%${email.slice(at)}`, (p) => validEmail(p) !== null && canonicalEmail(p) === want))
+      );
+    } catch {
+      return null;
+    }
   };
 
   const step = async <T>(name: string, meta: Record<string, unknown>, fn: () => Promise<T>): Promise<T> => {
@@ -125,7 +135,23 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
     }
   };
 
-  const run = async ({ lead, entry, cacheHit }: Job): Promise<void> => {
+  const runShare = async (job: Extract<Job, { kind: 'share' }>): Promise<void> => {
+    const meta = { emailHash: logHash(job.emailHash), domain: job.domain };
+    const noteId = notes.get(`${job.emailHash}|${job.domain}`);
+    if (!noteId) {
+      log('info', 'crm share link skipped', { ...meta, step: 'share', status: 'no_note' });
+      return;
+    }
+    const current = await step('note read', meta, () => client.getNoteMarkdown(noteId));
+    if (current === null) {
+      log('info', 'crm share link skipped', { ...meta, step: 'share', status: 'no_markdown' });
+      return;
+    }
+    const body = current.split('\n').filter((l) => !isSharedLine(l)).join('\n').trimEnd();
+    await step('note share link', meta, () => client.updateNote(noteId, `${body}\n\n**Shared report:** ${autolink(job.url)}`));
+  };
+
+  const run = async ({ lead, entry, cacheHit }: Extract<Job, { kind: 'audit' }>): Promise<void> => {
     const report = entry.report;
     const meta = { emailHash: logHash(lead.emailHash), domain: report.domain };
     const [buyerFit, ai, cost] = await Promise.all([
@@ -172,6 +198,10 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
     });
 
     const noteId = await step('note', meta, () => client.createNote({ title: note.title, markdown: note.markdown }));
+    const nk = `${lead.emailHash}|${report.domain}`;
+    notes.delete(nk);
+    notes.set(nk, noteId);
+    if (notes.size > SESSION_MAX_ENTRIES) notes.delete(notes.keys().next().value as string);
     // Separate steps: a retried link never creates a second Note or a duplicate target.
     await step('note link person', meta, () => client.linkNote(noteId, { personId }));
     if (companyId) {
@@ -187,12 +217,13 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
     try {
       for (let job = queue.shift(); job; job = queue.shift()) {
         try {
-          await run(job);
+          await (job.kind === 'audit' ? run(job) : runShare(job));
         } catch (e) {
           if (!(e instanceof StepFailed)) {
+            const m = jobMeta(job);
             log('error', 'crm job failed', {
-              emailHash: logHash(job.lead.emailHash),
-              domain: job.entry.report.domain,
+              emailHash: logHash(m.emailHash),
+              domain: m.domain,
               step: 'job',
               status: e instanceof Error ? e.name : 'error',
             });
@@ -207,6 +238,15 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
     }
   };
 
+  const push = (job: Job): void => {
+    queue.push(job);
+    if (queue.length > maxQueue) {
+      const m = jobMeta(queue.shift()!);
+      log('warn', 'crm queue full, dropped oldest', { emailHash: logHash(m.emailHash), domain: m.domain, step: 'queue', status: 'dropped' });
+    }
+    void pump();
+  };
+
   return {
     enqueue(lead, entry, opts) {
       const t = now();
@@ -218,17 +258,11 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
       if (seen.size > DEDUPE_MAX) {
         for (const [key, exp] of seen) if (exp <= t || seen.size > DEDUPE_MAX) seen.delete(key);
       }
-      queue.push({ lead, entry, cacheHit: opts?.cacheHit === true });
-      if (queue.length > maxQueue) {
-        const dropped = queue.shift()!;
-        log('warn', 'crm queue full, dropped oldest', {
-          emailHash: logHash(dropped.lead.emailHash),
-          domain: dropped.entry.report.domain,
-          step: 'queue',
-          status: 'dropped',
-        });
-      }
-      void pump();
+      push({ kind: 'audit', lead, entry, cacheHit: opts?.cacheHit === true });
+    },
+
+    shareLinked(emailHash, domain, url) {
+      push({ kind: 'share', emailHash, domain, url });
     },
 
     async drain(ms) {

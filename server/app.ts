@@ -313,6 +313,7 @@ export const buildApp = async (deps: AppDeps): Promise<FastifyInstance> => {
       retentionDays: config.shareRetentionDays,
       now,
       metrics,
+      crm,
       ...(deps.snapshotWaitMs !== undefined ? { snapshotWaitMs: deps.snapshotWaitMs } : {}),
       email: mailer
         ? {

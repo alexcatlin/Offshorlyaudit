@@ -382,11 +382,11 @@ describe('createSalesAlert', () => {
   });
 
   it('provider failure → warn log with providerStatus, never the address', async () => {
-    const h = harness({ results: [{ ok: false, status: 503 }] });
+    const h = harness({ results: [{ ok: false, status: 503, errorName: 'validation_error' }] });
     h.alert.notify(lead(), entry());
     await h.flush();
     expect(h.logs).toHaveLength(1);
-    expect(h.logs[0]).toMatchObject({ level: 'warn', extra: { status: 'failed', providerStatus: 503 } });
+    expect(h.logs[0]).toMatchObject({ level: 'warn', extra: { status: 'failed', providerStatus: 503, providerError: 'validation_error' } });
     expect(JSON.stringify(h.logs)).not.toContain('@');
     // A failed alert does not hold the dedupe slot: the next audit by the same lead retries.
     h.alert.notify(lead(), entry());

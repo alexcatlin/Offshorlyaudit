@@ -108,6 +108,8 @@ const baseHandlers = (): Record<string, Handler> => ({
   'GET /rest/companies': () => ({ status: 200, body: { data: { companies: [] } } }),
   'POST /rest/companies': () => ({ status: 201, body: { data: { createCompany: { id: ID(2) } } } }),
   'POST /rest/notes': () => ({ status: 201, body: { data: { createNote: { id: ID(3) } } } }),
+  'GET /rest/notes/:id': () => ({ status: 200, body: { data: { note: { id: ID(3), bodyV2: { markdown: 'CRM body' } } } } }),
+  'PATCH /rest/notes/:id': () => ({ status: 200, body: { data: { updateNote: { id: ID(3) } } } }),
   'POST /rest/noteTargets': () => ({ status: 201, body: { data: { createNoteTarget: { id: ID(4) } } } }),
 });
 
@@ -241,19 +243,71 @@ describe('CRM sync', () => {
     };
     const peopleGets = (calls: Call[]) => calls.filter((c) => c.method === 'GET' && c.path === '/rest/people');
 
+    const filterOf = (v: string) => `emails.primaryEmail[ilike]:"${v}"`;
+
     it.each([
-      ['typed with tag, stored with another', 'jo+b@acme.example', 'jo+a@acme.example', 'jo%@acme.example'],
-      ['typed without tag, stored with one', 'jo@acme.example', 'jo+a@acme.example', 'jo%@acme.example'],
-    ])('%s: Note goes on the existing Person', async (_n, typed, existing, pattern) => {
+      ['typed with tag, stored with another', 'jo+b@acme.example', 'jo+a@acme.example', ['jo+b@acme.example', 'jo@acme.example', 'jo+%@acme.example']],
+      ['typed without tag, stored with one', 'jo@acme.example', 'jo+a@acme.example', ['jo@acme.example', 'jo+%@acme.example']],
+    ])('%s: Note goes on the existing Person', async (_n, typed, existing, filters) => {
       const { sync, calls } = setup(only(existing));
       sync.enqueue(lead({ email: typed }), entry());
       await sync.drain(1_000);
       const gets = peopleGets(calls);
-      expect(gets).toHaveLength(2);
-      expect(gets[1]!.query.get('filter')).toBe(`emails.primaryEmail[ilike]:"${pattern}"`);
-      expect(gets[1]!.query.get('limit')).toBe('60');
+      expect(gets.map((g) => g.query.get('filter'))).toEqual(filters.map(filterOf));
+      expect(gets.map((g) => g.query.get('limit'))).toEqual(filters.map((_f, i) => (i === filters.length - 1 ? '60' : '10')));
       expect(calls.some((c) => c.method === 'POST' && c.path === '/rest/people')).toBe(false);
       expect(calls.filter((c) => c.path === '/rest/noteTargets').map((c) => c.body)).toContainEqual({ noteId: ID(3), targetPersonId: ID(8) });
+    });
+
+    it('typed jo+b@, stored jo@: found on the exact-base call, no % call', async () => {
+      const h = baseHandlers();
+      h['GET /rest/people'] = (c) => ({
+        status: 200,
+        body: { data: { people: c.query.get('filter') === filterOf('jo@acme.example') ? [stored('jo@acme.example')] : [] } },
+      });
+      const { sync, calls } = setup(h);
+      sync.enqueue(lead({ email: 'jo+b@acme.example' }), entry());
+      await sync.drain(1_000);
+      const gets = peopleGets(calls);
+      expect(gets).toHaveLength(2);
+      expect(gets.some((g) => g.query.get('filter')?.includes('%'))).toBe(false);
+      expect(calls.filter((c) => c.path === '/rest/noteTargets').map((c) => c.body)).toContainEqual({ noteId: ID(3), targetPersonId: ID(8) });
+    });
+
+    it('the like filter is base + "+%", never the old base + "%"', async () => {
+      const { sync, calls } = setup(only('jo+a@acme.example'));
+      sync.enqueue(lead({ email: 'jo+b@acme.example' }), entry());
+      await sync.drain(1_000);
+      const filters = peopleGets(calls).map((g) => g.query.get('filter'));
+      expect(filters).not.toContain(filterOf('jo%@acme.example'));
+      expect(filters).toContain(filterOf('jo+%@acme.example'));
+    });
+
+    it('wildcard base: jo_x+b@ with joax@ and joax+1@ stored creates a new Person, no PATCH', async () => {
+      const h = baseHandlers();
+      h['GET /rest/people'] = (c) => ({
+        status: 200,
+        body: { data: { people: [stored(c.query.get('filter')?.includes('%') ? 'joax+1@acme.example' : 'joax@acme.example')] } },
+      });
+      const { sync, calls } = setup(h);
+      sync.enqueue(lead({ email: 'jo_x+b@acme.example' }), entry());
+      await sync.drain(1_000);
+      expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+      const created = calls.filter((c) => c.method === 'POST' && c.path === '/rest/people');
+      expect(created).toHaveLength(1);
+      expect((created[0]!.body as { emails: { primaryEmail: string } }).emails.primaryEmail).toBe('jo_x+b@acme.example');
+    });
+
+    it.each([400, 503])('exact-base lookup failing (%i) is swallowed: Person created, Note lands, no person failure logged', async (status) => {
+      const h = baseHandlers();
+      h['GET /rest/people'] = (c) =>
+        c.query.get('filter') === filterOf('jo@acme.example') ? { status } : { status: 200, body: { data: { people: [] } } };
+      const { sync, calls, logs } = setup(h);
+      sync.enqueue(lead({ email: 'jo+b@acme.example' }), entry());
+      expect(await sync.drain(1_000)).toBe(0);
+      expect(calls.filter((c) => c.method === 'POST' && c.path === '/rest/people')).toHaveLength(1);
+      expect(calls.some((c) => c.method === 'POST' && c.path === '/rest/notes')).toBe(true);
+      expect(logs.entries.some((e) => e.msg === 'crm step failed' && e.extra.step === 'person')).toBe(false);
     });
 
     it('a different mailbox sharing the prefix creates a new Person with the typed address', async () => {
@@ -283,6 +337,133 @@ describe('CRM sync', () => {
       sync.enqueue(lead(), entry());
       await sync.drain(1_000);
       expect(peopleGets(calls)).toHaveLength(1);
+    });
+  });
+
+  describe('share link', () => {
+    const SHARE_ID = 'S'.repeat(22);
+    const URL_A = `https://audit.example/r/${SHARE_ID}`;
+    const URL_B = `https://audit.example/r/${'T'.repeat(22)}`;
+    const patches = (calls: Call[]) => calls.filter((c) => c.method === 'PATCH' && c.path.startsWith('/rest/notes/'));
+    const markdownOf = (c: Call) => (c.body as { bodyV2: { markdown: string } }).bodyV2.markdown;
+
+    it('appends the link to the current CRM body: POST, GET, then PATCH', async () => {
+      const h = baseHandlers();
+      h['GET /rest/notes/:id'] = () => ({ status: 200, body: { data: { note: { bodyV2: { markdown: 'CRM body\n\nsales edit' } } } } });
+      const { sync, calls } = setup(h);
+      sync.enqueue(lead(), entry());
+      sync.shareLinked(HASH, 'acme.example', URL_A);
+      expect(await sync.drain(1_000)).toBe(0);
+      const notesCalls = calls.filter((c) => c.path.startsWith('/rest/notes'));
+      expect(notesCalls.map((c) => c.method)).toEqual(['POST', 'GET', 'PATCH']);
+      expect(notesCalls[2]!.path).toBe(`/rest/notes/${ID(3)}`);
+      expect(notesCalls[2]!.redirect).toBe('error');
+      expect(markdownOf(notesCalls[2]!)).toBe(`CRM body\n\nsales edit\n\n**Shared report:** <${URL_A}>`);
+    });
+
+    it('no prior Note: no Twenty call, no_note logged', async () => {
+      const { sync, calls, logs } = setup(baseHandlers());
+      sync.shareLinked(HASH, 'acme.example', URL_A);
+      expect(await sync.drain(1_000)).toBe(0);
+      expect(calls).toHaveLength(0);
+      expect(logs.entries.find((e) => e.msg === 'crm share link skipped')?.extra).toMatchObject({ step: 'share', status: 'no_note' });
+    });
+
+    it('a re-share replaces the old link line, never stacks two', async () => {
+      let stored = 'CRM body\n\nsales edit';
+      const h = baseHandlers();
+      h['GET /rest/notes/:id'] = () => ({ status: 200, body: { data: { note: { bodyV2: { markdown: stored } } } } });
+      h['PATCH /rest/notes/:id'] = (c) => {
+        stored = markdownOf(c);
+        return { status: 200 };
+      };
+      const { sync, calls } = setup(h);
+      sync.enqueue(lead(), entry());
+      sync.shareLinked(HASH, 'acme.example', URL_A);
+      sync.shareLinked(HASH, 'acme.example', URL_B);
+      await sync.drain(1_000);
+      const p = patches(calls);
+      expect(p).toHaveLength(2);
+      expect(markdownOf(p[1]!)).toBe(`CRM body\n\nsales edit\n\n**Shared report:** <${URL_B}>`);
+    });
+
+    it('re-share also strips an escaped link line returned by Twenty', async () => {
+      const h = baseHandlers();
+      h['GET /rest/notes/:id'] = () => ({ status: 200, body: { data: { note: { bodyV2: { markdown: `body\n\n\\*\\*Shared report:\\*\\* <${URL_A}>\n` } } } } });
+      const { sync, calls } = setup(h);
+      sync.enqueue(lead(), entry());
+      sync.shareLinked(HASH, 'acme.example', URL_B);
+      await sync.drain(1_000);
+      expect(markdownOf(patches(calls)[0]!)).toBe(`body\n\n**Shared report:** <${URL_B}>`);
+    });
+
+    it.each([400, 503])('GET %i → no PATCH, step failed, no URL in logs', async (status) => {
+      const h = baseHandlers();
+      h['GET /rest/notes/:id'] = () => ({ status });
+      const { sync, calls, logs } = setup(h);
+      sync.enqueue(lead(), entry());
+      sync.shareLinked(HASH, 'acme.example', URL_A);
+      expect(await sync.drain(1_000)).toBe(0);
+      expect(patches(calls)).toHaveLength(0);
+      expect(logs.entries.some((e) => e.msg === 'crm step failed' && e.extra.step === 'note read')).toBe(true);
+      expect(logs.text()).not.toContain('/r/');
+    });
+
+    it('GET without markdown → no PATCH, skip logged', async () => {
+      const h = baseHandlers();
+      h['GET /rest/notes/:id'] = () => ({ status: 200, body: { data: { note: { id: ID(3) } } } });
+      const { sync, calls, logs } = setup(h);
+      sync.enqueue(lead(), entry());
+      sync.shareLinked(HASH, 'acme.example', URL_A);
+      await sync.drain(1_000);
+      expect(patches(calls)).toHaveLength(0);
+      expect(logs.entries.find((e) => e.msg === 'crm share link skipped')?.extra).toMatchObject({ status: 'no_markdown' });
+    });
+
+    it.each(['', '  \n'])('GET with blank markdown %j → no PATCH, skip logged', async (markdown) => {
+      const h = baseHandlers();
+      h['GET /rest/notes/:id'] = () => ({ status: 200, body: { data: { note: { id: ID(3), bodyV2: { markdown } } } } });
+      const { sync, calls, logs } = setup(h);
+      sync.enqueue(lead(), entry());
+      sync.shareLinked(HASH, 'acme.example', URL_A);
+      await sync.drain(1_000);
+      expect(patches(calls)).toHaveLength(0);
+      expect(logs.entries.find((e) => e.msg === 'crm share link skipped')?.extra).toMatchObject({ status: 'no_markdown' });
+    });
+
+    it('PATCH 400 → step failed, nothing left queued', async () => {
+      const h = baseHandlers();
+      h['PATCH /rest/notes/:id'] = () => ({ status: 400 });
+      const { sync, logs } = setup(h);
+      sync.enqueue(lead(), entry());
+      sync.shareLinked(HASH, 'acme.example', URL_A);
+      expect(await sync.drain(1_000)).toBe(0);
+      expect(logs.entries.some((e) => e.msg === 'crm step failed' && e.extra.step === 'note share link')).toBe(true);
+    });
+
+    it('logs never carry the URL or the shareId', async () => {
+      const h = baseHandlers();
+      h['PATCH /rest/notes/:id'] = () => ({ status: 400 });
+      const { sync, logs } = setup(h);
+      sync.enqueue(lead(), entry());
+      sync.shareLinked(HASH, 'acme.example', URL_A);
+      sync.shareLinked('0'.repeat(32), 'other.example', URL_B);
+      await sync.drain(1_000);
+      expect(logs.text()).not.toContain(SHARE_ID);
+      expect(logs.text()).not.toContain('/r/');
+    });
+
+    it('client: GET /rest/notes/<id>, redirect error, returns bodyV2.markdown', async () => {
+      const { fetchImpl, calls } = fakeTwenty(baseHandlers());
+      const md = await createTwentyClient({ apiUrl: 'https://api.twenty.example', apiKey: 'k', fetchImpl }).getNoteMarkdown(ID(3));
+      expect(md).toBe('CRM body');
+      expect(calls[0]).toMatchObject({ method: 'GET', path: `/rest/notes/${ID(3)}`, redirect: 'error' });
+    });
+
+    it('client: PATCH /rest/notes/<id> with bodyV2.markdown, redirect error', async () => {
+      const { fetchImpl, calls } = fakeTwenty(baseHandlers());
+      await createTwentyClient({ apiUrl: 'https://api.twenty.example', apiKey: 'k', fetchImpl }).updateNote(ID(3), 'hello');
+      expect(calls[0]).toMatchObject({ method: 'PATCH', path: `/rest/notes/${ID(3)}`, body: { bodyV2: { markdown: 'hello' } }, redirect: 'error' });
     });
   });
 

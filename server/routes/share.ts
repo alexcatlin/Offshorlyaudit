@@ -13,6 +13,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { bookingUrl } from '../../shared/services.js';
 import type { ShareCreated } from '../../shared/types.js';
+import type { CrmSync } from '../crm/sync.js';
 import type { DailyCounter, SlidingWindowLimiter } from '../http/limits.js';
 import { sendError } from '../http/security.js';
 import { EMAIL_INVALID_MESSAGE, EMAIL_MAX, emailKey, logHash, validEmail } from '../lead/email.js';
@@ -46,6 +47,7 @@ export interface ShareRouteDeps {
   snapshotWaitMs?: number;
   /** Phase 4: present only when email is on (provider configured, https PUBLIC_ORIGIN). */
   email?: EmailRouteDeps | null;
+  crm?: CrmSync | null;
 }
 
 export interface EmailRouteDeps {
@@ -127,7 +129,13 @@ export const registerShareRoutes = (app: FastifyInstance, deps: ShareRouteDeps):
     session.shareId = snapshot.shareId;
     session.shareExpiresAt = snapshot.expiresAt;
     req.log.info({ auditId, store: deps.store.kind }, 'report_shared');
-    return { shareId: snapshot.shareId, url: `${origin}/r/${snapshot.shareId}`, expiresAt: snapshot.expiresAt };
+    const url = `${origin}/r/${snapshot.shareId}`;
+    try {
+      deps.crm?.shareLinked(session.emailKey, session.entry.report.domain, url);
+    } catch (e) {
+      req.log.warn({ auditId, error: e instanceof Error ? e.name : 'error' }, 'crm share link failed');
+    }
+    return { shareId: snapshot.shareId, url, expiresAt: snapshot.expiresAt };
   };
 
   /** One create at a time per session (shared by Copy link and Email). */
@@ -217,7 +225,7 @@ export const registerShareRoutes = (app: FastifyInstance, deps: ShareRouteDeps):
           idempotencyKey: createHash('sha256').update(`${body.session}:${created.shareId}`).digest('hex'),
         });
         if (!result.ok) {
-          req.log.warn({ ...meta, status: 'failed', providerStatus: result.status }, 'report_email');
+          req.log.warn({ ...meta, status: 'failed', providerStatus: result.status, ...(result.errorName ? { providerError: result.errorName } : {}) }, 'report_email');
           return sendError(reply, 502, { code: 'email_failed', error: 'The email could not be sent.' });
         }
         session.emailSent = true;

@@ -8,8 +8,8 @@
 //   Idempotency-Key header: 1–256 characters, kept 24 h. Same key + different body → 409
 //   invalid_idempotent_request; same key still in progress → 409 concurrent_idempotent_requests.
 //   Rate limit 10 requests/s per team: 429 with a `retry-after` header (seconds). 429 is also used
-//   for daily/monthly quota exhaustion; the error JSON's field names are not documented, so the
-//   retry decision uses the status and `retry-after` only, and the body is never read or logged.
+//   for daily/monthly quota exhaustion; the retry decision uses the status and `retry-after` only.
+//   On a failed send only the error JSON's `name` is read, never its message or the rest of the body.
 //   Open/click tracking is a per-domain setting (off by default): nothing to send per request.
 //
 // Retry policy: one retry on 5xx, network failure/timeout, or 429 with a `retry-after` of at most
@@ -41,9 +41,19 @@ export interface ResendOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-type Attempt = { kind: 'ok' } | { kind: 'status'; status: number; retryAfterMs: number | null } | { kind: 'network' };
+type Attempt = { kind: 'ok' } | { kind: 'status'; status: number; retryAfterMs: number | null; errorName?: string } | { kind: 'network' };
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+const errorNameOf = async (res: Response): Promise<string | null> => {
+  try {
+    const j: unknown = await res.json();
+    const n = typeof j === 'object' && j !== null ? (j as { name?: unknown }).name : undefined;
+    return typeof n === 'string' && /^[a-z_]{1,64}$/.test(n) ? n : null;
+  } catch {
+    return null;
+  }
+};
 
 /** `retry-after` in whole or decimal seconds; an HTTP date or anything else → null. */
 export const parseRetryAfter = (v: string | null): number | null => {
@@ -77,17 +87,19 @@ export const createResendMailer = (opts: ResendOptions): Mailer => {
       // The error may carry request details; it is dropped, never logged or rethrown.
       return { kind: 'network' };
     }
-    // The body (the message id, or an error naming the recipient) is never read.
-    try {
-      await res.body?.cancel();
-    } catch {
-      // ignore
+    if (res.status >= 200 && res.status < 300) {
+      await res.body?.cancel().catch(() => undefined);
+      return { kind: 'ok' };
     }
-    if (res.status >= 200 && res.status < 300) return { kind: 'ok' };
-    return { kind: 'status', status: res.status, retryAfterMs: parseRetryAfter(res.headers.get('retry-after')) };
+    const n = await errorNameOf(res);
+    return { kind: 'status', status: res.status, retryAfterMs: parseRetryAfter(res.headers.get('retry-after')), ...(n ? { errorName: n } : {}) };
   };
 
-  const toResult = (a: Attempt): MailResult => (a.kind === 'ok' ? { ok: true } : { ok: false, status: a.kind === 'network' ? 'network' : a.status });
+  const toResult = (a: Attempt): MailResult => {
+    if (a.kind === 'ok') return { ok: true };
+    if (a.kind === 'network') return { ok: false, status: 'network' };
+    return { ok: false, status: a.status, ...(a.errorName ? { errorName: a.errorName } : {}) };
+  };
 
   return {
     name: 'resend',

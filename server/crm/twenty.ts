@@ -10,6 +10,8 @@
 //   core/handlers/rest-api-find-many.handler.ts: list → `{data:{<plural>:[...]}, totalCount, pageInfo}`;
 //   core/handlers/rest-api-create-one.handler.ts: create → `{data:{create<Singular>:{...}}}`;
 //   core/handlers/rest-api-update-one.handler.ts: update → `{data:{update<Singular>:{...}}}`;
+//   GET `/rest/notes/{id}` → `{data:{note:{bodyV2:{markdown}}}}` and PATCH `/rest/notes/{id}`
+//   `{bodyV2:{markdown}}` (share-link append): both unverified until the first live run;
 //   input-request-parsers/filter-parser-utils/*: `filter=field.sub[comparator]:value`,
 //   comparators eq/neq/in/containsAny/is/gt/gte/lt/lte/startsWith/endsWith/like/ilike; a
 //   double-quoted value is unquoted and protects commas and brackets.
@@ -46,6 +48,9 @@ export interface TwentyClient {
   createCompany(c: { name: string; domain: string }): Promise<string>;
   /** Creates the Note only; returns its id. Link it with `linkNote`. */
   createNote(n: { title: string; markdown: string }): Promise<string>;
+  /** The Note's current markdown; null when the response carries none. */
+  getNoteMarkdown(id: string): Promise<string | null>;
+  updateNote(id: string, markdown: string): Promise<void>;
   /** One NoteTarget: the Note to a Person or to a Company. */
   linkNote(noteId: string, target: { personId: string } | { companyId: string }): Promise<void>;
   /** One read (list 1 person) for `npm run twenty:check`: the record count and whether the
@@ -205,6 +210,17 @@ export const createTwentyClient = (opts: TwentyClientOptions): TwentyClient => {
     async createNote(n) {
       const r = await call('create note', 'POST', 'notes', undefined, { title: n.title, bodyV2: { markdown: n.markdown } });
       return createdId(r, 'createNote', 'create note');
+    },
+
+    async getNoteMarkdown(id) {
+      const r = await call('get note', 'GET', `notes/${encodeURIComponent(id)}`);
+      const note = isObj(r) && isObj(r.data) ? r.data.note : undefined;
+      const md = isObj(note) && isObj(note.bodyV2) ? note.bodyV2.markdown : undefined;
+      return typeof md === 'string' && md.trim() ? md : null;
+    },
+
+    async updateNote(id, markdown) {
+      await call('update note', 'PATCH', `notes/${encodeURIComponent(id)}`, undefined, { bodyV2: { markdown } });
     },
 
     async linkNote(noteId, target) {
