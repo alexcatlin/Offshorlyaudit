@@ -125,7 +125,7 @@ Route `POST /api/share/email {session, email}` → 202 `{sent:true, expiresAt}`:
 
 Feature on only when `MAIL_PROVIDER=resend`, `MAIL_API_KEY` set, `MAIL_FROM` parses, `PUBLIC_ORIGIN` is https, and the share store is on; otherwise `features.email=false`, button hidden, no boot failure.
 
-Content (`server/mail/reportEmail.ts`, pure; plain text plus minimal inline-styled HTML; all values escaped; no remote images, no tracking; **no model prose and no site quotes**):
+Content (`server/mail/reportEmail.ts`, pure; plain text plus minimal inline-styled HTML; all values escaped; no images except the first-party header logo, no tracking; **no model prose and no site quotes**):
 
 - Subject: "Your website audit for {domain}"
 - Body: "Here's the link to the website audit you asked for: {url}" / "Website: {domain}, audited {date}" / "Buyer fit: {n}/100 · Security: {n}/100 · Website health: {n}/100 · AI ideas: {k}" (omit nulls) / "The link works until {expiry}. Anyone with it can view the report, so only forward it to people you trust." / "You're getting this one-off email because you asked for it on the Offshorly website audit. Questions? Just reply." / `{COMPANY.legalLine}`
@@ -135,7 +135,7 @@ Front end: "Email me this report" opens a native `<dialog>` modal titled "Email 
 
 Copy: `actions.email` "Email me this report"; `actions.emailTitle` "Email this report"; `actions.emailSending` "Sending…"; `actions.emailDone` "Report emailed"; `actions.emailSent` "Sent. It should arrive in a minute or two; check your spam folder if not."; `actions.emailFailed` "We couldn't send the email just now. Copy the link instead."; `actions.emailAlready` "We've already emailed this report."; `actions.linkEmailed` "We emailed a link to {masked}. Anyone with it can view this report, including your answers, until {date}."; `actions.linkDeletedEmailed` "Link deleted. The link in your email no longer works. Use Copy link to make a new one."; `footer.privacy` appends when email is on: "If you ask us to email the report, we send it to the address you entered through our email provider, Resend."
 
-Tests: `reportEmail` (escapes the domain, no `<img`, contains no opportunity title text, omits null scores); `resend` with fake fetch (request shape per verified docs; 429 → retry; 400 → no retry; body not logged); `app.inject` (202; 403 for a different email; 409 second send; per-key cap; global cap → 503; 502 on provider failure with no `@` in the log stream; feature off when `PUBLIC_ORIGIN` unset; share auto-created); `config` (`MAIL_*` parsing; production http `PUBLIC_ORIGIN` → mail off plus a warning).
+Tests: `reportEmail` (escapes the domain, only the first-party header logo `<img`, contains no opportunity title text, omits null scores); `resend` with fake fetch (request shape per verified docs; 429 → retry; 400 → no retry; body not logged); `app.inject` (202; 403 for a different email; 409 second send; per-key cap; global cap → 503; 502 on provider failure with no `@` in the log stream; feature off when `PUBLIC_ORIGIN` unset; share auto-created); `config` (`MAIL_*` parsing; production http `PUBLIC_ORIGIN` → mail off plus a warning).
 
 ## Phase 5: Web-search grounding (ships dark; live with provider + key)
 
