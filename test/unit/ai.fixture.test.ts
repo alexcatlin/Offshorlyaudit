@@ -15,6 +15,7 @@ describe('fixture opportunities', () => {
     const opps = r.ai!.opportunities;
     expect(opps.length).toBeGreaterThanOrEqual(1);
     expect(opps.every((o) => o.title.startsWith('[Sample]'))).toBe(true);
+    expect(opps.every((o) => o.firstStep?.startsWith('[Sample]'))).toBe(true);
     const quotes = opps[0]!.basis.filter((b) => b.kind === 'quote');
     expect(quotes.length).toBe(2);
     for (const q of quotes) expect(q.kind === 'quote' && q.quote.length).toBeGreaterThanOrEqual(40);

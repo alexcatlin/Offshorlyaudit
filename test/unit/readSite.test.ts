@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readSite, normaliseInputUrl } from '../../server/site/readSite.js';
 import { createFetchSafe } from '../../server/site/fetchSafe.js';
 import { SiteReadError } from '../../server/site/errors.js';
+import { HOME_TEXT_CAP } from '../../server/site/extract.js';
 import { runMeasuredChecks } from '../../server/checks/run.js';
 import { analyseCms } from '../../server/cms/cms.js';
 import { createWpOrgClient, pluginInfoUrl, STABLE_CHECK_URL, themeInfoUrl } from '../../server/cms/wordpressOrg.js';
@@ -52,6 +53,43 @@ describe('readSite', () => {
     expect(normaliseInputUrl('example.com:8080').href).toBe('https://example.com:8080/');
     expect(normaliseInputUrl('http://example.com').href).toBe('http://example.com/');
     expect(() => normaliseInputUrl('http://')).toThrow(SiteReadError);
+  });
+
+  it('removes homepage lines from inner page text but keeps menu-only pages', async () => {
+    const menu =
+      '<ul><li><a href="/services/">Our services</a></li><li><a href="/about-us/">About us</a></li><li>Contact the team today</li><li>Careers at the firm</li><li>Frequently asked questions</li><li>Terms and conditions of use</li></ul>';
+    const page = (body: string) => `<html><head><title>T</title></head><body>${menu}${body}</body></html>`;
+    const routes = {
+      'https://menu.example/': { body: page(filler), headers: H },
+      'https://menu.example/services/': { body: page('<p>Page specific paragraph about tax returns.</p>'), headers: H },
+      'https://menu.example/about-us/': { body: page(''), headers: H },
+    };
+    const fetchSafe = createFetchSafe({ fetchImpl: mockFetch(routes), resolveAll: mockResolve() });
+    const site = await readSite('menu.example', { fetchSafe });
+    const services = site.pages.find((p) => p.label === 'Services')!;
+    expect(services.text).toBe('Page specific paragraph about tax returns.');
+    expect(site.home.text).toContain('Our services');
+    const about = site.pages.find((p) => p.label === 'About')!;
+    expect(about.text).toBe('');
+    expect(about.html).toContain('Careers at the firm');
+  });
+
+  it('keeps inner page lines that sit past the homepage text cap', async () => {
+    const menu = '<ul><li><a href="/services/">Our services</a></li></ul>';
+    const footer = '<p>Regulated by the Solicitors Regulation Authority, SRA number 123456.</p>';
+    const long = Array.from({ length: 250 }, (_, i) => `<p>Filler paragraph number ${i} about monthly bookkeeping work.</p>`).join('');
+    const page = (body: string) => `<html><head><title>T</title></head><body>${menu}${body}${footer}</body></html>`;
+    const routes = {
+      'https://cap.example/': { body: page(long), headers: H },
+      'https://cap.example/services/': { body: page('<p>Page specific paragraph about tax returns.</p>'), headers: H },
+    };
+    const fetchSafe = createFetchSafe({ fetchImpl: mockFetch(routes), resolveAll: mockResolve() });
+    const site = await readSite('cap.example', { fetchSafe });
+    expect(site.home.text.length).toBeLessThanOrEqual(HOME_TEXT_CAP);
+    expect(site.home.text).not.toContain('SRA number');
+    const services = site.pages.find((p) => p.label === 'Services')!;
+    expect(services.text).toContain('SRA number 123456');
+    expect(services.text).not.toContain('Our services');
   });
 
   it('reads home + picked pages, then checks and CMS stay within the allowed fetch set', async () => {

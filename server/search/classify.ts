@@ -32,9 +32,10 @@ export const CLASSIFY_MIN_PHRASES = 2;
  */
 export const CLASSIFIER_EXCLUDED: ReadonlySet<string> = new Set(['property', 'legal', 'production', 'foundation', 'school', 'ecommerce']);
 
-/** Classifier-only phrases that stand in for an excluded word (shop pages, not shop builders). */
+/** Classifier-only phrases: stand-ins for excluded words (shop pages, not shop builders) and trade words that are not aliases. */
 export const CLASSIFIER_EXTRA: Partial<Record<IndustryId, readonly string[]>> = {
   'ecommerce-retail': ['add to basket', 'add to cart', 'shop now'],
+  'construction-trades': ['plumbing', 'roofing', 'drainage', 'handyman', 'tradespeople', 'tradesmen'],
 };
 
 /** Lowercase words joined by single spaces, padded with a space at each end. */

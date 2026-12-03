@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   disallowedFigures,
+  FIRST_STEP_FALLBACK,
   FIGURE_PATTERN,
   NOT_WORTH_IT_FALLBACK,
   SUMMARY_FALLBACK,
@@ -162,34 +163,49 @@ describe('validateOpportunities', () => {
   it('caps lengths and coerces enums', () => {
     const long = Array.from({ length: 60 }, (_, i) => `word${String.fromCharCode(97 + (i % 26))}`).join(' ');
     const r = validateOpportunities(
-      raw([opp({ title: long, process: long, aiApproach: long, measureFirst: long, efficiency: 'vibes', confidence: 'certain' })], {
+      raw([opp({ title: long, process: long, aiApproach: long, measureFirst: long, firstStep: long, efficiency: 'vibes', confidence: 'certain' })], {
         business: { summary: long, customers: 'aliens' },
+        notWorthIt: long,
       }),
       ctx,
     );
     const o = first(r);
     const words = (s: string) => s.split(/\s+/).length;
     expect(words(o.title)).toBeLessThanOrEqual(8);
-    expect(words(o.process)).toBeLessThanOrEqual(30);
+    expect(words(o.process)).toBe(40);
     expect(words(o.aiApproach)).toBeLessThanOrEqual(40);
     expect(words(o.measureFirst)).toBeLessThanOrEqual(20);
+    expect(words(o.firstStep!)).toBe(25);
     expect(o.efficiency).toBe('time-per-task');
     expect(o.confidence).toBe('worth-checking');
     expect(r.ai!.business.customers).toBe('unclear');
     expect(words(r.ai!.business.summary)).toBeLessThanOrEqual(30);
+    expect(words(r.ai!.notWorthIt)).toBe(40);
   });
 
-  it('keeps at most 3 site ideas, likely first', () => {
+  it('keeps at most 4 site ideas, likely first', () => {
     const r = validateOpportunities(
       raw([
         opp({ title: 'One', confidence: 'worth-checking' }),
         opp({ title: 'Two', confidence: 'likely' }),
         opp({ title: 'Three', confidence: 'worth-checking' }),
         opp({ title: 'Four', confidence: 'likely' }),
+        opp({ title: 'Five', confidence: 'worth-checking' }),
       ]),
       ctx,
     );
-    expect(r.ai!.opportunities.map((o) => o.title)).toEqual(['Two', 'Four', 'One']);
+    expect(r.ai!.opportunities.map((o) => o.title)).toEqual(['Two', 'Four', 'One', 'Three']);
+  });
+
+  it('firstStep is kept when clean; missing, banned, figure or brand-promise text falls back and the idea stays', () => {
+    const step = (firstStep: unknown) => first(validateOpportunities(raw([opp({ title: 'Kept idea', firstStep })]), ctx));
+    expect(step('Gather recent referencing emails into one folder.').firstStep).toBe('Gather recent referencing emails into one folder.');
+    expect(step(undefined).firstStep).toBe(FIRST_STEP_FALLBACK);
+    for (const bad of ['Patch the insecure form first.', 'Track 12 hours of work', 'Book a free proof of concept', 'Ask for a fixed-price quote', 'Ask a developer for a price.', 'Review your pricing page.', 'Book a free consultation to plan this.', 'Offshorly can map this work with you.']) {
+      const o = step(bad);
+      expect(o.firstStep, bad).toBe(FIRST_STEP_FALLBACK);
+      expect(o.title).toBe('Kept idea');
+    }
   });
 
   it('notWorthIt fallback when missing, empty or carrying a figure', () => {

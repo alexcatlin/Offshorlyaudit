@@ -22,6 +22,9 @@ import { usageCostUsd } from '../server/ai/pricing.js';
 import { createWordfence } from '../server/cms/wordfence.js';
 import { createWpOrgClient } from '../server/cms/wordpressOrg.js';
 import { loadConfig, loadLocalEnv } from '../server/config.js';
+import { createFixtureSearchProvider } from '../server/search/fixture.js';
+import { createIndustryResearch, SEARCH_TIMEOUT_MS } from '../server/search/industryResearch.js';
+import { createSerpApiProvider } from '../server/search/serpapi.js';
 import { SiteReadError } from '../server/site/errors.js';
 import { createFetchSafe } from '../server/site/fetchSafe.js';
 import type { FetchLogEntry } from '../server/site/fetchSafe.js';
@@ -166,6 +169,21 @@ const main = async () => {
   const wordfence = createWordfence(config.wordfenceApiKey ? { apiKey: config.wordfenceApiKey } : null);
   if (wordfence) await wordfence.start();
 
+  const fixtureSearch = config.searchProvider === 'fixture' ? createFixtureSearchProvider() : null;
+  const searchProvider =
+    config.searchProvider === 'serpapi' && config.searchApiKey ? createSerpApiProvider({ apiKey: config.searchApiKey }) : fixtureSearch;
+  const research = searchProvider
+    ? await createIndustryResearch({
+        provider: searchProvider,
+        ttlDays: config.searchCacheDays,
+        dailyMax: config.searchDailyMax,
+        // Fresh process, empty cache: wait the full provider timeout so a cold search still reaches the report.
+        waitMs: SEARCH_TIMEOUT_MS,
+        log: (_level, msg, extra) => console.log(`  [log] ${msg} ${JSON.stringify(extra ?? {})}`),
+      })
+    : null;
+  console.log(`search: ${searchProvider?.name ?? 'off'}`);
+
   let fetchLog: FetchLogEntry[] = [];
   const quota = new DailyCounter(config.dailyAiAudits);
   try {
@@ -179,6 +197,7 @@ const main = async () => {
       wordfence,
       pagespeed: config.pagespeedApiKey ? { apiKey: config.pagespeedApiKey } : null,
       ai,
+      research,
       takeAiQuota: () => quota.tryTake(),
       log: (msg, extra) => {
         if (msg !== 'audit measured') console.log(`  [log] ${msg} ${JSON.stringify(extra ?? {})}`);

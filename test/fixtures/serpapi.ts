@@ -46,7 +46,7 @@ export const SERPAPI_OK = {
     {
       position: 7,
       title: 'Seventh result',
-      link: 'https://seventh.example/',
+      link: 'https://seventh.example/notes',
       snippet: 'Beyond num.',
     },
   ],

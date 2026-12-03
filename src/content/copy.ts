@@ -358,6 +358,7 @@ export const COPY = {
     howAiCouldHelp: 'How AI could help',
     likelyBenefit: 'Likely benefit',
     measureFirst: 'Measure first',
+    firstStep: 'Where to start',
     inYourIndustry: 'In your industry',
     industryBadgeInferred: 'inferred from your site',
     siteGroupHeading: 'From what we read on your site',

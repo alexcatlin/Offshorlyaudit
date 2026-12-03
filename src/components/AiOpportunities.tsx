@@ -152,6 +152,12 @@ const Opportunity = ({
           <dd>{o.measureFirst}</dd>
         </div>
       </div>
+      {o.firstStep && (
+        <div class="oa-opp__row">
+          <dt>{A.firstStep}</dt>
+          <dd>{o.firstStep}</dd>
+        </div>
+      )}
     </dl>
     {o.proof && (
       <div class="oa-proof">
@@ -217,7 +223,7 @@ export const IndustryExamples = ({ examples, label, searchedAt }: { examples?: I
             <p class="oa-example__sources">
               <span class="oa-example__label">{A.examplesSource}</span>{' '}
               {e.sources.map((s, j) => (
-                <span key={s.domain}>
+                <span key={s.url}>
                   {j > 0 && '; '}
                   <SourceLink s={s} />
                 </span>

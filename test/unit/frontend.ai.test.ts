@@ -17,6 +17,7 @@ const siteIdea: AiOpportunity = {
   aiApproach: 'Sort and draft replies for review.',
   efficiency: 'turnaround',
   measureFirst: 'Enquiries per week.',
+  firstStep: 'Gather last month enquiries and sort them by type.',
   confidence: 'likely',
   service: { id: 'ai-automation', name: 'AI Automation', url: 'https://offshorly.com/ai-automation-agency/' },
   source: 'site',
@@ -74,6 +75,8 @@ describe('AiOpportunities (Amendment 4)', () => {
     expect(html).toContain('AI reads contracts against a checklist.');
     expect(html).toContain('<span class="oa-basis__kind">Common in your industry: Legal</span>');
     expect(html).toContain(COPY.ai.inYourIndustry);
+    expect(html).toContain(COPY.ai.firstStep);
+    expect(html).toContain('Gather last month enquiries and sort them by type.');
     expect(html).toContain('Firms like this often sort enquiries by matter type first.');
     expect(html.indexOf('Triage incoming enquiries')).toBeLessThan(html.indexOf('First-pass document review'));
   });
@@ -86,6 +89,7 @@ describe('AiOpportunities (Amendment 4)', () => {
     const onlyIndustry = render(section([industryIdea]));
     expect(onlyIndustry).not.toContain(COPY.ai.siteGroupHeading);
     expect(onlyIndustry).toContain('Common in your industry: Legal');
+    expect(onlyIndustry).not.toContain(COPY.ai.firstStep);
   });
 
   it('a visitor-chosen industry shows the plain label', () => {

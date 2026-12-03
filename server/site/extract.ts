@@ -13,7 +13,7 @@ export interface PageLink {
 export interface ExtractedPage {
   title: string;
   description: string;
-  /** Visible text, short lines de-duplicated, capped. */
+  /** Visible text, short lines de-duplicated, lines already on the homepage removed (inner pages), capped. */
   text: string;
   /** Words in the visible text before the cap. */
   wordCount: number;
@@ -64,12 +64,13 @@ const capText = (text: string, max: number): string => {
   return lastSpace > max * 0.8 ? cut.slice(0, lastSpace) : cut;
 };
 
-export const extractPage = (html: string, maxChars: number): ExtractedPage => {
+export const extractPage = (html: string, maxChars: number, skipLines?: ReadonlySet<string>): ExtractedPage => {
   const full = extractText(html);
+  const kept = skipLines ? full.split('\n').filter((l) => !skipLines.has(l.toLowerCase())).join('\n') : full;
   return {
     title: extractTitle(html),
     description: extractDescription(html),
-    text: capText(full, maxChars),
+    text: capText(kept, maxChars),
     wordCount: countWords(full),
     fullLength: full.length,
   };

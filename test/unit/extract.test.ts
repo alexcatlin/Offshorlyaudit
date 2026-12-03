@@ -48,6 +48,17 @@ describe('extract', () => {
     expect(inner.text.length).toBeLessThanOrEqual(5_000);
   });
 
+  it('drops lines already on the homepage before the cap, case and spacing aside', () => {
+    const menu = Array.from({ length: 400 }, (_, i) => `Menu item number ${i}`);
+    const html = `${menu.map((m) => `<li>${m}</li>`).join('')}<li>About   US</li><p>Real page content here.</p>`;
+    const skip = new Set([...menu.map((m) => m.toLowerCase()), 'about us']);
+    const plain = extractPage(html, INNER_TEXT_CAP);
+    expect(plain.text).not.toContain('Real page content');
+    const skipped = extractPage(html, INNER_TEXT_CAP, skip);
+    expect(skipped.text).toBe('Real page content here.');
+    expect(skipped.fullLength).toBe(plain.fullLength);
+  });
+
   it('extracts links, resolving relative URLs and dropping mailto/tel/hash', () => {
     const links = extractLinks(
       '<a href="/services/">Our <b>services</b></a><a href="mailto:a@b.c">m</a><a href="#top">t</a><a href="https://x.test/p#frag">P</a><a href="tel:1">t</a>',

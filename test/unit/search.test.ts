@@ -1,6 +1,6 @@
 // Amendment 5 Phase 5: industry guess, research cache and result hygiene, and the SerpApi adapter
 // against hand-written fixtures (no live search).
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -14,7 +14,9 @@ import {
   createIndustryResearch,
   isBlockedHost,
   AUTH_PAUSE_MS,
+  MAX_PER_HOST,
   MAX_RESULTS,
+  mergeQueryHits,
   NEGATIVE_TTL_MS,
   NEGATIVE_TTLS_MS,
   NO_RESULTS_TTL_MS,
@@ -23,6 +25,7 @@ import {
   reasonOf,
   SEARCH_TIMEOUT_MS,
   safeResultUrl,
+  sellerReason,
   sourcesForAudit,
 } from '../../server/search/industryResearch.js';
 import type { ResearchLog } from '../../server/search/industryResearch.js';
@@ -56,6 +59,8 @@ describe('guessIndustry', () => {
     expect(guessIndustry([page({ text: 'hotels hotelier hotelling' })])).toBeNull();
     expect(guessIndustry([page({ text: `${'x '.repeat(1600)} hotel hotel hotel` })])).toBeNull();
     expect(guessIndustry([page({ text: 'hotel. Hotel! restaurant' })])).toBe('hospitality-travel');
+    expect(guessIndustry([page({ text: 'Plumbing, roofing and drainage across London' })])).toBe('construction-trades');
+    expect(guessIndustry([page({ text: 'Lettings and estate agents. We arrange plumbing for landlords.' })])).not.toBe('construction-trades');
   });
 
   it('needs hits from at least 2 different phrases: one phrase repeated never decides', () => {
@@ -126,8 +131,13 @@ describe('industry search queries', () => {
       for (const s of q) {
         expect(s.length).toBeGreaterThan(10);
         expect(s).not.toMatch(/[{}$@]|https?:/);
+        expect(s).not.toMatch(/\bai automation\b|\bai tools for\b|case study/i);
+        expect(s).toMatch(/\bAI\b/);
+        expect(sellerReason(s, '')).toBeNull();
       }
     }
+    const all = INDUSTRY_IDS.flatMap((id) => [...INDUSTRIES[id].searchQueries]);
+    expect(new Set(all).size).toBe(all.length);
   });
 });
 
@@ -159,32 +169,39 @@ describe('result hygiene', () => {
     expect(isBlockedHost('notx.com')).toBe(false);
   });
 
-  it('strips HTML, entities and control characters; caps title 120 and snippet 300; one result per host; ≤8', () => {
+  it('strips HTML, entities and control characters; caps title 120 and snippet 300; two results per host; ≤8', () => {
     const hits: SearchHit[] = [
       { title: '<b>Bold</b> &amp; \u202EReversed\u0007 title', snippet: `Snippet with <a href="x">link</a> https://evil.example/path and ${'word '.repeat(100)}`, url: 'https://a.example/1' },
       { title: 'Same host', snippet: '', url: 'https://www.a.example/2' },
-      { title: 'x'.repeat(300), snippet: '', url: 'https://b.example/' },
-      { title: '', snippet: 'no title', url: 'https://c.example/' },
+      { title: 'Same page again', snippet: '', url: 'https://www.a.example/2' },
+      { title: 'Third on host', snippet: '', url: 'https://a.example/3' },
+      { title: 'x'.repeat(300), snippet: '', url: 'https://b.example/b' },
+      { title: '', snippet: 'no title', url: 'https://c.example/c' },
       { title: 'Blocked', snippet: '', url: 'https://www.facebook.com/page' },
-      ...Array.from({ length: 12 }, (_, i) => ({ title: `T${i}`, snippet: 's', url: `https://h${i}.example/` })),
+      { title: 'Bare copy', snippet: '', url: 'https://d.example/p' },
+      { title: 'www copy', snippet: '', url: 'https://www.d.example/p' },
+      ...Array.from({ length: 12 }, (_, i) => ({ title: `T${i}`, snippet: 's', url: `https://h${i}.example/p` })),
     ];
     const out = cleanHits(hits);
     expect(out).toHaveLength(MAX_RESULTS);
     expect(out[0]!.title).toBe('Bold & Reversed title');
     expect(out[0]!.snippet).not.toMatch(/<|https?:|evil\.example/);
     expect(out[0]!.snippet.length).toBeLessThanOrEqual(300);
-    expect(out[1]!.domain).toBe('b.example');
-    expect(out[1]!.title.length).toBeLessThanOrEqual(120);
+    expect(out[1]!.title).toBe('Same host');
+    expect(out[2]!.domain).toBe('b.example');
+    expect(out[2]!.title.length).toBeLessThanOrEqual(120);
     expect(out.map((r) => r.domain)).not.toContain('facebook.com');
-    expect(new Set(out.map((r) => r.domain)).size).toBe(out.length);
+    expect(out.filter((r) => r.domain === 'a.example')).toHaveLength(MAX_PER_HOST);
+    expect(new Set(out.map((r) => r.url)).size).toBe(out.length);
+    expect(out.filter((r) => r.domain === 'd.example')).toHaveLength(1);
   });
 
   it('per audit: drops the audited domain, its subdomains and parents; numbers S1…', () => {
     const results = cleanHits([
       { title: 'Own site', snippet: '', url: 'https://acme.example/blog' },
-      { title: 'Own sub', snippet: '', url: 'https://blog.acme.example/' },
-      { title: 'Other', snippet: '', url: 'https://other.example/' },
-      { title: 'Third', snippet: '', url: 'https://third.example/' },
+      { title: 'Own sub', snippet: '', url: 'https://blog.acme.example/p' },
+      { title: 'Other', snippet: '', url: 'https://other.example/p' },
+      { title: 'Third', snippet: '', url: 'https://third.example/p' },
     ]);
     const s = sourcesForAudit(results, 'www.acme.example');
     expect(s.map((x) => [x.id, x.domain])).toEqual([
@@ -357,11 +374,23 @@ describe('industryResearch', () => {
     const t = Date.now();
     writeFileSync(
       path,
-      JSON.stringify({ v: 1, entries: [{ key: 'serpapi:legal:0', industryId: 'legal', fetchedAt: t, expiresAt: t + DAY, results: [hit('old.example')] }] }),
+      JSON.stringify({ v: 1, entries: [{ key: `serpapi:legal:${QUERIES_VERSION - 1}`, industryId: 'legal', fetchedAt: t, expiresAt: t + DAY, results: [hit('old.example')] }] }),
     );
     const p3 = fakeProvider();
     const r3 = await research(p3.provider, { path });
     expect((await r3.forAudit('legal', { auditedDomain: 'a.example' })).cache).toBe('miss');
+  });
+
+  it('an unreadable cache path runs in memory only and never writes to it', async () => {
+    const path = mkdtempSync(join(tmpdir(), 'oa-search-'));
+    const logs: string[] = [];
+    const p = fakeProvider();
+    const r = await research(p.provider, { path, log: (_l, msg) => logs.push(msg) });
+    expect(logs).toContain('search cache unavailable: in memory only');
+    expect((await r.forAudit('legal', { auditedDomain: 'a.example' })).cache).toBe('miss');
+    await r.close();
+    expect(existsSync(`${path}.tmp`)).toBe(false);
+    expect(logs).not.toContain('search cache write failed');
   });
 
   it('the audited domain is removed per audit, not from the cache', async () => {
@@ -396,6 +425,121 @@ describe('industryResearch', () => {
     expect(logs).toContainEqual({ msg: 'search cache loaded', entries: 1 });
     expect(r.list().map((e) => e.industryId)).toEqual(['insurance']);
     expect((await r.forAudit('legal', { auditedDomain: 'a.example' })).cache).toBe('miss');
+  });
+});
+
+describe('seller filter', () => {
+  it('seller titles are dropped with the rule that matched', () => {
+    expect(sellerReason('AI SaaS Development Company UK', '')).toBe('service-page');
+    expect(sellerReason('Top 10 AI Automation Companies UK 2026 | Comparison', '')).toBe('vendor-list');
+    expect(sellerReason('7 Best AI Tools for UK Financial Advisers in 2027', '')).toBe('vendor-list');
+    expect(sellerReason('AI Automation for Recruitment Agencies: Workflows That...', '')).toBe('service-page');
+    expect(sellerReason('AI Automation for UK Logistics and Supply Chains - Elevate AI', '')).toBe('service-page');
+  });
+
+  it('good titles and sample hits pass', () => {
+    const good = [
+      "AI's Impact on UK Lawyers & Legal Sector - Law Gazette Jobs",
+      'How to revolutionise your estate agency in 2025 with AI',
+      'Artificial intelligence (AI) A guide for brokers',
+      'How law firms are using AI for client intake',
+      'Document review with AI: a practical guide',
+      ...FIXTURE_HITS.map((h) => h.title),
+    ];
+    for (const t of good) expect(sellerReason(t, '')).toBeNull();
+  });
+
+  it('false-positive guards', () => {
+    expect(sellerReason('How UK software companies use AI in support', '')).toBeNull();
+    expect(sellerReason('Recruitment agencies turn to AI to screen CVs', '')).toBeNull();
+    expect(sellerReason('Top 5 ways UK solicitors use AI, says Law Society survey', '')).toBeNull();
+    expect(sellerReason('Best ATS for recruitment agencies in 2026 | Blog', '')).toBe('vendor-list');
+    expect(sellerReason('Top recruitment agencies say AI saves hours a week', '')).toBeNull();
+    expect(sellerReason('Best practice for software teams adopting AI', '')).toBeNull();
+    expect(sellerReason('200 recruitment agencies surveyed on AI use', '')).toBeNull();
+    expect(sellerReason('Best AI Marketing Agencies in the UK (2026)', '')).toBe('vendor-list');
+    expect(sellerReason('What Is an AI Marketing Agency? A UK SMB Guide', '')).toBe('service-page');
+    expect(sellerReason('How to Become an AI-Led Marketing Agency', '')).toBe('service-page');
+    expect(sellerReason('AI for Recruitment Agencies: what the REC survey found', '')).toBeNull();
+    expect(sellerReason('Marketing agencies turn to AI for campaign reporting', '')).toBeNull();
+    expect(sellerReason('15 AI Use Cases in Construction (UK Examples + Prompts)', '')).toBeNull();
+  });
+
+  it('best/top followed by tools, software, platforms or apps needs no number', () => {
+    expect(sellerReason('Best AI Tools for UK Estate Agents (2026)', '')).toBe('vendor-list');
+  });
+
+  it('cleanHits: a site home page takes no host slot, no cap slot and is not a seller', () => {
+    const seen: string[] = [];
+    const home = (u: string): SearchHit => ({ title: 'Body: Home', snippet: '', url: u });
+    const out = cleanHits(
+      [home('https://body.example/'), home('https://body.example/?x=1'), home('https://body.example#top'), { title: 'AI in practice', snippet: '', url: 'https://body.example/ai' }],
+      (rule) => seen.push(rule),
+    );
+    expect(out.map((r) => r.url)).toEqual(['https://body.example/ai']);
+    expect(seen).toEqual([]);
+  });
+
+  it('snippet counts for pitches only', () => {
+    expect(sellerReason('A guide', 'We cover AI automation for firms')).toBeNull();
+    expect(sellerReason('A guide', 'Book a free consultation')).toBe('pitch');
+  });
+
+  it('cleanHits: a seller takes no host slot and no cap slot', () => {
+    const seller = (host: string): SearchHit => ({ title: 'AI SaaS Development Company UK', snippet: '', url: `https://${host}/x` });
+    const out = cleanHits([seller('a.example'), hit('www.a.example')]);
+    expect(out.map((r) => r.domain)).toEqual(['a.example']);
+
+    const seen: string[] = [];
+    const many = cleanHits(
+      [seller('s1.example'), seller('s2.example'), seller('s3.example'), ...Array.from({ length: 8 }, (_, i) => hit(`g${i}.example`))],
+      (rule) => seen.push(rule),
+    );
+    expect(many).toHaveLength(MAX_RESULTS);
+    expect(seen).toEqual(['service-page', 'service-page', 'service-page']);
+  });
+
+  it('mergeQueryHits alternates, handles uneven lists, one list and none', () => {
+    const list = (p: string, n: number) => Array.from({ length: n }, (_, i) => hit(`${p}${i}.example`));
+    const urls = (hs: SearchHit[]) => hs.map((h) => new URL(h.url).hostname.replace('.example', ''));
+    expect(urls(mergeQueryHits([list('a', 3), list('b', 3)]))).toEqual(['a0', 'b0', 'a1', 'b1', 'a2', 'b2']);
+    expect(urls(mergeQueryHits([list('a', 1), list('b', 3)]))).toEqual(['a0', 'b0', 'b1', 'b2']);
+    expect(urls(mergeQueryHits([list('a', 2)]))).toEqual(['a0', 'a1']);
+    expect(mergeQueryHits([])).toEqual([]);
+  });
+
+  it('through createIndustryResearch: 10 hosts per query give 4 from each, alternating', async () => {
+    const [q1] = INDUSTRIES.legal.searchQueries;
+    const p = fakeProvider(async (q) => Array.from({ length: 10 }, (_, i) => hit(`${q === q1 ? 'a' : 'b'}${i}.example`)));
+    const r = await research(p.provider);
+    const out = await r.forAudit('legal', { auditedDomain: 'x.example' });
+    expect(out.sources.map((s) => s.domain)).toEqual(['a0', 'b0', 'a1', 'b1', 'a2', 'b2', 'a3', 'b3'].map((d) => `${d}.example`));
+  });
+
+  it('the ok log counts sellers and never carries a URL', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const p = fakeProvider(async (q) =>
+      q === INDUSTRIES.legal.searchQueries[0]
+        ? [{ title: 'Top 10 AI Tools for Law Firms', snippet: '', url: 'https://vendor.example/list' }, hit('good.example')]
+        : [],
+    );
+    const r = await research(p.provider, { log: (_l, msg, extra) => logs.push({ msg, ...extra }) });
+    expect((await r.forAudit('legal', { auditedDomain: 'x.example' })).sources.map((s) => s.domain)).toEqual(['good.example']);
+    expect(logs).toContainEqual(expect.objectContaining({ status: 'ok', results: 1, sellers: 1 }));
+    expect(JSON.stringify(logs)).not.toMatch(/https?:/);
+  });
+
+  it('all results are sellers: no_results with the seller count, nothing persisted', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'oa-search-'));
+    const path = join(dir, 'search-cache.json');
+    const logs: Record<string, unknown>[] = [];
+    const p = fakeProvider(async () => [{ title: 'AI SaaS Development Company UK', snippet: '', url: 'https://vendor.example/x' }]);
+    const r = await research(p.provider, { path, log: (_l, msg, extra) => logs.push({ msg, ...extra }) });
+    expect((await r.forAudit('legal', { auditedDomain: 'x.example' })).cache).toBe('error');
+    await r.close();
+    expect(r.list()).toEqual([]);
+    expect(() => statSync(path)).toThrow();
+    expect(logs).toContainEqual(expect.objectContaining({ status: 'failed', reason: 'no_results', sellers: 2 }));
   });
 });
 
@@ -748,7 +892,7 @@ describe('SerpApi adapter', () => {
     expect(hits[4]!.snippet).toBe('');
     // Hygiene happens in the research layer.
     const cleaned = cleanHits(hits);
-    expect(cleaned.map((h) => h.domain)).toEqual(['legal-news.example', 'guides.example', 'conveyancing.example']);
+    expect(cleaned.map((h) => h.domain)).toEqual(['legal-news.example', 'guides.example', 'legal-news.example', 'conveyancing.example']);
     expect(cleaned[0]!.snippet).toBe('Firms describe using an assistant to sort new enquiries & collect documents before a solicitor reviews them.');
   });
 
@@ -817,7 +961,7 @@ describe('SerpApi adapter', () => {
     });
     const out = await r.forAudit('legal', { auditedDomain: 'a.example' });
     expect(out.cache).toBe('miss');
-    expect(out.sources.map((s) => s.domain)).toEqual(['legal-news.example', 'guides.example', 'conveyancing.example', 'seventh.example']);
+    expect(out.sources.map((s) => s.domain)).toEqual(['legal-news.example', 'guides.example', 'legal-news.example', 'conveyancing.example', 'seventh.example']);
     expect(signals).toHaveLength(2);
     expect(signals[0]).toBe(signals[1]);
     expect(signals[0]!.aborted).toBe(false);

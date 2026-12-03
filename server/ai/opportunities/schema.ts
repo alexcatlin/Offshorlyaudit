@@ -35,7 +35,7 @@ export const OPPORTUNITIES_SCHEMA: JsonSchema = {
     },
     opportunities: {
       type: 'array',
-      description: '3 to 5 items, site ideas first.',
+      description: '3 to 6 items when the evidence supports them: up to 4 site ideas, strongest first, then 1-2 industry ideas. Never pad with weak ideas.',
       items: {
         type: 'object',
         additionalProperties: false,
@@ -51,6 +51,7 @@ export const OPPORTUNITIES_SCHEMA: JsonSchema = {
           'industryContext',
           'efficiency',
           'measureFirst',
+          'firstStep',
           'confidence',
           'serviceId',
           'proofId',
@@ -67,18 +68,18 @@ export const OPPORTUNITIES_SCHEMA: JsonSchema = {
             anyOf: [{ type: 'string' }, { type: 'null' }],
             description: 'A patternId from INDUSTRY PLAYBOOK for this industry. Required for industry ideas; optional for site ideas.',
           },
-          process: { type: 'string', description: '30 words or fewer: the manual work as you infer it.' },
+          process: { type: 'string', description: '35 words or fewer: the work as it is done today, as you infer it.' },
           quotes: {
             type: 'array',
             items: { type: 'string' },
-            description: '0-2 quotes, each 25 words or fewer, copied exactly from the page text. Empty for industry ideas.',
+            description: '0-2 quotes, each 25 words or fewer, copied exactly from the page text. Empty for industry ideas. A sentence or clause that describes the work, never a menu label, button label, page heading or job title.',
           },
           techIds: { type: 'array', items: { type: 'string' }, description: 'Ids from DETECTED only; never form builders (category forms).' },
           usesAnswer: { type: 'boolean', description: 'True only if this idea relies on the visitor answers.' },
           aiApproach: {
             type: 'string',
             description:
-              '40 words or fewer: what the AI would do in this work, e.g. "An assistant reads each form submission, tags it and drafts a reply for a person to approve". Never an instruction to test or try; testing goes in measureFirst.',
+              '40 words or fewer: what the AI would do in this work, in this business\'s own terms. Vary the opening; never start with "An assistant". Never an instruction to test or try; testing goes in measureFirst.',
           },
           industryContext: {
             type: 'string',
@@ -87,7 +88,16 @@ export const OPPORTUNITIES_SCHEMA: JsonSchema = {
           },
           efficiency: { type: 'string', enum: [...EFFICIENCY_VALUES] },
           measureFirst: { type: 'string', description: '20 words or fewer: what to measure before building anything.' },
-          confidence: { type: 'string', enum: [...CONFIDENCE_VALUES] },
+          firstStep: {
+            type: 'string',
+            description:
+              '20 words or fewer: one practical thing the team can do themselves within about a week, with what they already have, to get this idea ready to test. Not a measurement. Never mention Offshorly, a consultation, a proof of concept or prices.',
+          },
+          confidence: {
+            type: 'string',
+            enum: [...CONFIDENCE_VALUES],
+            description: "'likely' only when a quote describes the work itself or the visitor answers back it.",
+          },
           serviceId: { type: 'string', enum: [...OPPORTUNITY_SERVICE_IDS] },
           proofId: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'A PROOF ID, or null.' },
           sourceIds: {
