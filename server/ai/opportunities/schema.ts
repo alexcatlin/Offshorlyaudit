@@ -10,6 +10,7 @@ export const EFFICIENCY_VALUES = ['time-per-task', 'turnaround', 'capacity', 'er
 export const CONFIDENCE_VALUES = ['likely', 'worth-checking'] as const;
 export const CUSTOMER_VALUES = ['b2b', 'b2c', 'both', 'unclear'] as const;
 export const SOURCE_VALUES = ['site', 'industry'] as const;
+export const ANSWER_FIELDS = ['timeSink', 'tools', 'teamSize'] as const;
 
 export const OPPORTUNITIES_SCHEMA: JsonSchema = {
   type: 'object',
@@ -46,7 +47,7 @@ export const OPPORTUNITIES_SCHEMA: JsonSchema = {
           'process',
           'quotes',
           'techIds',
-          'usesAnswer',
+          'answerFields',
           'aiApproach',
           'industryContext',
           'efficiency',
@@ -75,7 +76,11 @@ export const OPPORTUNITIES_SCHEMA: JsonSchema = {
             description: '0-2 quotes, each 25 words or fewer, copied exactly from the page text. Empty for industry ideas. A sentence or clause that describes the work, never a menu label, button label, page heading or job title.',
           },
           techIds: { type: 'array', items: { type: 'string' }, description: 'Ids from DETECTED only; never form builders (category forms).' },
-          usesAnswer: { type: 'boolean', description: 'True only if this idea relies on the visitor answers.' },
+          answerFields: {
+            type: 'array',
+            items: { type: 'string', enum: [...ANSWER_FIELDS] },
+            description: "timeSink = what eats the team's week; tools = tools the team uses day to day; teamSize = team size. Empty if none.",
+          },
           aiApproach: {
             type: 'string',
             description:

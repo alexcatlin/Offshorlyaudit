@@ -28,6 +28,12 @@ describe('fixture opportunities', () => {
     expect(r.ai!.opportunities[0]!.service.id).toBe('ai-saas-enhancer');
   });
 
+  it('with answers, sample ideas quote only the answers given', () => {
+    const basis = fixtureOpportunities({ ...input, tools: 'Xero' }).ai!.opportunities[0]!.basis;
+    expect(basis).toContainEqual({ kind: 'answer', field: 'tools' });
+    expect(basis.some((b) => b.kind === 'answer' && b.field === 'timeSink')).toBe(false);
+  });
+
   it('passes the validator unchanged (idempotent re-validation keeps every item)', () => {
     const r = fixtureOpportunities(input);
     const again = validateOpportunities(
@@ -39,7 +45,7 @@ describe('fixture opportunities', () => {
           quotes: o.basis.filter((b) => b.kind === 'quote').map((b) => (b.kind === 'quote' ? b.quote : '')),
           techIds: o.basis.filter((b) => b.kind === 'stack').map((b) => (b.kind === 'stack' ? b.techId : '')),
           patternId: o.basis.find((b) => b.kind === 'industry')?.patternId ?? null,
-          usesAnswer: false,
+          answerFields: [],
           serviceId: o.service.id,
           proofId: o.proof?.id ?? null,
         })),

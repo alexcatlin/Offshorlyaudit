@@ -39,7 +39,7 @@ const industryIdea = (over: Record<string, unknown> = {}) => ({
   process: 'Certificates and renewal dates are likely tracked by hand across landlords.',
   quotes: [],
   techIds: [],
-  usesAnswer: false,
+  answerFields: [],
   aiApproach: 'Read each certificate, track expiry dates and send reminders before anything lapses.',
   industryContext: '',
   efficiency: 'error-rate',

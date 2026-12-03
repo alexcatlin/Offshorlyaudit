@@ -7,6 +7,7 @@ import type { FetchedPage } from '../site/types.js';
 import { postprocessBuyerFit } from './buyerFit/postprocess.js';
 import { parseStep1 } from './buyerFit/step1.js';
 import { validateContextFor } from './opportunities/run.js';
+import { ANSWER_FIELDS } from './opportunities/schema.js';
 import { validateOpportunities } from './opportunities/validate.js';
 import type { OpportunitiesInput, OpportunitiesResult } from './types.js';
 
@@ -86,7 +87,6 @@ export const fixtureOpportunities = (input: OpportunitiesInput): OpportunitiesRe
   const sentences = sampleSentences(input.pages, 2);
   const saasTech = input.stack.filter((t) => t.category !== 'analytics');
   const techIds = (saasTech.length ? saasTech : input.stack).slice(0, 3).map((t) => t.id);
-  const answered = Boolean(input.timeSink?.trim() || input.tools?.trim() || input.teamSize);
   // The visitor's industry when given; otherwise the generic set, as the model's 'other'.
   // Industry-idea prose stays lowercase after "[Sample]": the proper-noun filter would read a
   // capital there as a name, since "]" doesn't end a sentence.
@@ -104,7 +104,7 @@ export const fixtureOpportunities = (input: OpportunitiesInput): OpportunitiesRe
       process: '[Sample] Enquiries arrive through the website and are read, sorted and answered by hand.',
       quotes: sentences,
       techIds,
-      usesAnswer: answered,
+      answerFields: [...ANSWER_FIELDS],
       aiApproach: '[Sample] An assistant drafts replies and routes each enquiry, with a person approving before anything is sent.',
       industryContext: '[Sample] businesses like this often sort enquiries by type before anyone replies.',
       efficiency: 'turnaround',
@@ -122,7 +122,7 @@ export const fixtureOpportunities = (input: OpportunitiesInput): OpportunitiesRe
       process: '[Sample] Someone pulls figures from several tools into a weekly update by hand.',
       quotes: sentences.slice(1),
       techIds,
-      usesAnswer: answered,
+      answerFields: [...ANSWER_FIELDS],
       aiApproach: '[Sample] An assistant pulls the figures together and drafts the summary for a person to review.',
       industryContext: '',
       efficiency: 'time-per-task',
@@ -142,7 +142,7 @@ export const fixtureOpportunities = (input: OpportunitiesInput): OpportunitiesRe
             process: '[Sample] this work may be done by hand today; worth checking how it is handled now.',
             quotes: [],
             techIds: [],
-            usesAnswer: false,
+            answerFields: [],
             aiApproach: '[Sample] an assistant handles one narrow, repetitive step of this work and hands the rest to a person.',
             industryContext: '[Sample] businesses of this type often start with the simplest repetitive step.',
             efficiency: 'capacity',

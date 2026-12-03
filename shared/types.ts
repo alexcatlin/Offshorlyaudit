@@ -268,7 +268,7 @@ export interface RawAiOutput {
     process: string;
     quotes: string[];
     techIds: string[];
-    usesAnswer: boolean;
+    answerFields: string[];
     aiApproach: string;
     industryContext: string;
     efficiency: string;

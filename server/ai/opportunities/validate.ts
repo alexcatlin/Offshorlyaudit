@@ -56,7 +56,7 @@ import type {
   ResearchSource,
   StackTechInput,
 } from '../types.js';
-import { CONFIDENCE_VALUES, CUSTOMER_VALUES, EFFICIENCY_VALUES } from './schema.js';
+import { ANSWER_FIELDS, CONFIDENCE_VALUES, CUSTOMER_VALUES, EFFICIENCY_VALUES } from './schema.js';
 
 export const MAX_SITE_OPPORTUNITIES = 4;
 export const MAX_INDUSTRY_OPPORTUNITIES = 2;
@@ -176,12 +176,6 @@ const firstStepFor = (value: unknown, figureSources: readonly string[], names: r
 type Pattern = NonNullable<ReturnType<typeof findPattern>>;
 type Kind = 'site' | 'industry';
 
-const answerFieldFor = (ctx: ValidateContext, timeSink: string, tools: string): 'timeSink' | 'tools' | 'teamSize' | null => {
-  if (timeSink) return 'timeSink';
-  if (tools) return 'tools';
-  return ctx.teamSize ? 'teamSize' : null;
-};
-
 const siteEvidence = (
   raw: Record<string, unknown>,
   ctx: ValidateContext,
@@ -195,15 +189,17 @@ const siteEvidence = (
   const techIds = [...new Set(asArray(raw.techIds).filter((t): t is string => typeof t === 'string'))].filter(
     (id) => detected.has(id) && detected.get(id)?.category !== FORMS_CATEGORY,
   );
-  const answerField = answerFieldFor(ctx, timeSink, tools);
-  const usesAnswer = raw.usesAnswer === true && answerField !== null;
+  const answerValues = { timeSink, tools, teamSize: ctx.teamSize ?? '' };
+  const named = asArray(raw.answerFields);
 
   const siteBasis: Basis[] = [
     // Only the verified fields: never the model's own note/effect.
     ...quotes.map((q): Basis => ({ kind: 'quote', quote: q.quote, pageUrl: q.pageUrl, pageLabel: q.pageLabel })),
     ...techIds.map((id): Basis => ({ kind: 'stack', techId: id, name: detected.get(id)?.name ?? id })),
   ];
-  if (usesAnswer && answerField) siteBasis.push({ kind: 'answer', field: answerField });
+  siteBasis.push(
+    ...ANSWER_FIELDS.filter((f) => named.includes(f) && answerValues[f]).map((field): Basis => ({ kind: 'answer', field })),
+  );
   return { quotes, siteBasis };
 };
 

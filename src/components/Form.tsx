@@ -103,7 +103,7 @@ export const Form = ({ initial, error, errorCode, onSubmit }: Props) => {
   const [emailError, setEmailError] = useState<string | null>(errorCode === 'email_invalid' ? error : null);
   const formError = errorCode === 'email_invalid' ? null : error;
   const hasBuyer = !!(initial.role || initial.size || initial.sector || initial.trigger);
-  const hasBusiness = !!(initial.businessType || initial.teamSize || initial.region || initial.tools || initial.timeSink);
+  const hasBusiness = !!(initial.businessType || initial.teamSize || initial.region);
   const [buyerOpen, setBuyerOpen] = useState(hasBuyer);
   const [businessOpen, setBusinessOpen] = useState(hasBusiness);
   const urlRef = useRef<HTMLInputElement>(null);
@@ -267,6 +267,31 @@ export const Form = ({ initial, error, errorCode, onSubmit }: Props) => {
             </select>
           </Field>
 
+          <Field id={fid('sink')} label={F.timeSinkLabel} optional hint={F.timeSinkCount(v.timeSink.length, LIMITS.timeSink)}>
+            <textarea
+              id={fid('sink')}
+              class="oa-input oa-textarea"
+              rows={3}
+              maxLength={LIMITS.timeSink}
+              placeholder={F.timeSinkPlaceholder}
+              value={v.timeSink}
+              onInput={set('timeSink')}
+              aria-describedby={`${fid('sink')}-hint`}
+            />
+          </Field>
+          <Field id={fid('tools')} label={F.toolsLabel} optional hint={F.timeSinkCount(v.tools.length, LIMITS.tools)}>
+            <input
+              id={fid('tools')}
+              class="oa-input"
+              type="text"
+              maxLength={LIMITS.tools}
+              placeholder={F.toolsPlaceholder}
+              value={v.tools}
+              onInput={set('tools')}
+              aria-describedby={`${fid('tools')}-hint`}
+            />
+          </Field>
+
           <Expander label={F.businessToggle} open={businessOpen} onToggle={() => setBusinessOpen((o) => !o)}>
             <p class="oa-expander__help">{F.businessHelp}</p>
             <Field id={fid('bt')} label={F.businessTypeLabel} hint={F.businessTypeHelp}>
@@ -300,30 +325,6 @@ export const Form = ({ initial, error, errorCode, onSubmit }: Props) => {
                   </option>
                 ))}
               </select>
-            </Field>
-            <Field id={fid('tools')} label={F.toolsLabel} hint={F.timeSinkCount(v.tools.length, LIMITS.tools)}>
-              <input
-                id={fid('tools')}
-                class="oa-input"
-                type="text"
-                maxLength={LIMITS.tools}
-                placeholder={F.toolsPlaceholder}
-                value={v.tools}
-                onInput={set('tools')}
-                aria-describedby={`${fid('tools')}-hint`}
-              />
-            </Field>
-            <Field id={fid('sink')} label={F.timeSinkLabel} hint={F.timeSinkCount(v.timeSink.length, LIMITS.timeSink)}>
-              <textarea
-                id={fid('sink')}
-                class="oa-input oa-textarea"
-                rows={3}
-                maxLength={LIMITS.timeSink}
-                placeholder={F.timeSinkPlaceholder}
-                value={v.timeSink}
-                onInput={set('timeSink')}
-                aria-describedby={`${fid('sink')}-hint`}
-              />
             </Field>
           </Expander>
 

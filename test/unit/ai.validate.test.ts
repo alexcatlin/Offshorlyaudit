@@ -19,7 +19,7 @@ const opp = (over: Record<string, unknown> = {}) => ({
   process: 'Staff gather and check tenant references by hand.',
   quotes: [QUOTE],
   techIds: [],
-  usesAnswer: false,
+  answerFields: [],
   aiApproach: 'Extract reference details and flag gaps for a person to review.',
   efficiency: 'time-per-task',
   measureFirst: 'How long one reference check takes today.',
@@ -97,12 +97,12 @@ describe('validateOpportunities', () => {
   });
 
   it('a figure from the visitor answer survives', () => {
-    const r = validateOpportunities(raw([opp({ process: 'Chasing references takes 10 hours each week.', usesAnswer: true })]), {
+    const r = validateOpportunities(raw([opp({ process: 'Chasing references takes 10 hours each week.', answerFields: ['timeSink'] })]), {
       ...ctx,
       timeSink: 'Chasing references, about 10 hours every week',
     });
     expect(r.status).toBe('ok');
-    expect(first(r).basis.some((b) => b.kind === 'answer' && b.field === 'timeSink')).toBe(true);
+    expect(first(r).basis).toContainEqual({ kind: 'answer', field: 'timeSink' });
   });
 
   it('a figure from a verified quote survives', () => {
@@ -134,11 +134,17 @@ describe('validateOpportunities', () => {
     expect(first(mixed).basis).toEqual([{ kind: 'stack', techId: 'zendesk', name: 'Zendesk' }]);
   });
 
-  it('usesAnswer without an answer rejected', () => {
-    const r = validateOpportunities(raw([opp({ quotes: [], usesAnswer: true })]), ctx);
+  it('a named answer that was not given is dropped; team size alone is a basis', () => {
+    const r = validateOpportunities(raw([opp({ quotes: [], answerFields: ['teamSize'] })]), ctx);
     expect(r.status).toBe('insufficient');
-    const withTeam = validateOpportunities(raw([opp({ quotes: [], usesAnswer: true })]), { ...ctx, teamSize: '11-50' });
+    const withTeam = validateOpportunities(raw([opp({ quotes: [], answerFields: ['teamSize'] })]), { ...ctx, teamSize: '11-50' });
     expect(first(withTeam).basis).toEqual([{ kind: 'answer', field: 'teamSize' }]);
+  });
+
+  it('unknown, invalid or legacy answer fields give no answer basis', () => {
+    const full = { ...ctx, timeSink: 'Chasing references', tools: 'Xero', teamSize: '11-50' as const };
+    const r = validateOpportunities(raw([opp({ quotes: [], answerFields: ['businessType', 'bogus', 5], usesAnswer: true })]), full);
+    expect(r.status).toBe('insufficient');
   });
 
   it('saas-enhancer with only 1 stack basis remapped; 2 kept', () => {
