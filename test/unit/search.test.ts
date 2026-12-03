@@ -1,6 +1,6 @@
 // Amendment 5 Phase 5: industry guess, research cache and result hygiene, and the SerpApi adapter
 // against hand-written fixtures (no live search).
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -379,6 +379,18 @@ describe('industryResearch', () => {
     const p3 = fakeProvider();
     const r3 = await research(p3.provider, { path });
     expect((await r3.forAudit('legal', { auditedDomain: 'a.example' })).cache).toBe('miss');
+  });
+
+  it('an unreadable cache path runs in memory only and never writes to it', async () => {
+    const path = mkdtempSync(join(tmpdir(), 'oa-search-'));
+    const logs: string[] = [];
+    const p = fakeProvider();
+    const r = await research(p.provider, { path, log: (_l, msg) => logs.push(msg) });
+    expect(logs).toContain('search cache unavailable: in memory only');
+    expect((await r.forAudit('legal', { auditedDomain: 'a.example' })).cache).toBe('miss');
+    await r.close();
+    expect(existsSync(`${path}.tmp`)).toBe(false);
+    expect(logs).not.toContain('search cache write failed');
   });
 
   it('the audited domain is removed per audit, not from the cache', async () => {

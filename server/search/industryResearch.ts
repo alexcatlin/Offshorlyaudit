@@ -318,6 +318,35 @@ const outcome = (industryId: IndustryId | null, cacheState: ResearchCache, entry
   sources: entry ? sourcesForAudit(entry.results, auditedDomain) : [],
 });
 
+const loadCache = async (
+  path: string,
+  createDir: boolean | undefined,
+  providerName: string,
+  now: () => number,
+  cache: Map<string, Entry>,
+  log: ResearchLog,
+): Promise<string | null> => {
+  try {
+    if (createDir) await mkdir(dirname(path), { recursive: true });
+    const text = await readFile(path, 'utf8');
+    const data = JSON.parse(text) as { v?: unknown; entries?: unknown };
+    if (data.v !== 1 || !Array.isArray(data.entries)) throw new Error('bad shape');
+    for (const e of data.entries) {
+      const parsed = parseEntry(e, providerName, now());
+      if (parsed) cache.set(parsed[0], parsed[1]);
+    }
+    log('info', 'search cache loaded', { entries: cache.size });
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code === 'ENOENT') log('info', 'search cache empty', {});
+    else if (code) {
+      log('error', 'search cache unavailable: in memory only', { error: code });
+      return null;
+    } else log('warn', 'search cache unreadable: ignored', {});
+  }
+  return path;
+};
+
 export const createIndustryResearch = async (opts: ResearchOptions): Promise<IndustryResearch> => {
   const provider = opts.provider;
   const now = opts.now ?? Date.now;
@@ -338,26 +367,7 @@ export const createIndustryResearch = async (opts: ResearchOptions): Promise<Ind
   let path = opts.path ?? null;
   let writes: Promise<void> = Promise.resolve();
 
-  if (path) {
-    try {
-      if (opts.createDir) await mkdir(dirname(path), { recursive: true });
-      const text = await readFile(path, 'utf8');
-      const data = JSON.parse(text) as { v?: unknown; entries?: unknown };
-      if (data.v !== 1 || !Array.isArray(data.entries)) throw new Error('bad shape');
-      for (const e of data.entries) {
-        const parsed = parseEntry(e, provider.name, now());
-        if (parsed) cache.set(parsed[0], parsed[1]);
-      }
-      log('info', 'search cache loaded', { entries: cache.size });
-    } catch (e) {
-      const code = (e as { code?: string }).code;
-      if (code === 'ENOENT') log('info', 'search cache empty', {});
-      else if (code) {
-        log('error', 'search cache unavailable: in memory only', { error: code });
-        path = null;
-      } else log('warn', 'search cache unreadable: ignored', {});
-    }
-  }
+  if (path) path = await loadCache(path, opts.createDir, provider.name, now, cache, log);
 
   const persist = () => {
     if (!path) return;
