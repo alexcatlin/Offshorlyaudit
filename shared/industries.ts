@@ -68,7 +68,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Accounting',
     phrase: 'accounting',
     aliases: ['accountants', 'accountancy practice', 'bookkeeping', 'tax advisers', 'payroll bureau'],
-    searchQueries: ['how UK accountancy practices use AI automation', 'AI tools for accountants bookkeeping case study UK'],
+    searchQueries: ['ICAEW AI accountancy practices', 'UK accountancy firm "uses AI to"'],
     patterns: [
       p('accounting.records-collection', 'Chasing and sorting client records', 'ai-automation',
         'Missing records are requested automatically, receipts and statements are read as they arrive, and each is filed against the right client before anyone starts the books.'),
@@ -89,7 +89,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Legal',
     phrase: 'legal',
     aliases: ['law firm', 'solicitors', 'barristers chambers', 'conveyancing', 'legal services'],
-    searchQueries: ['how UK law firms use AI automation', 'AI tools for solicitors case study UK'],
+    searchQueries: ['Law Society AI solicitors firms', 'UK law firm "uses AI to"'],
     patterns: [
       p('legal.intake', 'Triage of new enquiries', 'ai-automation',
         'Enquiries are read as they arrive, sorted by matter type and urgency, and passed to the right fee earner with the key facts summarised and conflict checks started.'),
@@ -110,7 +110,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Financial services',
     phrase: 'financial services',
     aliases: ['financial advisers', 'wealth management', 'mortgage brokers', 'lenders', 'fintech'],
-    searchQueries: ['how UK financial advisers and mortgage brokers use AI automation', 'AI in UK wealth management firms case study'],
+    searchQueries: ['FCA AI financial advisers mortgage brokers', 'UK mortgage broker "uses AI to"'],
     patterns: [
       p('financial-services.suitability-reports', 'Turning fact-finds into suitability reports', 'ai-agent-development',
         'Meeting notes and fact-find answers are pulled into a first-draft suitability report in the house style, for the adviser to review and sign off.'),
@@ -131,7 +131,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Insurance',
     phrase: 'insurance',
     aliases: ['insurance broker', 'underwriting agency', 'claims management', 'insurer', 'mga'],
-    searchQueries: ['how UK insurance brokers use AI automation', 'AI claims handling insurance broker case study UK'],
+    searchQueries: ['BIBA AI insurance brokers', 'UK insurance broker "uses AI to"'],
     patterns: [
       p('insurance.submissions', 'Reading broker submissions', 'ai-automation',
         'Submissions arriving by email are read, key risk details entered into the underwriting system, and incomplete ones sent back with a list of what is missing.'),
@@ -152,7 +152,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Property',
     phrase: 'property',
     aliases: ['estate agents', 'letting agents', 'property management', 'block management', 'surveyors'],
-    searchQueries: ['how UK estate and letting agents use AI automation', 'AI tools for property management firms UK case study'],
+    searchQueries: ['Propertymark AI estate letting agents', 'UK estate agent "uses AI to"'],
     patterns: [
       p('property.enquiry-qualifying', 'Qualifying property enquiries', 'ai-automation',
         'Portal and website enquiries are answered quickly, questions about budget and timing asked, and viewings booked, with serious applicants passed to a negotiator.'),
@@ -173,7 +173,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Recruitment',
     phrase: 'recruitment',
     aliases: ['recruitment agency', 'staffing', 'executive search', 'headhunters', 'talent acquisition'],
-    searchQueries: ['how UK recruitment agencies use AI automation', 'AI tools for recruiters case study UK'],
+    searchQueries: ['Recruitment and Employment Confederation AI recruiters', 'UK recruitment agency "uses AI to"'],
     patterns: [
       p('recruitment.cv-screening', 'Screening applications against the brief', 'ai-agent-development',
         'Applications are read against the role brief, strengths and gaps summarised, and a shortlist suggested for a consultant to review and decide.'),
@@ -194,7 +194,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Healthcare',
     phrase: 'healthcare',
     aliases: ['clinic', 'dental practice', 'physiotherapy', 'care provider', 'private healthcare'],
-    searchQueries: ['how UK private clinics and dental practices use AI automation', 'AI patient admin automation clinic case study UK'],
+    searchQueries: ['British Dental Association AI dental practices private clinics', 'UK private clinic "uses AI to"'],
     patterns: [
       p('healthcare.booking', 'Booking and appointment reminders', 'ai-automation',
         'Patients book, move and cancel by message or online, reminders go out automatically, and freed slots are offered to people on a waiting list.'),
@@ -215,7 +215,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Construction and trades',
     phrase: 'construction and trades',
     aliases: ['builders', 'contractors', 'electricians', 'plumbers', 'facilities management'],
-    searchQueries: ['how UK construction firms and trades use AI automation', 'AI quoting and scheduling for builders and contractors UK'],
+    searchQueries: ['Construction News AI contractors trades', 'UK building contractor "uses AI to"'],
     patterns: [
       p('construction-trades.quotes', 'Turning site visits into quotes', 'ai-automation',
         'Notes, photos and measurements from a site visit become a draft quote from the firm’s own price list, for the estimator to check before it is sent.'),
@@ -236,7 +236,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Manufacturing',
     phrase: 'manufacturing',
     aliases: ['manufacturer', 'engineering firm', 'factory', 'fabrication', 'production'],
-    searchQueries: ['how UK manufacturers use AI automation', 'AI in small manufacturing firms case study UK'],
+    searchQueries: ['Make UK AI manufacturers', 'UK manufacturer "uses AI to"'],
     patterns: [
       p('manufacturing.order-entry', 'Entering customer orders', 'ai-automation',
         'Orders arriving by email or as attachments are read and entered into the order system, with unusual quantities, prices or part numbers flagged for checking.'),
@@ -257,7 +257,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Logistics',
     phrase: 'logistics',
     aliases: ['freight forwarding', 'haulage', 'courier', 'warehousing', 'supply chain'],
-    searchQueries: ['how UK logistics and haulage firms use AI automation', 'AI freight forwarding automation case study UK'],
+    searchQueries: ['Logistics UK AI hauliers freight', 'Motor Transport AI hauliers freight forwarders'],
     patterns: [
       p('logistics.shipping-documents', 'Processing shipping documents', 'ai-automation',
         'Bills of lading, invoices and customs paperwork are read, key details extracted and checked against bookings, with discrepancies flagged before they cause delays.'),
@@ -278,7 +278,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Ecommerce and retail',
     phrase: 'ecommerce and retail',
     aliases: ['online shop', 'ecommerce', 'retailer', 'direct to consumer brand', 'marketplace seller'],
-    searchQueries: ['how UK online retailers use AI automation', 'AI customer service automation ecommerce case study UK'],
+    searchQueries: ['British Retail Consortium AI retailers', 'UK online retailer "uses AI to"'],
     patterns: [
       p('ecommerce-retail.customer-service', 'Handling customer service emails', 'ai-automation',
         'Questions about orders, returns and delivery are answered from order data and store policies, with refunds and complaints passed to a person.'),
@@ -299,7 +299,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Hospitality and travel',
     phrase: 'hospitality and travel',
     aliases: ['hotel', 'restaurant', 'travel agency', 'tour operator', 'events venue'],
-    searchQueries: ['how UK hotels and restaurants use AI automation', 'AI tools for travel and hospitality businesses case study UK'],
+    searchQueries: ['UKHospitality AI hotels restaurants', 'UK hotel group "uses AI to"'],
     patterns: [
       p('hospitality-travel.booking-enquiries', 'Handling booking enquiries', 'ai-automation',
         'Availability, prices and common questions are answered by message at any hour, with group and special requests passed to staff with the details captured.'),
@@ -320,7 +320,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Education and training',
     phrase: 'education and training',
     aliases: ['school', 'college', 'university', 'training provider', 'online courses'],
-    searchQueries: ['how UK training providers and colleges use AI automation', 'AI admin automation education case study UK'],
+    searchQueries: ['Jisc AI colleges training providers', 'UK college "uses AI to"'],
     patterns: [
       p('education-training.enquiries', 'Answering admissions and course enquiries', 'ai-automation',
         'Questions about courses, fees, dates and entry requirements are answered from approved information, with applicant details captured for the admissions team.'),
@@ -341,7 +341,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Agencies and consultancies',
     phrase: 'agencies and consultancies',
     aliases: ['marketing agency', 'digital agency', 'creative agency', 'pr agency', 'consultancy'],
-    searchQueries: ['how UK marketing agencies and consultancies use AI automation', 'AI tools for digital agencies case study UK'],
+    searchQueries: ['IPA AI advertising marketing agencies', 'UK marketing agency "uses AI to"'],
     patterns: [
       p('agencies.proposals', 'Turning briefs into proposals', 'ai-agent-development',
         'Client briefs and discovery notes are turned into a first-draft proposal or scope of work in the agency template, for the account lead to shape and price.'),
@@ -362,7 +362,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Software and SaaS',
     phrase: 'software and SaaS',
     aliases: ['software company', 'saas', 'app developer', 'tech startup', 'platform business'],
-    searchQueries: ['how UK SaaS companies use AI automation in support and operations', 'AI features added to SaaS products case study'],
+    searchQueries: ['techUK AI software companies', 'UK SaaS company "uses AI to"'],
     patterns: [
       p('software-saas.ticket-triage', 'Support ticket triage and first replies', 'ai-agent-development',
         'Tickets are classified, answered from documentation where possible, and routed with a summary when they need an engineer or account manager.'),
@@ -383,7 +383,7 @@ export const INDUSTRIES: Record<IndustryId, Industry> = {
     label: 'Charities and nonprofits',
     phrase: 'charities and nonprofits',
     aliases: ['charity', 'non-profit', 'foundation', 'social enterprise', 'membership organisation'],
-    searchQueries: ['how UK charities use AI automation', 'AI tools for charities and nonprofits case study UK'],
+    searchQueries: ['NCVO AI charities', 'UK charity "uses AI to"'],
     patterns: [
       p('nonprofit.grant-writing', 'Drafting grant applications and reports', 'ai-agent-development',
         'Funder requirements are read and draft applications or impact reports assembled from existing material, for staff to tailor and check.'),

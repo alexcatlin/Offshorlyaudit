@@ -44,6 +44,7 @@ export const SYSTEM_PROMPT = [
     '- Use them only if this business is in the industry they were searched for.',
     '- Cite them by id (S1, S2…). Never repeat figures from them.',
     '- Name a company or product from them only in an item that cites that result.',
+    '- When several results support the same point, cite a regulator, trade body, government or news result, not a company selling AI products or services. Cite a seller only when no other result supports it.',
   ].join('\n'),
 ].join('\n\n');
 

@@ -35,6 +35,7 @@ export const CLASSIFIER_EXCLUDED: ReadonlySet<string> = new Set(['property', 'le
 /** Classifier-only phrases that stand in for an excluded word (shop pages, not shop builders). */
 export const CLASSIFIER_EXTRA: Partial<Record<IndustryId, readonly string[]>> = {
   'ecommerce-retail': ['add to basket', 'add to cart', 'shop now'],
+  'construction-trades': ['plumbing', 'roofing', 'drainage', 'handyman', 'tradespeople', 'tradesmen'],
 };
 
 /** Lowercase words joined by single spaces, padded with a space at each end. */

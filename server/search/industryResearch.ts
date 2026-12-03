@@ -18,12 +18,14 @@
 //   real provider failure or the 20 s timeout is negatively cached, never the audit's 4 s wait.
 // - Diagnosis: every `industry_research` log line carries `status`, `ms` and, on failure, a
 //   `reason` code (http_<status>, timeout, network, bad_json, too_large, provider_error, error,
-//   no_results, daily_cap, wait_timeout): never a URL, key or response body. Statuses: ok, failed,
-//   capped, wait_timeout, paused (logged once when an account-wide pause is set). The last audit
+//   no_results, daily_cap, wait_timeout): never a URL, key or response body. ok and no_results
+//   lines also carry sellers (results dropped as sales pages). Statuses: ok, failed, capped,
+//   wait_timeout, paused (logged once when an account-wide pause is set). The last audit
 //   and refresh outcome per industry is kept in memory for the admin view (reset on restart).
 // - Hygiene: HTML, entities, control and bidi characters stripped; title ≤120, snippet ≤300; URL
 //   http(s), no userinfo, default port, hostname not an IP literal, ≤500 chars; host blocklist
-//   (social, video and pin sites, offshorly.com); one result per host; ≤8 kept. Per audit the
+//   (social, video and pin sites, offshorly.com); site home pages and seller pages (sellerReason)
+//   dropped; at most MAX_PER_HOST (2) per host, never the same page twice; ≤8 kept. Per audit the
 //   audited domain (and its sub- and parent domains) is dropped and the rest numbered S1…S8.
 // - We never fetch a result URL. The only host contacted is the provider's.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -38,7 +40,7 @@ import { SearchError } from './types.js';
 import type { SearchHit, SearchProvider } from './types.js';
 
 /** Bump when any industry's searchQueries change: old cache entries are then ignored. */
-export const QUERIES_VERSION = 1;
+export const QUERIES_VERSION = 2;
 /** Longest an audit waits for research before calling the model without it. */
 export const RESEARCH_WAIT_MS = 4_000;
 /**
@@ -46,8 +48,9 @@ export const RESEARCH_WAIT_MS = 4_000;
  * uncached Google searches often take more than 4 s, and a late answer must still fill the cache.
  */
 export const SEARCH_TIMEOUT_MS = 20_000;
-export const RESULTS_PER_QUERY = 6;
+export const RESULTS_PER_QUERY = 10;
 export const MAX_RESULTS = 8;
+export const MAX_PER_HOST = 2;
 /** Negative-cache TTL by consecutive failure count (1st, 2nd, 3rd and later). */
 export const NEGATIVE_TTLS_MS: readonly number[] = [30 * MINUTE, 2 * HOUR, 6 * HOUR];
 export const NEGATIVE_TTL_MS = NEGATIVE_TTLS_MS[0]!;
@@ -183,19 +186,95 @@ const sameOrSub = (host: string, domain: string): boolean => host === domain || 
 export const isBlockedHost = (domain: string): boolean =>
   BLOCKED_HOSTS.some((b) => sameOrSub(domain, b)) || domain.split('.').includes('pinterest');
 
-/** Cleaned, validated, one per host, at most MAX_RESULTS. */
-export const cleanHits = (hits: readonly SearchHit[]): CachedHit[] => {
+export const isHomePage = (url: string): boolean => new URL(url).pathname === '/';
+
+type SellerTest = RegExp | readonly [lead: RegExp, tail: RegExp];
+
+const VENDOR_NOUNS = /\b(?:tools|companies|agencies|software|platforms|apps|providers|consultants)\b/i;
+
+const SELLER_RULES: readonly { rule: 'vendor-list' | 'service-page' | 'pitch'; tests: readonly SellerTest[]; withSnippet: boolean }[] = [
+  {
+    rule: 'vendor-list',
+    tests: [
+      [/\b(?:best|top)\s+(?!practices?\b)/i, /\b(?:tools|software|platforms|apps)\b/i],
+      [/\bbest\s+(?!practices?\b)/i, /\bagencies\b/i],
+      [/\b(?:top|best)\s+\d+\b/i, VENDOR_NOUNS],
+      [/\b\d+\s+(?:best|top)\b/i, VENDOR_NOUNS],
+    ],
+    withSnippet: false,
+  },
+  {
+    rule: 'service-page',
+    tests: [
+      /\bai\s+automation\b/i,
+      /\bai[- ](?:led\s+)?(?:marketing|digital|advertising)\s+agenc(?:y|ies)\b/i,
+      /\b(?:ai|automation|development|consulting|consultancy)\s+(?:compan(?:y|ies)|agenc(?:y|ies)|services|solutions)\b/i,
+      /\b(?:ai|automation|development|consulting|consultancy)\s+(?:consultancy|consultants|partner)\b/i,
+    ],
+    withSnippet: false,
+  },
+  {
+    rule: 'pitch',
+    tests: [
+      /\bbook\s+a\s+(?:free\s+)?(?:call|demo|consultation)\b/i,
+      /\bfree\s+consultation\b/i,
+      /\bget\s+a\s+(?:free\s+)?quote\b/i,
+      /\bcontact\s+us\s+today\b/i,
+      /\bwe\s+help\s+(?:uk\s+)?(?:businesses|companies|firms)\b/i,
+      /\bour\s+ai\s+(?:services|solutions|experts|team)\b/i,
+    ],
+    withSnippet: true,
+  },
+];
+
+const sellerTestMatches = (test: SellerTest, text: string): boolean => {
+  if (test instanceof RegExp) return test.test(text);
+  const lead = test[0].exec(text);
+  return lead !== null && test[1].test(text.slice(lead.index + lead[0].length));
+};
+
+export const sellerReason = (title: string, snippet: string): 'vendor-list' | 'service-page' | 'pitch' | null => {
+  for (const { rule, tests, withSnippet } of SELLER_RULES) {
+    const text = withSnippet ? `${title} ${snippet}` : title;
+    if (tests.some((t) => sellerTestMatches(t, text))) return rule;
+  }
+  return null;
+};
+
+const pauseFor = (reason: string, ttl: number): number => {
+  if (reason === 'http_401' || reason === 'http_403') return AUTH_PAUSE_MS;
+  return reason === 'http_429' ? ttl : 0;
+};
+
+const pageKey = (url: string): string => url.replace(/^https?:\/\/(?:www\.)?/, '');
+
+/** Cleaned, validated, no home or seller pages, at most MAX_PER_HOST per host, no page twice, at most MAX_RESULTS. */
+export const cleanHits = (hits: readonly SearchHit[], onSeller?: (rule: string) => void): CachedHit[] => {
   const out: CachedHit[] = [];
-  const hosts = new Set<string>();
+  const hosts = new Map<string, number>();
   for (const h of hits) {
     if (out.length >= MAX_RESULTS) break;
     const u = safeResultUrl(h?.url);
-    if (!u || isBlockedHost(u.domain) || hosts.has(u.domain)) continue;
+    if (!u || isBlockedHost(u.domain) || isHomePage(u.url) || (hosts.get(u.domain) ?? 0) >= MAX_PER_HOST) continue;
+    if (out.some((o) => pageKey(o.url) === pageKey(u.url))) continue;
     const title = cleanResultText(h.title, TITLE_MAX);
     if (!title) continue;
-    hosts.add(u.domain);
-    out.push({ title, snippet: cleanResultText(h.snippet, SNIPPET_MAX), url: u.url, domain: u.domain });
+    const snippet = cleanResultText(h.snippet, SNIPPET_MAX);
+    const seller = sellerReason(title, snippet);
+    if (seller) {
+      onSeller?.(seller);
+      continue;
+    }
+    hosts.set(u.domain, (hosts.get(u.domain) ?? 0) + 1);
+    out.push({ title, snippet, url: u.url, domain: u.domain });
   }
+  return out;
+};
+
+export const mergeQueryHits = (lists: readonly SearchHit[][]): SearchHit[] => {
+  const out: SearchHit[] = [];
+  const longest = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < longest; i++) for (const l of lists) if (i < l.length) out.push(l[i]!);
   return out;
 };
 
@@ -231,6 +310,13 @@ export const reasonOf = (e: unknown): string => {
   if (!(e instanceof SearchError)) return 'error';
   return typeof e.reason === 'number' ? `http_${e.reason}` : e.reason;
 };
+
+const outcome = (industryId: IndustryId | null, cacheState: ResearchCache, entry: Entry | null, auditedDomain: string): IndustryResearchInput => ({
+  industryId,
+  cache: cacheState,
+  searchedAt: entry ? new Date(entry.fetchedAt).toISOString() : null,
+  sources: entry ? sourcesForAudit(entry.results, auditedDomain) : [],
+});
 
 export const createIndustryResearch = async (opts: ResearchOptions): Promise<IndustryResearch> => {
   const provider = opts.provider;
@@ -296,7 +382,7 @@ export const createIndustryResearch = async (opts: ResearchOptions): Promise<Ind
     const ttl = NEGATIVE_TTLS_MS[Math.min(streak - 1, NEGATIVE_TTLS_MS.length - 1)]!;
     negative.set(key, t + ttl);
     lastRefresh.set(industryId, { status: 'failed', reason, results: 0, ms, at: new Date(t).toISOString() });
-    const pauseMs = reason === 'http_401' || reason === 'http_403' ? AUTH_PAUSE_MS : reason === 'http_429' ? ttl : 0;
+    const pauseMs = pauseFor(reason, ttl);
     if (pauseMs && t + pauseMs > pausedUntil) {
       pausedUntil = t + pauseMs;
       log('warn', 'industry_research', { industryId, provider: provider.name, status: 'paused', reason, ms: 0 });
@@ -330,8 +416,9 @@ export const createIndustryResearch = async (opts: ResearchOptions): Promise<Ind
     const ok = settled.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []));
     const failed = settled.flatMap((s) => (s.status === 'rejected' ? [reasonOf(s.reason)] : []));
     const ms = Math.round(now() - started);
-    // First query's results first, then the second's.
-    const results = cleanHits(ok.flat());
+    // The two queries' results alternate, so both reach the kept set.
+    let sellers = 0;
+    const results = cleanHits(mergeQueryHits(ok), () => sellers++);
     if (!results.length && failed.length) {
       // Nothing usable and a query failed: the failure is the cause (all failed, or one failed and
       // the other came back empty). Backoff applies.
@@ -347,7 +434,7 @@ export const createIndustryResearch = async (opts: ResearchOptions): Promise<Ind
       negative.set(key, t + NO_RESULTS_TTL_MS);
       failStreak.delete(key);
       lastRefresh.set(industryId, { status: 'failed', reason: 'no_results', results: 0, ms, at: new Date(t).toISOString() });
-      log('warn', 'industry_research', { industryId, provider: provider.name, status: 'failed', reason: 'no_results', ms });
+      log('warn', 'industry_research', { industryId, provider: provider.name, status: 'failed', reason: 'no_results', sellers, ms });
       return null;
     }
     const entry: Entry = { industryId, fetchedAt: t, expiresAt: t + ttlMs, results };
@@ -361,18 +448,12 @@ export const createIndustryResearch = async (opts: ResearchOptions): Promise<Ind
       provider: provider.name,
       status: 'ok',
       results: results.length,
+      sellers,
       ...(failed.length ? { reasons: failed } : {}),
       ms,
     });
     return entry;
   };
-
-  const outcome = (industryId: IndustryId | null, cacheState: ResearchCache, entry: Entry | null, auditedDomain: string): IndustryResearchInput => ({
-    industryId,
-    cache: cacheState,
-    searchedAt: entry ? new Date(entry.fetchedAt).toISOString() : null,
-    sources: entry ? sourcesForAudit(entry.results, auditedDomain) : [],
-  });
 
   const waitFor = <T>(p: Promise<T>): Promise<T | 'timeout'> => {
     let timer: NodeJS.Timeout | undefined;

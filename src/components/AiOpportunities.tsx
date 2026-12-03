@@ -223,7 +223,7 @@ export const IndustryExamples = ({ examples, label, searchedAt }: { examples?: I
             <p class="oa-example__sources">
               <span class="oa-example__label">{A.examplesSource}</span>{' '}
               {e.sources.map((s, j) => (
-                <span key={s.domain}>
+                <span key={s.url}>
                   {j > 0 && '; '}
                   <SourceLink s={s} />
                 </span>
