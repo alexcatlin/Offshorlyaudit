@@ -31,7 +31,8 @@ const opp = (over: Record<string, unknown> = {}) => ({
 
 const raw = (opportunities: unknown[], extra: Record<string, unknown> = {}) => ({
   business: { summary: 'A Leeds letting agent serving private landlords.', customers: 'b2c' },
-  opportunities,
+  siteIdeas: opportunities.filter((o) => (o as { source?: unknown }).source !== 'industry'),
+  industryIdeas: opportunities.filter((o) => (o as { source?: unknown }).source === 'industry'),
   notWorthIt: 'Landlord relationship calls are best kept personal.',
   ...extra,
 });
@@ -137,8 +138,15 @@ describe('validateOpportunities', () => {
   it('a named answer that was not given is dropped; team size alone is a basis', () => {
     const r = validateOpportunities(raw([opp({ quotes: [], answerFields: ['teamSize'] })]), ctx);
     expect(r.status).toBe('insufficient');
-    const withTeam = validateOpportunities(raw([opp({ quotes: [], answerFields: ['teamSize'] })]), { ...ctx, teamSize: '11-50' });
+    const withTeam = validateOpportunities(raw([opp({ quotes: [], answerFields: ['teamSize'], serviceId: 'dedicated-ai-teams' })]), { ...ctx, teamSize: '11-50' });
     expect(first(withTeam).basis).toEqual([{ kind: 'answer', field: 'teamSize' }]);
+  });
+
+  it('a teamSize answer basis only stays on a dedicated-ai-teams idea', () => {
+    const t = { ...ctx, teamSize: '11-50' as const };
+    const other = first(validateOpportunities(raw([opp({ answerFields: ['teamSize'] })]), t));
+    expect(other.basis.some((b) => b.kind === 'answer')).toBe(false);
+    expect(other.basis.some((b) => b.kind === 'quote')).toBe(true);
   });
 
   it('unknown, invalid or legacy answer fields give no answer basis', () => {
@@ -179,9 +187,9 @@ describe('validateOpportunities', () => {
     const words = (s: string) => s.split(/\s+/).length;
     expect(words(o.title)).toBeLessThanOrEqual(8);
     expect(words(o.process)).toBe(40);
-    expect(words(o.aiApproach)).toBeLessThanOrEqual(40);
-    expect(words(o.measureFirst)).toBeLessThanOrEqual(20);
-    expect(words(o.firstStep!)).toBe(25);
+    expect(words(o.aiApproach)).toBeLessThanOrEqual(55);
+    expect(words(o.measureFirst)).toBeLessThanOrEqual(30);
+    expect(words(o.firstStep!)).toBe(35);
     expect(o.efficiency).toBe('time-per-task');
     expect(o.confidence).toBe('worth-checking');
     expect(r.ai!.business.customers).toBe('unclear');
@@ -206,12 +214,59 @@ describe('validateOpportunities', () => {
   it('firstStep is kept when clean; missing, banned, figure or brand-promise text falls back and the idea stays', () => {
     const step = (firstStep: unknown) => first(validateOpportunities(raw([opp({ title: 'Kept idea', firstStep })]), ctx));
     expect(step('Gather recent referencing emails into one folder.').firstStep).toBe('Gather recent referencing emails into one folder.');
+    const live = 'Gather ten recent quote requests with the prices sent, and check whether the rate sheets are laid out consistently.';
+    expect(step(live).firstStep).toBe(live);
+    const london = 'List the steps from consultation booking to teacher assigned and note where staff wait or chase.';
+    expect(step(london).firstStep).toBe(london);
+    for (const good of [
+      'Schedule staff for each consultation and note the gaps.',
+      'Book a new patient consultation slot for each enquiry.',
+      'Arrange a client consultation template that captures the facts needed for each matter.',
+      'Ask the team which quotes took longest.',
+      'Ask the agency which forms are missing.',
+      "Ask the team to list last month's jobs. Note the agency costs for each.",
+      'Compare what each supplier charges and the cost per order.',
+      'Collect the agency invoices and the cost per placement.',
+      'List the specialists each patient saw and what each visit cost.',
+      'List the costs a landlord asks the agency about most often.',
+      'Gather the last month of holiday quotes the agency sent and note the time each took.',
+      'Collect ten recent quotes sent to developers and note which details were missing.',
+      'List each email a supplier sends about price changes.',
+      'Note each request the agency gets about costs.',
+    ]) {
+      expect(step(good).firstStep, good).toBe(good);
+    }
     expect(step(undefined).firstStep).toBe(FIRST_STEP_FALLBACK);
-    for (const bad of ['Patch the insecure form first.', 'Track 12 hours of work', 'Book a free proof of concept', 'Ask for a fixed-price quote', 'Ask a developer for a price.', 'Review your pricing page.', 'Book a free consultation to plan this.', 'Offshorly can map this work with you.']) {
+    for (const bad of ['Patch the insecure form first.', 'Track 12 hours of work', 'Book a free proof of concept', 'Ask for a fixed-price quote', 'Ask a developer for a price.', 'Review your pricing page.', 'Ask an AI developer for a price.', 'Ask your web developer for a price on this.', 'Get a price from a developer.', 'Request prices from two agencies.', 'Get a quote from an automation agency.', 'Ask two agencies for prices.', 'Ask local agencies for a price.', 'Ask an agency for a quote.', 'Get pricing from an AI agency.', 'Request a consultation with an AI specialist.', 'Request an AI consultation first.', 'Book an initial consultation with an AI firm.', 'Schedule a free AI consultation.', 'Contact a vendor for pricing.', 'Email developers for a quote.', 'Phone a supplier and ask the price.', 'Ask three agencies to quote for this.', 'Ask a specialist what it would cost.', 'Book a free consultation to plan this.', 'Ask for a quote before you start.', 'List the work, then ask an agency for a quote.', 'Write down the steps and ask two agencies for prices.', 'Speak to an agency about pricing.', 'Talk to a developer about the cost.', 'Reach out to an AI agency for a quote.', 'Offshorly can map this work with you.']) {
       const o = step(bad);
       expect(o.firstStep, bad).toBe(FIRST_STEP_FALLBACK);
       expect(o.title).toBe('Kept idea');
     }
+  });
+
+  it('a 30-word firstStep and a 50-word aiApproach come through uncut', () => {
+    const words = (n: number) => `${Array.from({ length: n - 1 }, (_, i) => `word${String.fromCharCode(97 + (i % 26))}`).join(' ')} end.`;
+    const r = validateOpportunities(raw([opp({ firstStep: words(30), aiApproach: words(50) })]), ctx);
+    expect(first(r).firstStep).toBe(words(30));
+    expect(first(r).aiApproach).toBe(words(50));
+  });
+
+  it('label quotes before a real sentence do not use up the quote cap', () => {
+    const labels = ['Find Out What Level You Are', 'Upload Your Bank Statements Here Today'];
+    const pages = [{ url: 'https://acme.example/', label: 'Homepage', title: '', description: '', text: [...labels, QUOTE].join('\n') }];
+    const r = validateOpportunities(raw([opp({ quotes: [...labels, QUOTE] })]), { stack: STACK, pages });
+    expect(first(r).basis[0]).toMatchObject({ kind: 'quote' });
+  });
+
+  it('label quotes are not evidence; a real sentence quote is', () => {
+    const labels = ['What are you getting in touch with us about?', 'Find Out What Level You Are', 'Connect your bank', 'Import Operations Coordinator (Chelmsford, Essex)'];
+    const labelCtx: ValidateContext = {
+      stack: STACK,
+      pages: [{ url: 'https://acme.example/', label: 'Homepage', title: '', description: '', text: labels.join('\n') }],
+    };
+    const r = validateOpportunities(raw([opp({ quotes: labels })]), labelCtx);
+    expect(r.ai?.opportunities ?? []).toHaveLength(0);
+    expect(first(validateOpportunities(raw([opp()]), ctx)).basis[0]).toMatchObject({ kind: 'quote' });
   });
 
   it('notWorthIt fallback when missing, empty or carrying a figure', () => {
@@ -352,5 +407,11 @@ describe('text hygiene', async () => {
   });
   it('caps words with an ellipsis', () => {
     expect(capWords('one two three four', 2)).toBe('one two…');
+  });
+  it('ends at the last full sentence when one ends past half the cap', () => {
+    expect(capWords('First part here. Then a long tail that runs on', 6)).toBe('First part here.');
+    expect(capWords('Clients expect replies within one working day and quotes within 2.5 days for every job', 14)).toBe('Clients expect replies within one working day and quotes within 2.5 days for every…');
+    expect(capWords('Replies are quick for common cases, e.g. a booking change or a simple question here', 12)).toBe('Replies are quick for common cases, e.g. a booking change or a…');
+    expect(capWords('Hi. Then a long tail that runs on and on', 6)).toBe('Hi. Then a long tail that…');
   });
 });

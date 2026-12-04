@@ -25,7 +25,7 @@ export interface OpportunitiesDeps {
 }
 
 const acceptOpportunities = (data: Record<string, unknown>): boolean =>
-  Array.isArray(data.opportunities) && typeof data.business === 'object' && data.business !== null;
+  Array.isArray(data.siteIdeas) && Array.isArray(data.industryIdeas) && typeof data.business === 'object' && data.business !== null;
 
 /** The validation context for an input: the fields validate.ts checks against. */
 export const validateContextFor = (input: OpportunitiesInput) => ({

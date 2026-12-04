@@ -21,6 +21,15 @@ describe('pickPages', () => {
     expect(scoreLink({ url: new URL('https://site.test/x'), text: 'A very long link text about our services' }, type('Services'))).toBeCloseTo(-0.1);
   });
 
+  it('About matches whole words: team and about pages yes, "Milk Frothers & Steamers" no', () => {
+    const about = (path: string, text: string) => scoreLink({ url: new URL(`https://site.test${path}`), text }, type('About'));
+    expect(about('/collections/milk-frothers-steamers', 'Milk Frothers & Steamers')).toBeLessThanOrEqual(0);
+    expect(about('/aboutus', 'Who we are')).toBeGreaterThan(0);
+    expect(about('/about_us', 'Company')).toBeGreaterThan(0);
+    expect(about('/meet-the-team', '')).toBeGreaterThan(0);
+    expect(about('/about-us', 'About us')).toBeGreaterThan(0);
+  });
+
   it('picks by type in priority order Services > About > Careers > Case studies > Pricing > Contact, max 4', () => {
     const picked = pickPages(
       [L('/contact', 'Contact'), L('/pricing', 'Pricing'), L('/case-studies', 'Case studies'), L('/careers', 'Careers'), L('/about', 'About'), L('/services', 'Services')],

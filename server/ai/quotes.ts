@@ -28,7 +28,7 @@ export const verifyQuotes = (quotes: unknown, pages: readonly FetchedPage[], max
     const text = typeof raw === 'string' ? raw : typeof q === 'string' ? q : '';
     const quote = text.trim().replace(/^["'“‘.\s]+|["'”’.\s]+$/g, '');
     const needle = normaliseForMatch(quote);
-    if (needle.length < MIN_QUOTE_CHARS) continue;
+    if (needle.length < MIN_QUOTE_CHARS || needle.includes('[email protected]')) continue;
     const index = searchable.findIndex((pageText) => pageText.includes(needle));
     const page = pages[index];
     if (index === -1 || !page) continue; // not on the site: drop it

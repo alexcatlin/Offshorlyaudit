@@ -49,7 +49,8 @@ const industry = (over: Record<string, unknown> = {}) => ({
 
 const raw = (opportunities: unknown[], business: Record<string, unknown> = {}) => ({
   business: { summary: 'A Leeds letting agent serving private landlords.', customers: 'b2c', industryId: 'property', industryLabel: '', ...business },
-  opportunities,
+  siteIdeas: opportunities.filter((o) => (o as { source?: unknown }).source !== 'industry'),
+  industryIdeas: opportunities.filter((o) => (o as { source?: unknown }).source === 'industry'),
   notWorthIt: 'Landlord relationship calls are best kept personal.',
 });
 
@@ -59,6 +60,8 @@ describe('unknownProperNouns', () => {
   it('skips sentence starts and short all-caps acronyms', () => {
     expect(unknownProperNouns('Agents often use AI and a CRM. Teams chase CVs by email.', [])).toEqual([]);
     expect(unknownProperNouns('Firms often move the work into Salesforce.', [])).toEqual(['Salesforce']);
+    expect(unknownProperNouns('Put availability into one Google Sheet per project.', ['Google Sheets, Slack'])).toEqual([]);
+    expect(unknownProperNouns('Put availability into one Airtable base per project.', ['Google Sheets, Slack'])).toEqual(['Airtable']);
     expect(unknownProperNouns('Firms use ACMECORP for this.', [])).toEqual(['ACMECORP']);
     expect(unknownProperNouns('Done.\nZendesk handles it.', [])).toEqual([]);
   });
@@ -133,8 +136,31 @@ describe('adoption claims and email redaction', () => {
       'surveys suggest a pattern',
       'according to a recent study',
       'Research found the same',
+      'Property descriptions are one of the most common uses of AI among estate agents',
+      'Agencies commonly use AI to rank applications against a brief',
+      'Document review is widely seen as an area where AI can help',
+      'One UK source says accountants are mainly using AI for routine, high-volume work',
+      'Practices usually follow set anti-money-laundering checklists, and many use document-check tools to speed them up',
+      'FCA research reported in 2026 shows growing interest in AI across advice firms',
+      'The Charity Digital Skills Report found small charities are less likely to use AI',
+      'Small charities are using or planning to use AI less often than large charities, according to the Charity Digital Skills Report cited by NCVO.',
+      'A national centre has been set up to help colleges and universities adopt AI solutions, showing education providers are actively exploring this kind of work.',
+      'UKHospitality describes guests being helped to turn survey responses into polished, personalised reviews, showing hospitality venues using this kind of support around guest feedback.',
+      'A national centre helps colleges adopt AI solutions for routine admin.',
+      'Education providers commonly look at AI for first-draft feedback on written work, with the teacher reviewing before it reaches the student.',
     ]) {
       expect(hasAdoptionClaim(t), t).toBe(true);
+    }
+    for (const t of [
+      'Practices commonly send scheduled reminders',
+      'Firms commonly keep a library of approved answers',
+      'Firms with many practice areas often route enquiries by hand',
+      'Staff report each fault in the intake form to a manager',
+      'A freelance bookkeeper is described using AI to draft monthly client reports, showing routine reporting work being drafted rather than written from scratch.',
+      "Great Ormond Street Hospital, a children's hospital charity, uses AI to make better use of data it already collects routinely.",
+      'Arden University is using AI to support the learning and teaching of its students.',
+    ]) {
+      expect(hasAdoptionClaim(t), t).toBe(false);
     }
     for (const t of [
       'This is the most time-consuming step',
@@ -268,7 +294,7 @@ describe('industry ideas (validate)', () => {
   it('answer basis follows the named fields, in fixed order, only when answered', () => {
     const all = { timeSink: 'quotes', tools: 'Xero', teamSize: '11-50' } as const;
     const one = (answerFields: string[], c: Partial<ValidateContext> = all) =>
-      validateOpportunities(raw([site({ quotes: [], techIds: [], answerFields })]), { ...ctx, ...c }).ai?.opportunities[0]?.basis;
+      validateOpportunities(raw([site({ quotes: [], techIds: [], answerFields, serviceId: 'dedicated-ai-teams' })]), { ...ctx, ...c }).ai?.opportunities[0]?.basis;
     expect(one(['tools'])).toEqual([{ kind: 'answer', field: 'tools' }]);
     expect(one(['teamSize', 'timeSink'])).toEqual([
       { kind: 'answer', field: 'timeSink' },
@@ -429,7 +455,7 @@ describe('opportunities prompt (Amendment 4)', () => {
   it('schema: industry fields, source enum, patternId, industryContext; no consultation in the service enum', () => {
     const s = OPPORTUNITIES_SCHEMA as { properties: Record<string, any> };
     expect(s.properties.business.required).toEqual(['summary', 'customers', 'industryId', 'industryLabel']);
-    const item = s.properties.opportunities.items;
+    const item = s.properties.siteIdeas.items;
     expect(item.properties.source.enum).toEqual(['site', 'industry']);
     expect(item.properties.patternId.anyOf).toEqual([{ type: 'string' }, { type: 'null' }]);
     expect(item.required).toContain('industryContext');
@@ -438,8 +464,8 @@ describe('opportunities prompt (Amendment 4)', () => {
     expect(item.required).toContain('answerFields');
     expect(item.required).not.toContain('usesAnswer');
     expect(item.properties.serviceId.enum).not.toContain('free-ai-consultation');
-    expect(s.properties.opportunities.description).toBe(
-      '3 to 6 items when the evidence supports them: up to 4 site ideas, strongest first, then 1-2 industry ideas. Never pad with weak ideas.',
-    );
+    expect(s.properties.siteIdeas.description).toContain('Aim for 3-4');
+    expect(s.properties.industryIdeas.description).toBe('1-2 industry ideas, always at least 1.');
+    expect(OPPORTUNITIES_SCHEMA.required).toEqual(expect.arrayContaining(['siteIdeas', 'industryIdeas']));
   });
 });

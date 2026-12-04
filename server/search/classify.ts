@@ -2,9 +2,10 @@
 // didn't pick an industry. Whole-word hits of each industry's label and aliases (minus
 // CLASSIFIER_EXCLUDED, plus CLASSIFIER_EXTRA) in the homepage title, meta description and first
 // 3,000 text characters, plus inner page titles. The top industry wins only when at least 2
-// DIFFERENT phrases hit, it has at least 2 hits, and strictly more hits than the runner-up;
-// otherwise null (no search). A wrong guess is caught later: validation drops all grounding when
-// the model's resolved industry differs.
+// DIFFERENT phrases hit, it has at least 2 hits, and strictly more hits than the runner-up (only
+// industries with at least 2 different phrases count as runner-up); otherwise null (no search).
+// A wrong guess is caught later: validation drops all grounding when the model's resolved
+// industry differs.
 //
 // Linear and bounded: every field is capped before use (see CLASSIFY_*_CHARS), the text is
 // normalised once to lowercase words separated by single spaces, then each fixed phrase is
@@ -32,10 +33,13 @@ export const CLASSIFY_MIN_PHRASES = 2;
  */
 export const CLASSIFIER_EXCLUDED: ReadonlySet<string> = new Set(['property', 'legal', 'production', 'foundation', 'school', 'ecommerce']);
 
-/** Classifier-only phrases: stand-ins for excluded words (shop pages, not shop builders) and trade words that are not aliases. */
+/** Classifier-only phrases: stand-ins for excluded words, plurals and trade words that are not aliases. */
 export const CLASSIFIER_EXTRA: Partial<Record<IndustryId, readonly string[]>> = {
   'ecommerce-retail': ['add to basket', 'add to cart', 'shop now'],
   'construction-trades': ['plumbing', 'roofing', 'drainage', 'handyman', 'tradespeople', 'tradesmen'],
+  'hospitality-travel': ['restaurants', 'hotels', 'private dining', 'book a table'],
+  'education-training': ['language school', 'language courses', 'english courses'],
+  nonprofit: ['volunteer', 'volunteers', 'charities', 'donate'],
 };
 
 /** Lowercase words joined by single spaces, padded with a space at each end. */
@@ -81,13 +85,13 @@ export const industryMatches = (pages: readonly FetchedPage[]): Map<IndustryId, 
   const out = new Map<IndustryId, IndustryMatch>();
   for (const [id, phrases] of PHRASES) {
     let hits = 0;
-    let distinct = 0;
+    const distinct = new Set<string>();
     for (const ph of phrases) {
       const n = count(hay, ph);
       hits += n;
-      if (n) distinct++;
+      if (n) distinct.add(ph.trim().replace(/ies$/, 'y').replace(/s$/, ''));
     }
-    if (hits) out.set(id, { hits, phrases: distinct });
+    if (hits) out.set(id, { hits, phrases: distinct.size });
   }
   return out;
 };
@@ -102,6 +106,7 @@ export const guessIndustry = (pages: readonly FetchedPage[]): IndustryId | null 
   let top = 0;
   let second = 0;
   for (const [id, m] of industryMatches(pages)) {
+    if (m.phrases < CLASSIFY_MIN_PHRASES) continue;
     if (m.hits > top) {
       second = top;
       top = m.hits;

@@ -96,7 +96,7 @@ export const fixtureOpportunities = (input: OpportunitiesInput): OpportunitiesRe
   // the searched industry differs from this one, as it would for the model).
   const firstSource = input.research?.sources[0]?.id ?? null;
 
-  const opportunities = [
+  const siteIdeas = [
     {
       title: '[Sample] Faster handling of incoming enquiries',
       source: 'site',
@@ -133,6 +133,9 @@ export const fixtureOpportunities = (input: OpportunitiesInput): OpportunitiesRe
       proofId: null,
       sourceIds: [],
     },
+  ];
+
+  const industryIdeas = [
     ...(pattern
       ? [
           {
@@ -164,7 +167,8 @@ export const fixtureOpportunities = (input: OpportunitiesInput): OpportunitiesRe
       industryId,
       industryLabel: input.industry ? INDUSTRIES[input.industry].label : '[Sample] general business',
     },
-    opportunities,
+    siteIdeas,
+    industryIdeas,
     industryExamples: firstSource
       ? [{ text: '[Sample] one business in this industry describes using an assistant to sort incoming requests before a person replies.', sourceIds: [firstSource] }]
       : [],

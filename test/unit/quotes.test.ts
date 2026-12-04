@@ -21,6 +21,12 @@ describe('verifyQuotes', () => {
     expect(out[0]?.pageLabel).toBe('Homepage');
   });
 
+  it('drops the Cloudflare email placeholder', () => {
+    const text = 'Contact us at [email protected] and let us know your needs';
+    const page: FetchedPage = { url: 'https://c.example/', label: 'Contact', title: '', description: '', text };
+    expect(verifyQuotes([text], [page])).toEqual([]);
+  });
+
   it('drops an invented quote', () => {
     expect(verifyQuotes(['We are the market leader in Europe'], pages)).toEqual([]);
   });

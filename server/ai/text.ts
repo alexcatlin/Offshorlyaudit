@@ -103,11 +103,26 @@ export const stripUrlsAndHtml = (text: string): string =>
     .replace(/\(\s*\)/g, '')
     .trim();
 
-/** Cap to `max` words; adds an ellipsis when cut. */
+const ABBREVIATIONS = ['e.g', 'i.e', 'etc'];
+
+const sentenceEnd = (text: string): number => {
+  for (let i = text.length - 1; i >= 0; i--) {
+    if (!'.!?'.includes(text.charAt(i)) || (i + 1 < text.length && text.charAt(i + 1) !== ' ')) continue;
+    if (text.charAt(i) !== '.' || !ABBREVIATIONS.some((a) => text.slice(0, i).toLowerCase().endsWith(a))) return i;
+  }
+  return -1;
+};
+
+/** Cap to max words; ends at the last full sentence when one ends past half the cap, else adds an ellipsis. */
 export const capWords = (text: string, max: number): string => {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length <= max) return words.join(' ');
-  return `${words.slice(0, max).join(' ').replace(/[\s,;:.–—-]+$/, '')}…`;
+  const kept = words.slice(0, max).join(' ');
+  const end = sentenceEnd(kept);
+  if (end >= kept.length / 2) return kept.slice(0, end + 1);
+  let cut = kept.length;
+  while (cut > 0 && ' ,;:.–—-'.includes(kept.charAt(cut - 1))) cut--;
+  return `${kept.slice(0, cut)}…`;
 };
 
 /** Cap to `max` characters at a word boundary; adds an ellipsis when cut. */
@@ -158,6 +173,7 @@ const FILLER = (n: number): string => String.raw`(?:[\p{L}\p{N}]+\s+){0,${n}}`;
  * leading, top) count only before a firm noun, so "the most time-consuming step" and "leading to
  * delays" pass; competitors/rivals count only in claim shapes ("your competitors", "rivals
  * already…"). Linear: literal prefixes with bounded repetition.
+ * Also blanks AI-adoption claims (commonly/widely/mainly using AI, most common uses of AI, many use, growing interest, adopt AI, according to … report, showing … using).
  */
 export const ADOPTION_CLAIM = new RegExp(
   [
@@ -169,9 +185,17 @@ export const ADOPTION_CLAIM = new RegExp(
     String.raw`\b(?:your|their|many|most|some|other|local)\s+(?:[\p{L}]+\s+)?(?:competitors|rivals)\b`,
     String.raw`\b(?:competitors|rivals)\s+(?:are|already|use|now|have|often|increasingly|tend|typically|all)\b`,
     String.raw`(?<!\bcase\s)\bstudies\b`,
-    String.raw`\bresearch\s+(?:shows|suggests|found|finds)\b`,
+    String.raw`\bresearch\s+(?:shows|suggests|found|finds|reported|reports|published)\b`,
+    String.raw`\breports?\s+(?:found|finds|shows|says)\b`,
+    String.raw`\bmost\s+common\s+uses?\s+of\s+(?:ai|automation)\b`,
+    String.raw`\b(?:commonly|widely|increasingly|mainly|already|now)\s+(?:use|uses|using|adopt|adopting|adopted|look(?:ing)?\s+at|turn(?:ing)?\s+to|explor(?:e|es|ing)|try|trying)\s+(?:ai|automation|artificial\s+intelligence)\b`,
+    String.raw`\badopt(?:s|ed|ing)?\s+ai\b`,
+    String.raw`\bshowing\s+(?:that\s+)?(?:[\p{L}-]+\s+){0,3}(?:are\s+|is\s+)?(?:actively\s+)?(?:using|exploring|adopting)\b`,
+    String.raw`\bwidely\s+(?:seen|used|adopted|regarded)\b`,
+    String.raw`\bmany\s+(?:now\s+|also\s+|already\s+)?(?:use|adopt)\b`,
+    String.raw`\bgrowing\s+(?:interest|use|adoption|uptake)\b`,
     String.raw`\bsurveys?\s+(?:show|shows|suggest|suggests|found|finds|find)\b`,
-    String.raw`\baccording\s+to\s+(?:a\s+|the\s+|one\s+)?(?:recent\s+)?(?:survey|study|research|report)\b`,
+    String.raw`\baccording\s+to\s+(?:[\p{L}'-]+\s+){0,5}(?:survey|study|research|report)\b`,
     String.raw`\bon\s+average\b`,
     String.raw`\bindustry\s+average\b`,
   ].join('|'),
@@ -255,7 +279,7 @@ export const unknownProperNouns = (text: string, sources: readonly string[]): st
   let known: Set<string> | null = null;
   const isKnown = (w: string): boolean => {
     known ??= sourceWords(sources);
-    return known.has(w) || COMMON_CAPITALISED.has(w);
+    return known.has(w) || known.has(`${w}s`) || (w.endsWith('s') && known.has(w.slice(0, -1))) || COMMON_CAPITALISED.has(w);
   };
   const words: { word: string; start: number; end: number }[] = [];
   for (const m of text.matchAll(WORD)) {

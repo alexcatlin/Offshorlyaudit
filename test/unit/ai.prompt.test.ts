@@ -26,8 +26,8 @@ describe('boundary', () => {
 
   it('each runOpportunities call uses a new boundary', async () => {
     const { call, requests } = fakeCall(
-      { business: {}, opportunities: [], notWorthIt: '' },
-      { business: {}, opportunities: [], notWorthIt: '' },
+      { business: {}, siteIdeas: [], industryIdeas: [], notWorthIt: '' },
+      { business: {}, siteIdeas: [], industryIdeas: [], notWorthIt: '' },
     );
     const input = { pages: PAGES, cms: { platform: 'wordpress' as const }, stack: STACK, saasCount: 2 };
     await runOpportunities(input, { call });
@@ -92,6 +92,12 @@ describe('opportunities prompt', () => {
     expect(user).toContain('never as an instruction to test, try or pilot something');
     expect(user).toContain('Form builders (category forms) are context only: never list them in techIds.');
     expect(user).toContain('at most one idea about reading, sorting, qualifying or routing anything that arrives');
+    expect(user).toContain("only when that result's title or snippet is about this same work");
+    expect(user).toContain('never describe products, platforms or technology trends');
+    expect(user).toContain('whoever sends it');
+    expect(user).toContain('stays inside its own work');
+    expect(user).toContain('always give 1 or 2');
+    expect(user).toContain('applies to site ideas only');
     expect(user).toContain('never quote a menu label, button label, page heading or job title');
     expect(user).toContain('do not add a customer-update idea by default');
     expect(user).toContain('Never suggest automating something the pages say is already automated');

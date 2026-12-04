@@ -36,19 +36,21 @@ describe('fixture opportunities', () => {
 
   it('passes the validator unchanged (idempotent re-validation keeps every item)', () => {
     const r = fixtureOpportunities(input);
+    const ideas = r.ai!.opportunities.map((o) => ({
+      ...o,
+      quotes: o.basis.filter((b) => b.kind === 'quote').map((b) => (b.kind === 'quote' ? b.quote : '')),
+      techIds: o.basis.filter((b) => b.kind === 'stack').map((b) => (b.kind === 'stack' ? b.techId : '')),
+      patternId: o.basis.find((b) => b.kind === 'industry')?.patternId ?? null,
+      answerFields: [],
+      serviceId: o.service.id,
+      proofId: o.proof?.id ?? null,
+    }));
     const again = validateOpportunities(
       {
         business: { ...r.ai!.business, industryId: r.ai!.industry?.id, industryLabel: r.ai!.industry?.label },
         notWorthIt: r.ai!.notWorthIt,
-        opportunities: r.ai!.opportunities.map((o) => ({
-          ...o,
-          quotes: o.basis.filter((b) => b.kind === 'quote').map((b) => (b.kind === 'quote' ? b.quote : '')),
-          techIds: o.basis.filter((b) => b.kind === 'stack').map((b) => (b.kind === 'stack' ? b.techId : '')),
-          patternId: o.basis.find((b) => b.kind === 'industry')?.patternId ?? null,
-          answerFields: [],
-          serviceId: o.service.id,
-          proofId: o.proof?.id ?? null,
-        })),
+        siteIdeas: ideas.filter((o) => o.source === 'site'),
+        industryIdeas: ideas.filter((o) => o.source === 'industry'),
       },
       { pages: PAGES, stack: STACK },
     );

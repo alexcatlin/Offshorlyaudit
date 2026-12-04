@@ -24,7 +24,7 @@
 //   and refresh outcome per industry is kept in memory for the admin view (reset on restart).
 // - Hygiene: HTML, entities, control and bidi characters stripped; title ≤120, snippet ≤300; URL
 //   http(s), no userinfo, default port, hostname not an IP literal, ≤500 chars; host blocklist
-//   (social, video and pin sites, offshorly.com); site home pages and seller pages (sellerReason)
+//   (social, video and pin sites, offshorly.com); site home pages and seller pages (sellerReason, SELLER_HOSTS and seller host names)
 //   dropped; at most MAX_PER_HOST (2) per host, never the same page twice; ≤8 kept. Per audit the
 //   audited domain (and its sub- and parent domains) is dropped and the rest numbered S1…S8.
 // - We never fetch a result URL. The only host contacted is the provider's.
@@ -82,6 +82,9 @@ export const BLOCKED_HOSTS: readonly string[] = [
   'quora.com',
   'offshorly.com',
 ];
+
+// ponytail: known-seller list plus host-name heuristic; sellers on neutral domains still pass. Upgrade: seller check on fetched page text.
+export const SELLER_HOSTS: readonly string[] = ['spinelegal.co.uk', 'boldit.co.uk', 'herohunt.ai', 'executiveforceai.com', 'staxxsolutions.co.uk', 'avenhospitality.com', 'cloudbeds.com', 'phoenixs.co.uk'];
 
 export type ResearchLog = (level: 'info' | 'warn' | 'error', msg: string, extra?: Record<string, unknown>) => void;
 
@@ -186,6 +189,9 @@ const sameOrSub = (host: string, domain: string): boolean => host === domain || 
 export const isBlockedHost = (domain: string): boolean =>
   BLOCKED_HOSTS.some((b) => sameOrSub(domain, b)) || domain.split('.').includes('pinterest');
 
+export const isSellerHost = (domain: string): boolean =>
+  SELLER_HOSTS.some((s) => sameOrSub(domain, s)) || domain.endsWith('.ai') || domain.split('.').some((l) => /solutions|automation/.test(l));
+
 export const isHomePage = (url: string): boolean => new URL(url).pathname === '/';
 
 type SellerTest = RegExp | readonly [lead: RegExp, tail: RegExp];
@@ -255,7 +261,12 @@ export const cleanHits = (hits: readonly SearchHit[], onSeller?: (rule: string) 
   for (const h of hits) {
     if (out.length >= MAX_RESULTS) break;
     const u = safeResultUrl(h?.url);
-    if (!u || isBlockedHost(u.domain) || isHomePage(u.url) || (hosts.get(u.domain) ?? 0) >= MAX_PER_HOST) continue;
+    if (!u || isBlockedHost(u.domain)) continue;
+    if (isSellerHost(u.domain)) {
+      onSeller?.('seller-host');
+      continue;
+    }
+    if (isHomePage(u.url) || (hosts.get(u.domain) ?? 0) >= MAX_PER_HOST) continue;
     if (out.some((o) => pageKey(o.url) === pageKey(u.url))) continue;
     const title = cleanResultText(h.title, TITLE_MAX);
     if (!title) continue;

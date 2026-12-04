@@ -63,6 +63,22 @@ describe('guessIndustry', () => {
     expect(guessIndustry([page({ text: 'Lettings and estate agents. We arrange plumbing for landlords.' })])).not.toBe('construction-trades');
   });
 
+  it('a plural pair is one phrase, so a stray volunteer sentence does not hide a law firm', () => {
+    const text = 'Smith Solicitors. Conveyancing and wills. Our staff volunteer at the food bank; our volunteers are proud.';
+    expect(guessIndustry([page({ text })])).toBe('legal');
+  });
+
+  it('one nested charity mention on a trade site is not enough for nonprofit', () => {
+    const text = 'Acme Plumbing Ltd. We fit boilers. Proud to support Shelter, a registered charity.';
+    expect(guessIndustry([page({ text })])).not.toBe('nonprofit');
+  });
+
+  it('restaurant groups, language schools and charities classify', () => {
+    expect(guessIndustry([page({ title: 'Hawksmoor | Steak restaurants', text: 'Our restaurants serve steak. Book a table at any of our restaurants.' })])).toBe('hospitality-travel');
+    expect(guessIndustry([page({ text: 'A language school with English courses for adults' })])).toBe('education-training');
+    expect(guessIndustry([page({ text: 'Volunteer with us. Our volunteers cook meals as a registered charity.' })])).toBe('nonprofit');
+  });
+
   it('needs hits from at least 2 different phrases: one phrase repeated never decides', () => {
     expect(guessIndustry([page({ title: 'Solicitors', text: 'solicitors solicitors solicitors' })])).toBeNull();
     expect(guessIndustry([page({ text: 'courier courier courier, same-day courier' })])).toBeNull();
@@ -478,6 +494,16 @@ describe('seller filter', () => {
     );
     expect(out.map((r) => r.url)).toEqual(['https://body.example/ai']);
     expect(seen).toEqual([]);
+  });
+
+  it('cleanHits: known seller hosts and AI-seller host names are dropped, trade bodies and media pass', () => {
+    const at = (u: string): SearchHit => ({ title: 'AI in practice', snippet: '', url: u });
+    const sellers = ['https://www.spinelegal.co.uk/x', 'https://boldit.co.uk/x', 'https://herohunt.ai/x', 'https://executiveforceai.com/x', 'https://staxxsolutions.co.uk/x', 'https://blog.staxxsolutions.co.uk/x', 'https://www.avenhospitality.com/x', 'https://www.cloudbeds.com/x', 'https://www.phoenixs.co.uk/x'];
+    const seen: string[] = [];
+    expect(cleanHits(sellers.map(at), (rule) => seen.push(rule))).toEqual([]);
+    expect(seen).toEqual(Array(sellers.length).fill('seller-host'));
+    const good = ['https://www.rec.uk.com/x', 'https://www.lawsociety.org.uk/x', 'https://www.propertymark.co.uk/x', 'https://www.gov.uk/x', 'https://www.accountingweb.co.uk/x', 'https://www.solicitorsjournal.com/x', 'https://www.computerweekly.com/x'];
+    expect(cleanHits(good.map(at))).toHaveLength(good.length);
   });
 
   it('snippet counts for pitches only', () => {

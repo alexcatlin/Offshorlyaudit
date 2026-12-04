@@ -11,7 +11,7 @@ export interface PageType {
 /** In priority order. */
 export const PAGE_TYPES: readonly PageType[] = [
   { label: 'Services', pattern: /service|what-we-do|capabilit|solution|expertise|offering|how-we-(work|help)/ },
-  { label: 'About', pattern: /about|team|who-we-are|our-story|people/ },
+  { label: 'About', pattern: /about|\bteams?\b|ourteam|theteam|who-we-are|our-story|people/ },
   { label: 'Careers', pattern: /career|jobs?\b|vacanc|join-us|work-with-us|hiring/ },
   { label: 'Case studies', pattern: /case-stud|our-work|\bwork\b|portfolio|project|client|result|success|testimonial/ },
   { label: 'Pricing', pattern: /pricing|prices|packages|\bfees\b|\bplans\b/ },

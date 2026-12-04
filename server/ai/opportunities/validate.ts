@@ -34,7 +34,7 @@ import type {
 } from '../../../shared/types.js';
 import type { FetchedPage } from '../../site/types.js';
 import type { TechCategory } from '../../stack/signatures.js';
-import { verifyQuotes } from '../quotes.js';
+import { MAX_QUOTES, verifyQuotes } from '../quotes.js';
 import {
   asArray,
   cleanText,
@@ -71,6 +71,8 @@ export const SERVICE_FALLBACK: OpportunityServiceId = 'ai-development-services';
 /** Phase 5: industry examples kept, and result ids one item may cite. */
 export const MAX_INDUSTRY_EXAMPLES = 3;
 export const MAX_SOURCES_PER_ITEM = 2;
+const SELLER_WORD = /\b(?:vendors?|suppliers?|sellers?)\b/i;
+const BARE_COUNT = /\b\d[\d,]*\s+(?:charities|firms|companies|businesses|practices|agencies)\b/i;
 /** Stack category (server/stack/signatures.ts) that is context only, never an idea's basis. */
 export const FORMS_CATEGORY: TechCategory = 'forms';
 
@@ -163,14 +165,47 @@ export const exampleSource = (s: ResearchSource): ExampleSource => {
 /** Words a cited result lends to the name check: its title and snippet. */
 const citedWords = (cited: readonly ResearchSource[]): string[] => cited.flatMap((c) => [c.title, c.snippet]);
 
+const SALES_WORDING: readonly RegExp[] = [
+  /offshorly/i,
+  /\b(?:book|arrange|schedule|get|request)\s+an?\s+(?:(?:free|initial|introductory|discovery|ai|no-obligation)\s+){0,2}consultation\b/i,
+  /proof[- ]of[- ]concept/i,
+  /fixed[- ]price/i,
+  /pricing\s+page/i,
+  /\bask\s+for\s+a\s+(?:price|quote)\b/i,
+  /\b(?:get|request)\s+(?:a\s+)?(?:price|quote|pricing)s?\s+from\b/i,
+];
+const ROLE_NOUN = /\b(?:developers?|agency|agencies|suppliers?|vendors?|consultants?|specialists?)\b/i;
+const MONEY_WORD = /\b(?:pric(?:e|es|ing)|quotes?|costs?)\b/i;
+const ASKING_VERBS = new Set(['ask', 'contact', 'email', 'phone', 'request', 'speak', 'talk', 'reach']);
+const CLAUSE_JOINERS = new Set([',', 'and', 'then']);
+
+const asksProviderForMoney = (text: string): boolean =>
+  text.split(/[.!?]+/).some((sentence) => {
+    const tokens = sentence.toLowerCase().match(/[\p{L}\p{N}']+|,/gu) ?? [];
+    return tokens.some((token, i) => {
+      if (!ASKING_VERBS.has(token) || (i > 0 && !CLAUSE_JOINERS.has(tokens[i - 1]!))) return false;
+      const rest = tokens.slice(i + 1).join(' ');
+      return ROLE_NOUN.test(rest) && MONEY_WORD.test(rest);
+    });
+  });
+
+const hasSalesWording = (text: string): boolean => SALES_WORDING.some((re) => re.test(text)) || asksProviderForMoney(text);
+
 const firstStepFor = (value: unknown, figureSources: readonly string[], names: readonly string[]): string => {
   const stepRaw = cleanUncapped(value);
   return stepRaw &&
     proseAllowed(stepRaw, figureSources) &&
-    !/offshorly|consultation|proof[- ]of[- ]concept|\bpric(?:e|ing)/i.test(stepRaw) &&
+    !hasSalesWording(stepRaw) &&
     unknownProperNouns(stepRaw, names).length === 0
-    ? cleanText(value, { words: 25, chars: 200 }) || FIRST_STEP_FALLBACK
+    ? cleanText(value, { words: 35, chars: 260 }) || FIRST_STEP_FALLBACK
     : FIRST_STEP_FALLBACK;
+};
+
+const isWorkQuote = (quote: string): boolean => {
+  const words = quote.split(/\s+/).filter(Boolean);
+  if (words.length < 5 || quote.endsWith('?')) return false;
+  const lettered = words.filter((w) => /^\p{L}/u.test(w));
+  return !lettered.every((w) => /^\p{Lu}/u.test(w));
 };
 
 type Pattern = NonNullable<ReturnType<typeof findPattern>>;
@@ -183,7 +218,7 @@ const siteEvidence = (
   tools: string,
 ): { quotes: EvidenceQuote[]; siteBasis: Basis[] } => {
   // Site basis: verified quotes, detected tech, a real answer.
-  const quotes: EvidenceQuote[] = verifyQuotes(raw.quotes, ctx.pages);
+  const quotes: EvidenceQuote[] = verifyQuotes(raw.quotes, ctx.pages, Infinity).filter((q) => isWorkQuote(q.quote)).slice(0, MAX_QUOTES);
   const detected = new Map(ctx.stack.map((t) => [t.id, t]));
   // A form builder (Contact Form 7 and the like) shows a form exists, not manual work: never a basis.
   const techIds = [...new Set(asArray(raw.techIds).filter((t): t is string => typeof t === 'string'))].filter(
@@ -198,7 +233,7 @@ const siteEvidence = (
     ...techIds.map((id): Basis => ({ kind: 'stack', techId: id, name: detected.get(id)?.name ?? id })),
   ];
   siteBasis.push(
-    ...ANSWER_FIELDS.filter((f) => named.includes(f) && answerValues[f]).map((field): Basis => ({ kind: 'answer', field })),
+    ...ANSWER_FIELDS.filter((f) => named.includes(f) && answerValues[f] && (f !== 'teamSize' || raw.serviceId === 'dedicated-ai-teams')).map((field): Basis => ({ kind: 'answer', field })),
   );
   return { quotes, siteBasis };
 };
@@ -237,9 +272,9 @@ const proseDropReason = (
 const coreText = (raw: Record<string, unknown>) => {
   const title = cleanText(raw.title, { words: 8, chars: 80 });
   const process = cleanText(raw.process, { words: 40, chars: 320 });
-  const aiApproach = cleanText(raw.aiApproach, { words: 40, chars: 300 });
+  const aiApproach = cleanText(raw.aiApproach, { words: 55, chars: 400 });
   if (!title || !process || !aiApproach) return null;
-  const measureFirst = cleanText(raw.measureFirst, { words: 20, chars: 160 }) || MEASURE_FIRST_FALLBACK;
+  const measureFirst = cleanText(raw.measureFirst, { words: 30, chars: 220 }) || MEASURE_FIRST_FALLBACK;
   return { title, process, aiApproach, measureFirst };
 };
 
@@ -377,6 +412,8 @@ const validateExamples = (raw: unknown, sh: Shared): { kept: IndustryExample[]; 
       !!text &&
       !hasBannedWords(text) &&
       !hasAdoptionClaim(text) &&
+      !SELLER_WORD.test(text) &&
+      !BARE_COUNT.test(text) &&
       disallowedFigures(text, []).length === 0 &&
       unknownProperNouns(text, [...sh.nameSources, ...citedWords(cited)]).length === 0;
     const capped = ok ? cleanText(item.text, { words: 30, chars: 220 }) : '';
@@ -471,7 +508,7 @@ export const validateOpportunities = (data: unknown, ctx: ValidateContext): Oppo
   };
 
   const dropped = emptyDropped();
-  const items = asArray(raw.opportunities).filter(isRecord);
+  const items = [...asArray(raw.siteIdeas), ...asArray(raw.industryIdeas)].filter(isRecord);
   const site: Extract<Classified, { kind: 'site' }>[] = [];
   const ind: Extract<Classified, { kind: 'industry' }>[] = [];
   for (const item of items) {
