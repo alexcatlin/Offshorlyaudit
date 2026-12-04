@@ -382,6 +382,11 @@ describe('§6 footer', () => {
     expect(css).toMatch(/\.oa-report-foot__more > summary:focus-visible \{\s*outline: 2px solid var\(--oa-purple\);/);
     expect(css).toMatch(/@media \(min-width: 600px\) \{\s*\.oa-report-foot__list > div \{\s*grid-template-columns: 160px 1fr;/);
     expect(css).toMatch(/@media print[\s\S]*\.oa-report-foot__more > summary::before \{\s*display: none;/);
+    expect(css).toMatch(/@media print[\s\S]*\.oa-opp__detail\[hidden\][\s\S]*display: block !important/);
+    expect(css).toMatch(/\.oa-opp__toggle \{[^}]*border-top: 1px solid var\(--oa-card-border\);/);
+    expect(css).toMatch(/\.oa-opp__toggle\[aria-expanded='true'\] \.oa-chevron \{\s*transform: rotate\(180deg\);/);
+    expect(css).toMatch(/@media screen \{\s*\.oa-opp__detail\[hidden\] \+ \.oa-opp__service \{[^}]*border-top: 0;/);
+    expect(css).toMatch(/\.oa-opp__service \+ \.oa-feedback \{[^}]*border-top: 0;/);
   });
 
   it('open in print; "Run another audit" sits under the panels, above the footer, live only', () => {
