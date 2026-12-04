@@ -6,6 +6,7 @@ import { OTHER_INDUSTRY_FALLBACK_LABEL } from '../../shared/industries.js';
 import { CTA } from '../../shared/services.js';
 import type { AiOpportunity, AiSection, AuditReport } from '../../shared/types.js';
 import { AiOpportunities, industryBadge } from '../../src/components/AiOpportunities.js';
+import { ForceOpenContext } from '../../src/components/Collapsible.js';
 import { Form } from '../../src/components/Form.js';
 import { AI_LOADING_STAGES, COPY, EXAMPLE_BUYER, INDUSTRY_OPTIONS } from '../../src/content/copy.js';
 import { buildRequest, EMPTY_FORM } from '../../src/lib/form.js';
@@ -240,5 +241,89 @@ describe('booking cards on the AI tab (spec 002)', () => {
     expect(links(html).map(placement)).toEqual(['ai']);
     expect(html.match(/class="oa-cta"/g)).toHaveLength(1);
     expect(html).not.toContain('oa-cta-strip');
+  });
+});
+
+describe('idea card detail (OR3-T374)', () => {
+  const proofIdea: AiOpportunity = { ...siteIdea, proof: { id: 'compliance-tickets', text: 'Tickets cut from 140 to 20.', url: 'https://offshorly.com/case-studies/' } };
+  const cards = (html: string) => html.split('<li class="oa-opp').slice(1);
+  const at = (s: string, needle: string) => {
+    const i = s.indexOf(needle);
+    expect(i, needle).toBeGreaterThan(-1);
+    return i;
+  };
+
+  it('essentials first, the rest folded behind one toggle per card', () => {
+    const html = render(section([proofIdea, industryIdea]));
+    expect(html.match(/aria-expanded="false"/g)).toHaveLength(2);
+    expect(html.split(COPY.detail.show)).toHaveLength(3);
+    const ids = [...html.matchAll(/aria-controls="([^"]+)"/g)].map((m) => m[1]!);
+    expect(new Set(ids).size).toBe(2);
+    for (const id of ids) expect(html).toContain(`id="${id}" class="oa-opp__detail" hidden`);
+    const c = cards(html)[0]!;
+    const order = [
+      COPY.ai.howAiCouldHelp,
+      COPY.ai.firstStep,
+      COPY.detail.show,
+      'class="oa-chevron"',
+      'class="oa-opp__detail" hidden',
+      COPY.ai.processLabel,
+      COPY.ai.whyWeThinkSo,
+      COPY.ai.inYourIndustry,
+      COPY.ai.likelyBenefit,
+      COPY.ai.measureFirst,
+      COPY.ai.proofLabel,
+      'oa-opp__service',
+    ].map((n) => at(c, n));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  const stillOpen = (s: string) => {
+    let depth = 0;
+    for (const m of s.matchAll(/<div\b|<\/div>/g)) {
+      depth += m[0] === '</div>' ? -1 : 1;
+      if (depth <= 0) return false;
+    }
+    return true;
+  };
+
+  it('the detail holds every folded row and closes before the service line and feedback', () => {
+    const html = renderToString(
+      h(AiOpportunities, { report: report(section([proofIdea, industryIdea])), request: { url: 'https://a.com/' }, onVote: async () => ({ ok: true }) as never }),
+    );
+    for (const c of cards(html)) {
+      const d = c.lastIndexOf('<div', at(c, 'class="oa-opp__detail"'));
+      const folded = [COPY.ai.processLabel, COPY.ai.whyWeThinkSo, COPY.ai.likelyBenefit, COPY.ai.measureFirst, COPY.ai.proofLabel, COPY.ai.inYourIndustry];
+      for (const label of folded.filter((l) => c.includes(l))) {
+        const i = c.indexOf(label);
+        expect(i, label).toBeGreaterThan(d);
+        expect(stillOpen(c.slice(d, i)), `${label} sits inside the open detail`).toBe(true);
+      }
+      const detail = c.slice(d, at(c, '<p class="oa-opp__service"'));
+      expect(detail.match(/<div/g)).toHaveLength(detail.match(/<\/div>/g)?.length ?? -1);
+      expect(at(c, 'class="oa-feedback"')).toBeGreaterThan(at(c, 'oa-opp__service'));
+    }
+  });
+
+  it('print opens every card, no hidden detail', () => {
+    const html = renderToString(
+      h(ForceOpenContext.Provider, { value: true }, h(AiOpportunities, { report: report(section([proofIdea, industryIdea])), request: { url: 'https://a.com/' } })),
+    );
+    expect(html).not.toMatch(/class="oa-opp__detail" hidden/);
+    expect(html.match(/aria-expanded="true"/g)).toHaveLength(2);
+  });
+
+  it('an idea without a first step shows no empty row above the toggle', () => {
+    const c = cards(render(section([industryIdea])))[0]!;
+    const head = c.slice(0, at(c, COPY.detail.show));
+    expect(head).toContain(COPY.ai.howAiCouldHelp);
+    expect(head).not.toContain(COPY.ai.firstStep);
+    expect(head).not.toContain('<dd></dd>');
+  });
+
+  it('the toggle names its idea for screen readers', () => {
+    const html = render(section([siteIdea]));
+    expect(html).toContain('<span class="oa-visually-hidden">: Triage incoming enquiries</span></span><svg class="oa-chevron"');
+    expect(html.slice(at(html, '<button'), at(html, '</button>'))).toContain('aria-hidden="true"');
   });
 });
