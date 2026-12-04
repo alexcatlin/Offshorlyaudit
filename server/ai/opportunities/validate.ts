@@ -71,7 +71,12 @@ export const SERVICE_FALLBACK: OpportunityServiceId = 'ai-development-services';
 /** Phase 5: industry examples kept, and result ids one item may cite. */
 export const MAX_INDUSTRY_EXAMPLES = 3;
 export const MAX_SOURCES_PER_ITEM = 2;
-const SELLER_WORD = /\b(?:vendors?|suppliers?|sellers?)\b/i;
+const SELLER_VOICE = [
+  /\bvendors?\b/i,
+  /\b(?:ai|software|tech|technology)\s+(?:supplier|seller)s?\b/i,
+  /\b(?:one|an?|another)\s+(?:supplier|seller)s?\s+(?:describes?|says|offers)\b/i,
+];
+const isSellerVoice = (text: string): boolean => SELLER_VOICE.some((re) => re.test(text));
 const BARE_COUNT = /\b\d[\d,]*\s+(?:charities|firms|companies|businesses|practices|agencies)\b/i;
 /** Stack category (server/stack/signatures.ts) that is context only, never an idea's basis. */
 export const FORMS_CATEGORY: TechCategory = 'forms';
@@ -412,7 +417,7 @@ const validateExamples = (raw: unknown, sh: Shared): { kept: IndustryExample[]; 
       !!text &&
       !hasBannedWords(text) &&
       !hasAdoptionClaim(text) &&
-      !SELLER_WORD.test(text) &&
+      !isSellerVoice(text) &&
       !BARE_COUNT.test(text) &&
       disallowedFigures(text, []).length === 0 &&
       unknownProperNouns(text, [...sh.nameSources, ...citedWords(cited)]).length === 0;

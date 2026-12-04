@@ -183,6 +183,15 @@ describe('validate: industry examples', () => {
     expect(ok.ai?.industryExamples).toHaveLength(1);
   });
 
+  it('supplier and seller as plain trade words pass; seller-voice shapes drop', () => {
+    const good = ['One manufacturer describes software that matches supplier invoices to purchase orders.', 'Marketplace sellers describe drafting product listings faster.'];
+    const kept = validateOpportunities(raw({ industryExamples: good.map((t) => example(t, ['S3'])) }), ctx());
+    expect(kept.ai?.industryExamples).toHaveLength(2);
+    const bad = ['One vendor describes AI answering guest questions.', 'One supplier describes AI matching invoices.', 'An AI supplier offers automated invoice matching.'];
+    const dropped = validateOpportunities(raw({ industryExamples: bad.map((t) => example(t, ['S3'])) }), ctx());
+    expect(dropped.ai?.industryExamples).toBeUndefined();
+  });
+
   it('a name is allowed only when its result is cited', () => {
     const named = 'One agency, Fernwood Lettings, uses Rentbot to check references overnight.';
     expect(validateOpportunities(raw({ industryExamples: [example(named, ['S1'])] }), ctx()).ai?.industryExamples).toHaveLength(1);

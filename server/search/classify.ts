@@ -102,7 +102,6 @@ export const industryHits = (pages: readonly FetchedPage[]): Map<IndustryId, num
 
 export const guessIndustry = (pages: readonly FetchedPage[]): IndustryId | null => {
   let best: IndustryId | null = null;
-  let bestPhrases = 0;
   let top = 0;
   let second = 0;
   for (const [id, m] of industryMatches(pages)) {
@@ -111,8 +110,7 @@ export const guessIndustry = (pages: readonly FetchedPage[]): IndustryId | null 
       second = top;
       top = m.hits;
       best = id;
-      bestPhrases = m.phrases;
     } else if (m.hits > second) second = m.hits;
   }
-  return best && top >= CLASSIFY_MIN_HITS && bestPhrases >= CLASSIFY_MIN_PHRASES && top > second ? best : null;
+  return best && top >= CLASSIFY_MIN_HITS && top > second ? best : null;
 };
