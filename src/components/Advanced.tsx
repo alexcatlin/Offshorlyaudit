@@ -361,8 +361,7 @@ const BlueprintStep = ({ step }: { step: Extract<Step, { kind: 'blueprint' }> })
   const b = step.blueprint;
   return (
     <>
-      <p class="oa-eyebrow">{AD.bp.eyebrow}</p>
-      <p>{b.summary}</p>
+      <p class="oa-advanced__lead">{b.summary}</p>
       <Blueprint blueprint={b} />
       <div class="oa-advanced__found">
         <h3 class="oa-eyebrow">{AD.foundHeading}</h3>
@@ -411,6 +410,7 @@ export const AdvancedView = (p: ViewProps) => {
   const busy = step.kind === 'asking';
   const card = cardOf(step);
   const progress = progressOf(step);
+  const line = step.kind === 'blueprint' ? AD.bp.eyebrow : progress && AD.progress(progress);
   const bar = barOf(step);
   const endText = endTextOf(step);
   const error = step.kind === 'pick' || step.kind === 'questions' || step.kind === 'running' ? step.error : undefined;
@@ -447,9 +447,9 @@ export const AdvancedView = (p: ViewProps) => {
       >
         <div class="oa-sheet__head">
           <h2 class="oa-dialog__title" id={`${p.id}-t`} tabIndex={-1} ref={p.headingRef}>
-            {progress && (
-              <span class="oa-sheet__progress">
-                {AD.progress(progress)}
+            {line && (
+              <span class={step.kind === 'blueprint' ? 'oa-sheet__progress oa-sheet__progress--eyebrow' : 'oa-sheet__progress'}>
+                {line}
                 {step.kind === 'running' && ` · ${AD.agentProgress(Math.min(step.done.length + 1, ADVANCED_AGENTS.length))}`}
                 <span class="oa-visually-hidden">: </span>
               </span>

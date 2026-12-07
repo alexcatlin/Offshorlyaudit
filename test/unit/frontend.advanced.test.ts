@@ -160,7 +160,7 @@ describe('AdvancedView', () => {
     expect(view(running(0))).toContain('width:45%');
     expect(view(running(1))).toContain(AD.agentProgress(2));
     const bpHtml = view({ kind: 'blueprint', done, blueprint: bp });
-    expect(bpHtml).not.toContain('oa-sheet__progress');
+    expect(bpHtml).not.toMatch(/Step \d of 3/);
     expect(bpHtml).not.toContain('oa-sheet__bar');
   });
 
@@ -280,6 +280,9 @@ describe('AdvancedView', () => {
     expect(html.match(/class="oa-bp__handoff"/g)).toHaveLength(2);
     for (const heading of [AD.buildHeading, AD.measureHeading, AD.risksHeading]) expect(html).toContain(heading);
     expect(html).not.toContain('<details');
+    expect(html).toContain(`<p class="oa-advanced__lead">${bp.summary}</p>`);
+    expect(html).not.toContain(`<p class="oa-eyebrow">${AD.bp.eyebrow}</p>`);
+    expect(new RegExp(`<h2[^>]*><span class="oa-sheet__progress oa-sheet__progress--eyebrow">${AD.bp.eyebrow}.*Faster quotes`).test(html)).toBe(true);
     expect(html).toContain(`<h3 class="oa-eyebrow">${AD.foundHeading}</h3>`);
     expect(html.indexOf(AD.foundHeading)).toBeLessThan(html.indexOf(AD.buildHeading));
     for (const r of done) {

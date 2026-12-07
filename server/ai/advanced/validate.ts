@@ -120,7 +120,7 @@ const proseCheck =
   };
 
 const capped = (ok: (v: unknown) => boolean, v: unknown, words: number, chars: number, fallback: string): string =>
-  ok(v) ? cleanText(v, { words, chars }) : fallback;
+  ok(v) ? cleanText(v, { words, chars, wholeSentences: true }) : fallback;
 
 const EVERYDAY_TOOLS = new Set(['spreadsheet', 'inbox', 'email', 'phone', 'calendar', 'website', 'form']);
 
@@ -151,7 +151,7 @@ const toolsOf = (raw: unknown, ctx: RunContext): string[] => {
 
 const nodeOf = (raw: unknown, kind: 'trigger' | 'agent' | 'check', ctx: RunContext, ok: (v: unknown) => boolean): BlueprintNode | null => {
   if (!isRecord(raw) || !ok(raw.title)) return null;
-  const detail = ok(raw.detail) ? cleanText(raw.detail, { words: 25, chars: 160 }) : '';
+  const detail = ok(raw.detail) ? cleanText(raw.detail, { words: 25, chars: 160, wholeSentences: true }) : '';
   const handoff = ok(raw.handoff) ? cleanText(raw.handoff, { words: 5, chars: 40 }) : '';
   const tools = kind === 'check' ? [] : toolsOf(raw.tools, ctx);
   return {
@@ -185,13 +185,13 @@ export const validateProcess = (data: Record<string, unknown>, ctx: RunContext):
     .slice(0, MAX_STEPS_RUN);
   if (steps.length < 2) return null;
   const outcomeRaw = data.outcome;
-  const outcomeDetail = isRecord(outcomeRaw) && ok(outcomeRaw.detail) ? cleanText(outcomeRaw.detail, { words: 25, chars: 160 }) : '';
+  const outcomeDetail = isRecord(outcomeRaw) && ok(outcomeRaw.detail) ? cleanText(outcomeRaw.detail, { words: 25, chars: 160, wholeSentences: true }) : '';
   const outcome: BlueprintNode =
     isRecord(outcomeRaw) && ok(outcomeRaw.title)
       ? { kind: 'outcome', title: cleanText(outcomeRaw.title, { words: 8, chars: 60 }), ...(outcomeDetail ? { detail: outcomeDetail } : {}) }
       : { ...OUTCOME_FALLBACK };
   return {
-    title: capped(ok, data.title, 8, 60, BLUEPRINT_TITLE_FALLBACK),
+    title: ok(data.title) ? cleanText(data.title, { words: 8, chars: 60 }) : BLUEPRINT_TITLE_FALLBACK,
     finding: capped(ok, data.finding, 40, 280, `Mapped ${steps.length} agent steps, from what starts the work to the result.`),
     trigger: nodeOf(data.trigger, 'trigger', ctx, ok) ?? { ...TRIGGER_FALLBACK },
     steps,
@@ -213,7 +213,7 @@ export const validateRisk = (data: Record<string, unknown>, ctx: RunContext, ste
   if (!checks.length) checks.push({ after: stepCount, node: { ...CHECK_FALLBACK } });
   const risks = asArray(data.risks)
     .filter(ok)
-    .map((r) => cleanText(r, { words: 25, chars: 200 }))
+    .map((r) => cleanText(r, { words: 25, chars: 200, wholeSentences: true }))
     .filter(Boolean)
     .slice(0, 3);
   const n = checks.length;

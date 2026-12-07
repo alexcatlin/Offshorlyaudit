@@ -198,6 +198,73 @@ describe('validateRisk', () => {
     expect(none.risks).toHaveLength(1);
     expect(validateRisk({ checks: 'x', risks: [7] }, sources(), 2).checks[0]!.after).toBe(2);
   });
+
+  it('cuts an over-long risk at the last full sentence instead of mid-clause', () => {
+    const first = 'A record is filed under the wrong client.';
+    const long = `${first} Low-confidence matches are held for an admin to confirm, and every filing is logged so mistakes can be traced and fixed quickly later on.`;
+    const over = validateRisk({ risks: [long] }, sources(), 2).risks;
+    expect(over).toEqual([first]);
+    const twoSentences = `${first} Matches are held for an admin to confirm. Every filing is logged so mistakes can be traced and fixed quickly later on.`;
+    expect(validateRisk({ risks: [twoSentences] }, sources(), 2).risks).toEqual([`${first} Matches are held for an admin to confirm.`]);
+  });
+
+  it('keeps the hard cap with an ellipsis when the first sentence alone is too long', () => {
+    const words = Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ');
+    const [risk] = validateRisk({ risks: [`${words}.`] }, sources(), 2).risks;
+    expect(risk).toMatch(/…$/);
+    expect(risk!.split(' ')).toHaveLength(25);
+  });
+
+  it('does not treat a company-name abbreviation dot as a sentence end', () => {
+    const risk = 'Invoices for Acme Ltd. could go to the wrong contact, so every match is held for an admin to confirm before anything is sent out to any customer at all.';
+    const ctx = sources();
+    const [out] = validateRisk({ risks: [risk] }, { ...ctx, nameSources: [...ctx.nameSources, 'Acme Ltd'] }, 2).risks;
+    expect(out).toMatch(/…$/);
+    expect(out).toContain('Acme Ltd. could go');
+  });
+
+  it.each([
+    ['Every Monday at 9 a.m. the agent reads the inbox', 'a.m.'],
+    ['Clients in the U.K. may get the wrong reminder', 'U.K.'],
+  ])('does not end an over-cap risk at a dotted abbreviation or initial: %s', (start, tail) => {
+    const risk = `${start}, so every match is held for an admin to confirm before anything is sent out to any customer at all today.`;
+    const [out] = validateRisk({ risks: [risk] }, sources(), 2).risks;
+    expect(out!.endsWith(tail)).toBe(false);
+    expect(out).toMatch(/…$/);
+  });
+
+  it('does not take a leading list number as a whole sentence', () => {
+    const risk = '1. A record is filed under the wrong client, so every match is held for an admin to confirm before anything is sent out to any customer at all today.';
+    const [out] = validateRisk({ risks: [risk] }, sources(), 2).risks;
+    expect(out).not.toBe('1.');
+    expect(out).toMatch(/…$/);
+  });
+
+  it('still cuts at an earlier sentence when a later one ends exactly at the char cap', () => {
+    const short = 'Short one here.';
+    const atCap = `${short} ${'x'.repeat(200 - short.length - 1)}. More text after this.`;
+    expect(atCap.indexOf('. More')).toBe(200);
+    expect(validateRisk({ risks: [atCap] }, sources(), 2).risks).toEqual([short]);
+  });
+
+  it('cuts by characters at a sentence end too, and caps summary the same way', () => {
+    const short = 'Records are filed.';
+    const wide = `${short} ${'abcdefghi '.repeat(19)}end.`;
+    expect(validateRisk({ risks: [wide] }, sources(), 2).risks).toEqual([short]);
+    const summary = validateRisk({ summary: `${short} ${Array.from({ length: 30 }, (_, i) => `w${i}`).join(' ')}` }, sources(), 2).summary;
+    expect(summary).toBe(short);
+  });
+
+  it('cuts an over-long node detail at the last full sentence, with no ellipsis', () => {
+    const first = 'An accountant reads every draft.';
+    const detail = `${first} ${Array.from({ length: 30 }, (_, i) => `w${i}`).join(' ')}`;
+    const out = validateProcess({ trigger: node('Start', { detail }), steps: [node('One', { detail }), node('Two')], outcome: { title: 'End', detail } }, sources())!;
+    expect(out.trigger.detail).toBe(first);
+    expect(out.steps[0]!.detail).toBe(first);
+    expect(out.outcome.detail).toBe(first);
+    const check = validateRisk({ checks: [node('Check', { after: 1, detail })] }, sources(), 2).checks[0]!.node;
+    expect(check.detail).toBe(first);
+  });
 });
 
 describe('assembleBlueprint', () => {
@@ -241,6 +308,15 @@ describe('agent prompts', () => {
     expect(risk).toContain('Step 1: Step 1 - Does the work.');
     expect(risk).toContain('Step 2: Step 2 - Does the work.');
     expect(risk).toContain('Starts when: Start - Does the work.');
+  });
+
+  it('every agent gets the role-word rule and risk states its limit', () => {
+    for (const p of [buildResearchPrompt(runInput, b), buildProcessPrompt(runInput, research, b), buildRiskPrompt(runInput, research, process, b)]) {
+      expect(p.system).toContain("by the words the visitor's answers or their pages use");
+      expect(p.system).toContain('Never introduce a job title they did not use');
+    }
+    const risk = buildRiskPrompt(runInput, research, process, b).user;
+    expect(risk).toContain('25 words or fewer in total (finish the sentence inside the limit)');
   });
 
   it('questions carry stack names and the idea quote', () => {

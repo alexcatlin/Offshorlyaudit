@@ -103,23 +103,26 @@ export const stripUrlsAndHtml = (text: string): string =>
     .replace(/\(\s*\)/g, '')
     .trim();
 
-const ABBREVIATIONS = ['e.g', 'i.e', 'etc'];
+const ABBREVIATION = /\b(?:[a-z]|etc|ltd|inc|co|pty|plc|llc|dr|mr|mrs|ms|st|no|vs|approx)$/i;
 
-const sentenceEnd = (text: string): number => {
+const MIN_SENTENCE_WORDS = 3;
+
+const sentenceEnd = (text: string, minWords = 0): number => {
   for (let i = text.length - 1; i >= 0; i--) {
     if (!'.!?'.includes(text.charAt(i)) || (i + 1 < text.length && text.charAt(i + 1) !== ' ')) continue;
-    if (text.charAt(i) !== '.' || !ABBREVIATIONS.some((a) => text.slice(0, i).toLowerCase().endsWith(a))) return i;
+    if (text.slice(0, i + 1).split(' ').length < minWords) return -1;
+    if (text.charAt(i) !== '.' || !ABBREVIATION.test(text.slice(0, i))) return i;
   }
   return -1;
 };
 
-/** Cap to max words; ends at the last full sentence when one ends past half the cap, else adds an ellipsis. */
-export const capWords = (text: string, max: number): string => {
+/** Cap to max words; ends at the last full sentence when one ends past half the cap (any sentence end when wholeSentences), else adds an ellipsis. */
+export const capWords = (text: string, max: number, wholeSentences = false): string => {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length <= max) return words.join(' ');
   const kept = words.slice(0, max).join(' ');
-  const end = sentenceEnd(kept);
-  if (end >= kept.length / 2) return kept.slice(0, end + 1);
+  const end = sentenceEnd(kept, wholeSentences ? MIN_SENTENCE_WORDS : 0);
+  if (end >= (wholeSentences ? 0 : kept.length / 2)) return kept.slice(0, end + 1);
   let cut = kept.length;
   while (cut > 0 && ' ,;:.–—-'.includes(kept.charAt(cut - 1))) cut--;
   return `${kept.slice(0, cut)}…`;
@@ -136,13 +139,19 @@ export const capChars = (text: string, max: number): string => {
 export interface CleanOptions {
   words?: number;
   chars: number;
+  wholeSentences?: boolean;
 }
 
 /** Model string → safe display string ('' if not a string). */
-export const cleanText = (value: unknown, { words, chars }: CleanOptions): string => {
+export const cleanText = (value: unknown, { words, chars, wholeSentences }: CleanOptions): string => {
   if (typeof value !== 'string') return '';
   let s = stripUrlsAndHtml(value);
-  if (words) s = capWords(s, words);
+  if (words) s = capWords(s, words, wholeSentences);
+  if (wholeSentences && s.length > chars) {
+    let end = sentenceEnd(s.slice(0, chars + 1), MIN_SENTENCE_WORDS);
+    if (end === chars) end = sentenceEnd(s.slice(0, chars), MIN_SENTENCE_WORDS);
+    if (end >= 0 && end < chars) s = s.slice(0, end + 1);
+  }
   return capChars(s, chars);
 };
 
