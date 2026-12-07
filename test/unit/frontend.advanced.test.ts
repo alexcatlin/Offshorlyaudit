@@ -272,7 +272,7 @@ describe('AdvancedView', () => {
 
   it('blueprint draws the diagram, the notes, the agent log and the booking card', () => {
     const html = view({ kind: 'blueprint', done, blueprint: bp });
-    expect(html).toContain(`<ol class="oa-bp" role="list" aria-label="${AD.bp.listLabel}"`);
+    expect(html).toContain(`<ol class="oa-bp" aria-label="${AD.bp.listLabel}"`);
     expect(html.match(/oa-bp__node--/g)).toHaveLength(4);
     for (const label of Object.values(AD.bp.kind)) expect(html).toContain(label);
     expect(html).toContain('<li class="oa-chip">Xero</li>');

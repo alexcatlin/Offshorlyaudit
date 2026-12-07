@@ -208,7 +208,7 @@ const Activity = ({ lines }: { lines: readonly string[] }) => {
     return () => clearTimeout(t);
   }, [i, lines.length]);
   return (
-    <ul class="oa-activity" role="list">
+    <ul class="oa-activity">
       {lines.slice(0, i + 1).map((l, j) => (
         <li key={l} class={j < i ? 'oa-activity__line oa-activity__line--done' : 'oa-activity__line'}>
           <span class="oa-activity__mark" aria-hidden="true">
@@ -234,7 +234,7 @@ const PickStep = (p: ViewProps & { step: Extract<Step, { kind: 'pick' }> }) => (
     <fieldset class="oa-advanced__fieldset" aria-describedby={p.step.error ? `${p.id}-err` : undefined}>
       <legend class="oa-visually-hidden">{AD.pickLegend}</legend>
       {p.ideas.map((title, i) => (
-        <label key={i} class="oa-advanced__choice">
+        <label key={title} class="oa-advanced__choice">
           <input type="radio" name={`${p.id}-idea`} checked={p.pick === i} onChange={() => p.onPick?.(i)} />
           <span>
             {title}
@@ -272,11 +272,11 @@ const QuestionsStep = (p: ViewProps & { step: Extract<Step, { kind: 'questions' 
   <>
     <p>{AD.questionsIntro(p.chosenTitle ?? '')}</p>
     {p.step.questions.map((q, i) => (
-      <div key={i} class="oa-field">
+      <div key={q.text} class="oa-field">
         <fieldset class="oa-advanced__fieldset">
           <legend class="oa-label">{q.text}</legend>
           {q.choices.map((c, ci) => (
-            <label key={ci} class="oa-advanced__choice">
+            <label key={c} class="oa-advanced__choice">
               <input type="radio" name={`${p.id}-q${i}`} checked={p.picks[i] === ci} onChange={() => p.onChoice?.(i, ci)} />
               <span>{c}</span>
             </label>
@@ -317,7 +317,7 @@ const AgentRow = ({ step }: { step: Step }) => (
 const RunStep = ({ step, chosenTitle }: { step: Extract<Step, { kind: 'running' }>; chosenTitle?: string }) => (
   <>
     <p>{AD.runIntro(chosenTitle ?? '')}</p>
-    <ol class="oa-run" role="list">
+    <ol class="oa-run">
       {ADVANCED_AGENTS.map((a, i) => {
         const state = agentStateOf(step, i);
         const r = step.done[i];
@@ -337,8 +337,8 @@ const RunStep = ({ step, chosenTitle }: { step: Extract<Step, { kind: 'running' 
               {r && (
                 <div class="oa-run__finding">
                   <p>{r.finding}</p>
-                  {r.evidence?.map((q, j) => (
-                    <blockquote key={j} class="oa-run__quote">
+                  {r.evidence?.map((q) => (
+                    <blockquote key={q.quote} class="oa-run__quote">
                       <p>“{q.quote}”</p>
                       <cite>{AD.fromPage(q.pageLabel)}</cite>
                     </blockquote>
@@ -366,7 +366,7 @@ const BlueprintStep = ({ step }: { step: Extract<Step, { kind: 'blueprint' }> })
       <Blueprint blueprint={b} />
       <div class="oa-advanced__found">
         <h3 class="oa-eyebrow">{AD.foundHeading}</h3>
-        <ol class="oa-run" role="list">
+        <ol class="oa-run">
           {step.done.map((r) => (
             <li key={r.agent} class="oa-run__agent oa-run__agent--done">
               <span class="oa-run__avatar" aria-hidden="true">
@@ -393,8 +393,8 @@ const BlueprintStep = ({ step }: { step: Extract<Step, { kind: 'blueprint' }> })
           <dt class="oa-eyebrow">{AD.risksHeading}</dt>
           <dd>
             <ul>
-              {b.risks.map((r, i) => (
-                <li key={i}>{r}</li>
+              {b.risks.map((r) => (
+                <li key={r}>{r}</li>
               ))}
             </ul>
           </dd>
@@ -444,7 +444,6 @@ export const AdvancedView = (p: ViewProps) => {
         class="oa-dialog oa-sheet"
         aria-labelledby={`${p.id}-t`}
         onClose={p.onClosed}
-        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
       >
         <div class="oa-sheet__head">
           <h2 class="oa-dialog__title" id={`${p.id}-t`} tabIndex={-1} ref={p.headingRef}>
@@ -553,6 +552,14 @@ export const Advanced = ({ session, report, votes, salesAlert }: Props) => {
     headingRef.current?.focus({ preventScroll: true });
     if (unpin.current) postScrollTo(pinTop.current);
   }, [open, step.kind]);
+
+  useEffect(() => {
+    const d = dialogRef.current;
+    if (!d) return;
+    const onBackdrop = (e: MouseEvent) => e.target === d && d.close();
+    d.addEventListener('click', onBackdrop);
+    return () => d.removeEventListener('click', onBackdrop);
+  }, []);
 
   const alive = useRef(true);
   useEffect(

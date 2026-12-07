@@ -41,8 +41,9 @@ export type FooterFeatures = Pick<Features, 'share' | 'shareRetentionDays'> & Pa
 
 /**
  * The folded "How we handle your data" list as [label, text] rows: saved reports (the sharing-on
- * wording, else "We don't save reports…"), idea ratings, usage counts, the Resend row only when
- * report email is on (which needs sharing), and the data sources when there are any.
+ * wording, else "We don't save reports…"), idea ratings, the agent blueprint row when `advanced`
+ * is on, usage counts, the Resend row only when report email is on (which needs sharing), and the
+ * data sources when there are any.
  * The first row is the full CRM follow-up sentence; the visible paragraph above the list is its short form.
  */
 export const footerItems = (features?: FooterFeatures | null, attributions: readonly string[] = []): [string, string][] => {

@@ -133,10 +133,10 @@ describe('validateProcess', () => {
     expect(out.finding).toBe('Mapped 5 agent steps, from what starts the work to the result.');
   });
 
-  it('keeps only plain or visitor-named tools', () => {
+  it('keeps plain, visitor- or page-named tools', () => {
     const tools = ['Your contact form', 'Contact Form 7', 'Xero', 'a very long tool name', 'Inbox (Gmail)', '[Salesforce]', 'your contact form', 'Zapier', 'shared inbox'];
     const out = validateProcess({ trigger: node('Enquiry arrives', { tools }), steps: steps(2) }, sources())!;
-    expect(out.trigger.tools).toEqual(['Your contact form', 'Xero', 'shared inbox']);
+    expect(out.trigger.tools).toEqual(['Your contact form', 'Contact Form 7', 'Xero']);
   });
 
   it('lowercases sentence-case or everyday-word tools, still drops unnamed products', () => {
@@ -145,10 +145,31 @@ describe('validateProcess', () => {
     expect(out.trigger.tools).toEqual(['support inbox', 'spreadsheet', 'Email']);
   });
 
-  it('drops sentence-case chips led by a detected stack product', () => {
+  it('drops product chips nobody named, keeps typed ones', () => {
+    const bare = runSourcesFor({ ...runInput, tools: undefined, pages: [], stackNames: ['WordPress'] }, []);
+    const out = validateProcess({ trigger: node('Enquiry arrives', { tools: ['Zapier zaps', 'Xero ledger', 'zapier', 'Shared inbox'] }), steps: steps(2) }, bare)!;
+    expect(out.trigger.tools).toEqual(['shared inbox']);
+    const typed = runSourcesFor({ ...runInput, tools: 'Xero', pages: [] }, []);
+    expect(validateProcess({ trigger: node('Enquiry arrives', { tools: ['Xero'] }), steps: steps(2) }, typed)!.trigger.tools).toEqual(['Xero']);
+  });
+
+  it('drops stack-led chips whose other words the page never uses', () => {
     const ctx = runSourcesFor({ ...runInput, stackNames: ['Shopify'] }, []);
     const out = validateProcess({ trigger: node('Enquiry arrives', { tools: ['Shopify orders', "Shopify's orders", 'Support inbox'] }), steps: steps(2) }, ctx)!;
     expect(out.trigger.tools).toEqual(['support inbox']);
+  });
+
+  it('keeps the case of grounded brand chips', () => {
+    const pages = [{ ...runInput.pages[0]!, text: 'Track your orders here. Join our Mailchimp mailing lists.' }];
+    const ctx = runSourcesFor({ ...runInput, stackNames: ['Shopify', 'Mailchimp'], pages }, []);
+    const out = validateProcess({ trigger: node('Enquiry arrives', { tools: ['Shopify orders', 'Mailchimp lists', 'Support inbox'] }), steps: steps(2) }, ctx)!;
+    expect(out.trigger.tools).toEqual(['Shopify orders', 'Mailchimp lists', 'support inbox']);
+  });
+
+  it('keeps hyphenated chips the page uses', () => {
+    const pages = [{ ...runInput.pages[0]!, text: 'Use our sign-up form to join.' }];
+    const out = validateProcess({ trigger: node('Visitor joins', { tools: ['Sign-up form'] }), steps: steps(2) }, runSourcesFor({ ...runInput, pages }, []))!;
+    expect(out.trigger.tools).toEqual(['Sign-up form']);
   });
 
   it('outcome carries no tools or handoff; steps without tools omit the key', () => {

@@ -552,6 +552,49 @@ export const createMockTransport = (search: string): Transport => {
   const expired = { status: 410, body: { code: 'session_expired', error: '[Sample] Session expired.' } };
   console.info(`[mock api] ${MOCK_MARKER} case=${mockCase}`);
 
+  const advancedQuestionsMock = async (body: unknown): Promise<HttpResult> => {
+    await wait(1500);
+    const { session: token = '', ideaIndex, other } = (body ?? {}) as Partial<AdvancedQuestionsBody>;
+    if (sessionExpired || !sessions.has(token)) return expired;
+    const mode = params.get('advanced');
+    if (mode === 'full') return { status: 503, body: { code: 'advanced_full', error: '[Sample] Full for today.' } };
+    if (mode === 'used') return { status: 409, body: { code: 'advanced_used', error: '[Sample] Used.' } };
+    if (mode === 'fail') return { status: 500, body: { code: 'server_error', error: '[Sample] Failed.' } };
+    let st = runs.get(token);
+    if (st?.done === ADVANCED_AGENTS.length) return { status: 409, body: { code: 'advanced_used', error: '[Sample] Used.' } };
+    if (!st) {
+      const run = (typeof ideaIndex === 'number' ? MOCK_RUNS[ideaIndex] : undefined) ?? otherRun(other ?? '');
+      st = { run, domain: audits.get(sessions.get(token) ?? '')?.report.domain ?? 'example.com', done: 0, failed: false };
+      runs.set(token, st);
+    }
+    return { status: 200, body: { questions: st.run.questions, ideaIndex: ideaIndex ?? null, ...(other ? { other } : {}) } };
+  };
+
+  const advancedRunMock = async (body: unknown): Promise<HttpResult> => {
+    const { session: token = '', agent } = (body ?? {}) as Partial<AdvancedRunBody>;
+    if (sessionExpired || !sessions.has(token)) return expired;
+    const st = runs.get(token);
+    if (typeof agent !== 'number' || !Number.isInteger(agent) || agent < 0 || agent >= ADVANCED_AGENTS.length) {
+      return { status: 400, body: { code: 'bad_request', error: '[Sample] Bad request.' } };
+    }
+    if (!st || agent > st.done) return { status: 409, body: { code: 'not_ready', error: '[Sample] Not ready.' } };
+    if (agent === st.done) {
+      await wait(AGENT_DELAYS_MS[agent] ?? 3500);
+      if (agentFail === agent + 1 && !st.failed) {
+        st.failed = true;
+        return { status: 500, body: { code: 'server_error', error: '[Sample] Failed.' } };
+      }
+      st.done++;
+    }
+    return {
+      status: 200,
+      body: {
+        done: agentResults(st.run, st.domain).slice(0, agent + 1),
+        ...(agent + 1 === ADVANCED_AGENTS.length ? { blueprint: { ...st.run.blueprint, nodes: st.run.nodes.map(mockNode) } } : {}),
+      },
+    };
+  };
+
   return async (method, path, body): Promise<HttpResult> => {
     if (method === 'POST' && path === '/api/audit') {
       await wait(POST_DELAY_MS);
@@ -579,48 +622,9 @@ export const createMockTransport = (search: string): Transport => {
 
     if (path === '/api/event' && method === 'POST') return { status: 204, body: null };
 
-    if (path === '/api/advanced/questions' && method === 'POST') {
-      await wait(1500);
-      const { session: token = '', ideaIndex, other } = (body ?? {}) as Partial<AdvancedQuestionsBody>;
-      if (sessionExpired || !sessions.has(token)) return expired;
-      const mode = params.get('advanced');
-      if (mode === 'full') return { status: 503, body: { code: 'advanced_full', error: '[Sample] Full for today.' } };
-      if (mode === 'used') return { status: 409, body: { code: 'advanced_used', error: '[Sample] Used.' } };
-      if (mode === 'fail') return { status: 500, body: { code: 'server_error', error: '[Sample] Failed.' } };
-      let st = runs.get(token);
-      if (st?.done === ADVANCED_AGENTS.length) return { status: 409, body: { code: 'advanced_used', error: '[Sample] Used.' } };
-      if (!st) {
-        const run = (typeof ideaIndex === 'number' ? MOCK_RUNS[ideaIndex] : undefined) ?? otherRun(other ?? '');
-        st = { run, domain: audits.get(sessions.get(token) ?? '')?.report.domain ?? 'example.com', done: 0, failed: false };
-        runs.set(token, st);
-      }
-      return { status: 200, body: { questions: st.run.questions, ideaIndex: ideaIndex ?? null, ...(other ? { other } : {}) } };
-    }
+    if (path === '/api/advanced/questions' && method === 'POST') return advancedQuestionsMock(body);
 
-    if (path === '/api/advanced/run' && method === 'POST') {
-      const { session: token = '', agent } = (body ?? {}) as Partial<AdvancedRunBody>;
-      if (sessionExpired || !sessions.has(token)) return expired;
-      const st = runs.get(token);
-      if (typeof agent !== 'number' || !Number.isInteger(agent) || agent < 0 || agent >= ADVANCED_AGENTS.length) {
-        return { status: 400, body: { code: 'bad_request', error: '[Sample] Bad request.' } };
-      }
-      if (!st || agent > st.done) return { status: 409, body: { code: 'not_ready', error: '[Sample] Not ready.' } };
-      if (agent === st.done) {
-        await wait(AGENT_DELAYS_MS[agent] ?? 3500);
-        if (agentFail === agent + 1 && !st.failed) {
-          st.failed = true;
-          return { status: 500, body: { code: 'server_error', error: '[Sample] Failed.' } };
-        }
-        st.done++;
-      }
-      return {
-        status: 200,
-        body: {
-          done: agentResults(st.run, st.domain).slice(0, agent + 1),
-          ...(agent + 1 === ADVANCED_AGENTS.length ? { blueprint: { ...st.run.blueprint, nodes: st.run.nodes.map(mockNode) } } : {}),
-        },
-      };
-    }
+    if (path === '/api/advanced/run' && method === 'POST') return advancedRunMock(body);
 
     if (path === '/api/feedback' && method === 'POST') {
       await wait(200);

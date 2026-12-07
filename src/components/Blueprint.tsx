@@ -11,9 +11,9 @@ export const blueprintStats = (b: AdvancedBlueprint) => ({
 });
 
 export const Blueprint = ({ blueprint }: { blueprint: AdvancedBlueprint }) => (
-  <ol class="oa-bp" role="list" aria-label={BP.listLabel}>
+  <ol class="oa-bp" aria-label={BP.listLabel}>
     {blueprint.nodes.map((n, i) => (
-      <li key={i} class={`oa-bp__node oa-bp__node--${n.kind}`}>
+      <li key={n.title} class={`oa-bp__node oa-bp__node--${n.kind}`}>
         <span class="oa-bp__marker" aria-hidden="true" />
         <div class="oa-bp__card">
           <p class="oa-bp__kind">
@@ -27,8 +27,8 @@ export const Blueprint = ({ blueprint }: { blueprint: AdvancedBlueprint }) => (
             <div class="oa-bp__tools">
               <span class="oa-bp__uses">{BP.uses}</span>
               <ul class="oa-chips">
-                {n.tools.map((t, j) => (
-                  <li key={j} class="oa-chip">{t}</li>
+                {n.tools.map((t) => (
+                  <li key={t} class="oa-chip">{t}</li>
                 ))}
               </ul>
             </div>

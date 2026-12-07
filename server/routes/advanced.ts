@@ -79,6 +79,8 @@ const parseAnswers = (raw: unknown, questions: AdvancedQuestion[]): AdvancedAnsw
 };
 
 const isIndex = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const isAgent = (v: unknown): v is number => isIndex(v) && v < ADVANCED_AGENTS.length;
+const errName = (e: unknown) => (e instanceof Error ? e.name : 'error');
 
 const parseQuestionsBody = (body: Record<string, unknown>): { ideaIndex: number | null; other: string | undefined } | null => {
   const ideaIndex = body.ideaIndex;
@@ -178,7 +180,7 @@ export const registerAdvancedRoutes = (app: FastifyInstance, deps: AdvancedRoute
         }),
       );
     } catch (e) {
-      req.log.warn({ auditId, error: e instanceof Error ? e.name : 'error' }, 'crm advanced blueprint failed');
+      req.log.warn({ auditId, error: errName(e) }, 'crm advanced blueprint failed');
     }
     try {
       deps.salesAlert?.advanced({
@@ -195,7 +197,7 @@ export const registerAdvancedRoutes = (app: FastifyInstance, deps: AdvancedRoute
         blueprint,
       });
     } catch (e) {
-      req.log.warn({ auditId, error: e instanceof Error ? e.name : 'error' }, 'sales alert advanced failed');
+      req.log.warn({ auditId, error: errName(e) }, 'sales alert advanced failed');
     }
   };
 
@@ -263,7 +265,7 @@ export const registerAdvancedRoutes = (app: FastifyInstance, deps: AdvancedRoute
       return reply.send(questionsResponse(questions, st));
     } catch (e) {
       deps.daily.refund();
-      req.log.warn({ auditId, error: e instanceof Error ? e.name : 'error' }, 'advanced_questions failed');
+      req.log.warn({ auditId, error: errName(e) }, 'advanced_questions failed');
       return failed(reply);
     } finally {
       release();
@@ -276,7 +278,7 @@ export const registerAdvancedRoutes = (app: FastifyInstance, deps: AdvancedRoute
     if (!s) return reply;
     const body = req.body as Record<string, unknown>;
     const { agent } = body;
-    if (!isIndex(agent) || agent >= ADVANCED_AGENTS.length) return bad(reply);
+    if (!isAgent(agent)) return bad(reply);
     const st = s.advanced;
     const questions = st?.questions;
     if (!st || !questions) return notReady(reply, 'Ask for the questions first.');
@@ -311,7 +313,7 @@ export const registerAdvancedRoutes = (app: FastifyInstance, deps: AdvancedRoute
       req.log.info({ auditId, agent: id, calls: st.calls }, 'advanced_agent');
       return reply.send(runResponse(st, agent + 1));
     } catch (e) {
-      req.log.warn({ auditId, agent, error: e instanceof Error ? e.name : 'error' }, 'advanced_agent failed');
+      req.log.warn({ auditId, agent, error: errName(e) }, 'advanced_agent failed');
       return failed(reply);
     } finally {
       release();

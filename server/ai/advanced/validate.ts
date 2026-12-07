@@ -129,19 +129,20 @@ const sentenceCased = (s: string): boolean => {
   return rest.length ? rest.every((w) => w === w.toLowerCase()) : EVERYDAY_TOOLS.has(first.toLowerCase());
 };
 
+const TOOL_WORDS = new Set([...EVERYDAY_TOOLS, 'shared', 'team', 'client', 'support', 'booking', 'drive', 'template', 'careers', 'page', 'notes']);
+
 const toolsOf = (raw: unknown, ctx: RunContext): string[] => {
   const out = new Map<string, string>();
+  const known = new Set(ctx.nameSources.flatMap((s) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u)));
+  const knownWord = (w: string): boolean => TOOL_WORDS.has(w) || known.has(w) || ctx.stackWords.has(w);
   const named = (s: string): boolean => unknownProperNouns(`with ${s.replace(/^your\s+/i, '')}`, ctx.said).length > 0;
   for (const t of asArray(raw)) {
     if (typeof t !== 'string' || /[()[\]]/.test(t)) continue;
     let full = cleanUncapped(t);
     if (!full || full.length > 30 || wordCount(full) > 3 || !proseAllowed(full, ctx.figureSources)) continue;
-    if (named(full)) {
-      const lower = full.charAt(0).toLowerCase() + full.slice(1);
-      const first = full.split(/\s+/)[0]!;
-      if (!sentenceCased(full) || /\p{Lu}/u.test(first.slice(1)) || ctx.stackWords.has(first.toLowerCase().split(/[^\p{L}\p{N}.]/u)[0]!)) continue;
-      full = lower;
-    }
+    if (!full.replace(/^your\s+/i, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).every(knownWord)) continue;
+    const lead = full.replace(/^your\s+/i, '').split(/\s+/)[0]!.toLowerCase();
+    if (named(full) && sentenceCased(full) && TOOL_WORDS.has(lead)) full = full.charAt(0).toLowerCase() + full.slice(1);
     const text = cleanText(full, { words: 3, chars: 30 });
     if (text && !out.has(text.toLowerCase())) out.set(text.toLowerCase(), text);
   }
