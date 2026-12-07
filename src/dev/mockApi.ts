@@ -8,14 +8,27 @@
 // Phase 4: POST /api/share/email answers 202 once per session (then 409 already_sent);
 // &emailOff=1 hides the email button, &emailFail=1 answers 502 email_failed.
 // Phase 5: the AI section carries one industry example citing an example.com source.
+// Agents: POST /api/advanced/questions, then /api/advanced/run once per agent (0, 1, 2) after a short delay;
+// questions, findings and the blueprint follow the picked idea. &advanced=full → 503 advanced_full,
+// &advanced=used → 409 advanced_used, &advanced=fail → 500 on the questions, &agentFail=N → 500 the first
+// time agent N (1-3) runs, &advanced=off hides the card; &sessionExpired=1 → 410 here too.
+// Blueprint step text skips the "[Sample]" mark to keep the diagram readable; its title carries it.
 // All content is marked "[Sample]" and flagged fixture.
 import { rankFixFirst } from '../../shared/reportLogic.js';
+import { ADVANCED_AGENTS } from '../../shared/types.js';
 import type {
+  AdvancedAgentResult,
+  AdvancedBlueprint,
+  AdvancedQuestion,
+  AdvancedQuestionsBody,
+  AdvancedRunBody,
   AiResult,
   AiSection,
   AuditReport,
   AuditRequest,
   AuditStartBody,
+  BlueprintNode,
+  BlueprintNodeKind,
   BuyerFit,
   BuyerFitResult,
   CheckResult,
@@ -341,6 +354,177 @@ const baseReport = (req: AuditRequest, mockCase: MockCase): AuditReport => {
   };
 };
 
+type MockNode = [BlueprintNodeKind, string, string, string[]?, string?];
+
+const mockNode = ([kind, title, detail, tools, handoff]: MockNode): BlueprintNode => ({
+  kind,
+  title,
+  detail,
+  ...(tools?.length ? { tools } : {}),
+  ...(handoff ? { handoff } : {}),
+});
+
+interface MockRun {
+  questions: AdvancedQuestion[];
+  research: string;
+  evidence?: { quote: string; label: string; path: string };
+  blueprint: Omit<AdvancedBlueprint, 'nodes'>;
+  nodes: MockNode[];
+}
+
+const MOCK_RUNS: MockRun[] = [
+  {
+    questions: [
+      { text: '[Sample] How do most enquiries reach you?', choices: ['The contact form', 'Email', 'Phone calls', 'A mix of these'] },
+      { text: '[Sample] Who decides which enquiries get a call?', choices: ['A founder', 'A sales lead', 'Whoever sees it first', 'Not sure'] },
+      { text: '[Sample] What makes an enquiry worth a call?', choices: ['Budget', 'Project type', 'Timeline', 'Not sure'] },
+    ],
+    research: '[Sample] Your Contact page promises a reply within one working day, and enquiries arrive through your contact form (the Contact Form 7 plugin).',
+    evidence: { quote: 'Tell us about your project and we will reply within one working day', label: 'Contact', path: '/contact/' },
+    blueprint: {
+      title: '[Sample] Enquiry triage with a founder check',
+      summary: '[Sample] Agents read, sort and draft a reply to every enquiry; a person approves before anything reaches the prospect.',
+      measureFirst: '[Sample] How many enquiries arrive each week and how long each takes to qualify.',
+      risks: [
+        '[Sample] An unusual enquiry could be sorted wrongly, so a founder checks every score at first.',
+        '[Sample] Drafts may sound generic until the agent has seen enough of your past replies.',
+      ],
+      buildFirst: "[Sample] Sorting only: the agent scores last month's enquiries and a founder compares its calls with their own.",
+    },
+    nodes: [
+      ['trigger', 'A new enquiry arrives', 'Someone sends your contact form.', ['Your contact form'], 'the enquiry text'],
+      ['agent', 'Pull out the facts', 'Budget, timeline and project type, and what is missing.', [], 'a short summary'],
+      ['agent', 'Score and sort', 'Founder call, standard reply or not a fit, with the reason.', [], 'score and reason'],
+      ['check', 'A founder checks the sort', 'Agrees or changes it in one click.', [], 'the approved sort'],
+      ['agent', 'Draft the reply', 'In your tone, with a booking link for strong fits.', ['Your shared inbox'], 'a draft reply'],
+      ['check', 'Someone approves the reply', 'Nothing is sent until a person says yes.'],
+      ['outcome', 'Every enquiry answered within the day', 'The strongest ones booked straight in.'],
+    ],
+  },
+  {
+    questions: [
+      { text: '[Sample] Where do your discovery notes live?', choices: ['A shared document', 'Call recordings', "Someone's notebook", 'Not sure'] },
+      { text: '[Sample] Who prices a proposal?', choices: ['A founder', 'The project lead', 'It varies', 'Not sure'] },
+    ],
+    research: '[Sample] Your Services page says every project starts with a two-week discovery sprint, so each proposal begins with a lot of notes.',
+    evidence: { quote: 'Every project starts with a two-week discovery sprint', label: 'Services', path: '/services/' },
+    blueprint: {
+      title: '[Sample] Proposal drafts from discovery notes',
+      summary: '[Sample] Agents turn discovery notes into a first draft in your template; your team sets scope and price.',
+      measureFirst: '[Sample] Time from discovery call to proposal sent, over the last ten proposals.',
+      risks: [
+        '[Sample] The draft could miss something said on a call, so the project lead reads it against the notes.',
+        '[Sample] Pricing stays with your team; the agent never suggests a number.',
+      ],
+      buildFirst: '[Sample] Drafts for one kind of project, written alongside your usual process for a month.',
+    },
+    nodes: [
+      ['trigger', 'A discovery sprint ends', 'The notes and call recordings are ready.', ['Your shared drive'], 'notes and recordings'],
+      ['agent', 'Gather what was agreed', 'Goals, must-haves and open questions from the notes.', [], 'a scope outline'],
+      ['agent', 'Draft the proposal', 'Fills your proposal template and leaves the price blank.', ['Your proposal template'], 'a draft proposal'],
+      ['check', 'The project lead sets scope and price', 'Edits the draft and adds the numbers.', [], 'a priced draft'],
+      ['agent', 'Check it reads well', 'Flags gaps, repeats and anything promised twice.', [], 'a final draft'],
+      ['check', 'A founder signs it off', 'Nothing goes to the client without sign-off.'],
+      ['outcome', 'Proposal ready to send', 'Your team spends its time on scope and price, not typing.'],
+    ],
+  },
+  {
+    questions: [
+      { text: '[Sample] How many applications does a role usually get?', choices: ['Under 20', '20 to 100', 'Over 100', 'Not sure'] },
+      { text: '[Sample] Who builds the shortlist?', choices: ['The hiring manager', 'A founder', 'An outside recruiter', 'Not sure'] },
+    ],
+    research: '[Sample] Your Careers page lists open roles, and applications come in through your careers page (the Workable hiring tool).',
+    blueprint: {
+      title: '[Sample] Application screening with a hiring manager check',
+      summary: '[Sample] Agents compare each application with the role brief and summarise it; a person makes every decision.',
+      measureFirst: '[Sample] Applications per role and hours spent shortlisting.',
+      risks: [
+        '[Sample] A strong candidate with an unusual CV could be under-rated, so the manager sees every application, not just the top ones.',
+        '[Sample] The role brief must be clear, or the comparisons will be vague.',
+      ],
+      buildFirst: '[Sample] Summaries only, for one open role, with no scoring until your team trusts them.',
+    },
+    nodes: [
+      ['trigger', 'A new application arrives', 'Through your careers page.', ['Your careers page'], 'the CV and answers'],
+      ['agent', 'Compare with the role brief', 'Notes where it matches and where it falls short.', [], 'match notes'],
+      ['agent', 'Write a short summary', 'Three lines a hiring manager can read in seconds.', [], 'summary and notes'],
+      ['check', 'The hiring manager decides', "Every yes and no is a person's call.", [], 'the decision'],
+      ['outcome', 'A shortlist ready for interviews', 'Every candidate gets a reply.'],
+    ],
+  },
+  {
+    questions: [
+      { text: '[Sample] Where do the report figures come from?', choices: ['Google Analytics', 'Ad platforms', 'Social media tools', 'A mix of these'] },
+      { text: '[Sample] Who writes the commentary today?', choices: ['The account lead', 'A junior team member', 'A founder', 'Not sure'] },
+    ],
+    research: "[Sample] Your pages don't describe client reporting, so the agents worked from your answers and how agencies like yours usually do it.",
+    blueprint: {
+      title: '[Sample] Monthly client reports, checked by the account lead',
+      summary: '[Sample] Agents gather the figures and draft the commentary; the account lead reviews before the client sees it.',
+      measureFirst: '[Sample] How long one monthly client report takes, start to finish.',
+      risks: [
+        '[Sample] A platform could change its export, so the agent flags any missing figure instead of guessing.',
+        "[Sample] Commentary may be bland at first; the account lead's edits teach it your style.",
+      ],
+      buildFirst: "[Sample] Figures only for one client, checked against last month's hand-built report.",
+    },
+    nodes: [
+      ['trigger', 'The month ends', 'A report is due for each client.', [], 'the client list'],
+      ['agent', 'Pull the figures', 'From each platform into one sheet.', ['Your analytics tool', 'Your ad platforms'], 'one sheet of figures'],
+      ['agent', 'Draft the commentary', 'What changed, why it matters and what to try next.', [], 'a draft report'],
+      ['check', 'The account lead reviews', 'Corrects the story and adds what only they know.', [], 'an approved report'],
+      ['outcome', 'Report sent to the client', 'On time, every month.'],
+    ],
+  },
+];
+
+const otherRun = (text: string): MockRun => ({
+  questions: [
+    { text: '[Sample] How does this work reach your team?', choices: ['Email', 'Phone calls', 'A web form', 'Not sure'] },
+    { text: '[Sample] Who checks it today?', choices: ['The owner', 'A team lead', 'Nobody', 'Not sure'] },
+  ],
+  research: `[Sample] We found nothing about "${text}" on your pages, so the agents worked from your answers.`,
+  blueprint: {
+    title: `[Sample] ${text}`,
+    summary: '[Sample] Agents take on the routine part of this work; a person approves anything that leaves your team.',
+    measureFirst: '[Sample] How long this takes each week today.',
+    risks: ['[Sample] The agents can misread unusual cases, so a person checks every draft at first.'],
+    buildFirst: '[Sample] One type of this work, run alongside your team before anything changes.',
+  },
+  nodes: [
+    ['trigger', 'The work comes in', 'By email, form or phone.', [], 'the request'],
+    ['agent', 'Read and sort it', 'Pulls out the key details and what is missing.', [], 'a short summary'],
+    ['agent', 'Draft the next step', 'A reply, an entry or a task, ready to check.', [], 'a draft'],
+    ['check', 'A person approves', 'Nothing goes out until someone says yes.'],
+    ['outcome', 'Done, with less hand work', 'Your team checks rather than builds.'],
+  ],
+});
+
+const AGENT_DELAYS_MS = [3500, 4500, 3500];
+
+const agentResults = (run: MockRun, domain: string): AdvancedAgentResult[] => {
+  const first = run.nodes[0];
+  const last = run.nodes.at(-1);
+  const agentSteps = run.nodes.filter((n) => n[0] === 'agent').length;
+  const checks = run.nodes.filter((n) => n[0] === 'check').length;
+  const e = run.evidence;
+  return [
+    {
+      agent: 'research',
+      finding: run.research,
+      ...(e ? { evidence: [{ quote: e.quote, pageLabel: e.label, pageUrl: `https://${domain}${e.path}` }] } : {}),
+    },
+    {
+      agent: 'process',
+      finding: `[Sample] Mapped ${agentSteps} agent steps, from "${first?.[1]}" to "${last?.[1]}", and the tools each one needs.`,
+    },
+    {
+      agent: 'risk',
+      finding: `[Sample] Added ${checks} ${checks === 1 ? 'point' : 'points'} where a person approves before anything leaves your team.`,
+    },
+  ];
+};
+
 interface Pending {
   req: AuditRequest;
   report: AuditReport;
@@ -355,8 +539,10 @@ export const createMockTransport = (search: string): Transport => {
   const emailUsed = params.get('emailUsed') === '1';
   const sessionExpired = params.get('sessionExpired') === '1';
   const shareOn = params.get('shareOff') !== '1';
-  const features: Features = { share: shareOn, email: shareOn && params.get('emailOff') !== '1', feedback: true, salesAlert: false, shareRetentionDays: 30 };
+  const features: Features = { share: shareOn, email: shareOn && params.get('emailOff') !== '1', feedback: true, salesAlert: false, advanced: params.get('advanced') !== 'off', shareRetentionDays: 30 };
   const emailFail = params.get('emailFail') === '1';
+  const agentFail = Number(params.get('agentFail') ?? 0);
+  const runs = new Map<string, { run: MockRun; domain: string; done: number; failed: boolean }>();
   const emailed = new Set<string>();
   const audits = new Map<string, Pending>();
   /** session → auditId, and the mock's saved snapshots. */
@@ -370,7 +556,7 @@ export const createMockTransport = (search: string): Transport => {
     if (method === 'POST' && path === '/api/audit') {
       await wait(POST_DELAY_MS);
       const email = (body as Partial<AuditStartBody> | undefined)?.email;
-      if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (typeof email !== 'string' || !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email)) {
         return { status: 400, body: { code: 'email_invalid', error: '[Sample] Email not accepted.' } };
       }
       if (emailUsed) {
@@ -392,6 +578,49 @@ export const createMockTransport = (search: string): Transport => {
     }
 
     if (path === '/api/event' && method === 'POST') return { status: 204, body: null };
+
+    if (path === '/api/advanced/questions' && method === 'POST') {
+      await wait(1500);
+      const { session: token = '', ideaIndex, other } = (body ?? {}) as Partial<AdvancedQuestionsBody>;
+      if (sessionExpired || !sessions.has(token)) return expired;
+      const mode = params.get('advanced');
+      if (mode === 'full') return { status: 503, body: { code: 'advanced_full', error: '[Sample] Full for today.' } };
+      if (mode === 'used') return { status: 409, body: { code: 'advanced_used', error: '[Sample] Used.' } };
+      if (mode === 'fail') return { status: 500, body: { code: 'server_error', error: '[Sample] Failed.' } };
+      let st = runs.get(token);
+      if (st?.done === ADVANCED_AGENTS.length) return { status: 409, body: { code: 'advanced_used', error: '[Sample] Used.' } };
+      if (!st) {
+        const run = (typeof ideaIndex === 'number' ? MOCK_RUNS[ideaIndex] : undefined) ?? otherRun(other ?? '');
+        st = { run, domain: audits.get(sessions.get(token) ?? '')?.report.domain ?? 'example.com', done: 0, failed: false };
+        runs.set(token, st);
+      }
+      return { status: 200, body: { questions: st.run.questions, ideaIndex: ideaIndex ?? null, ...(other ? { other } : {}) } };
+    }
+
+    if (path === '/api/advanced/run' && method === 'POST') {
+      const { session: token = '', agent } = (body ?? {}) as Partial<AdvancedRunBody>;
+      if (sessionExpired || !sessions.has(token)) return expired;
+      const st = runs.get(token);
+      if (typeof agent !== 'number' || !Number.isInteger(agent) || agent < 0 || agent >= ADVANCED_AGENTS.length) {
+        return { status: 400, body: { code: 'bad_request', error: '[Sample] Bad request.' } };
+      }
+      if (!st || agent > st.done) return { status: 409, body: { code: 'not_ready', error: '[Sample] Not ready.' } };
+      if (agent === st.done) {
+        await wait(AGENT_DELAYS_MS[agent] ?? 3500);
+        if (agentFail === agent + 1 && !st.failed) {
+          st.failed = true;
+          return { status: 500, body: { code: 'server_error', error: '[Sample] Failed.' } };
+        }
+        st.done++;
+      }
+      return {
+        status: 200,
+        body: {
+          done: agentResults(st.run, st.domain).slice(0, agent + 1),
+          ...(agent + 1 === ADVANCED_AGENTS.length ? { blueprint: { ...st.run.blueprint, nodes: st.run.nodes.map(mockNode) } } : {}),
+        },
+      };
+    }
 
     if (path === '/api/feedback' && method === 'POST') {
       await wait(200);

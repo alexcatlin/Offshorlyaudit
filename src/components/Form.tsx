@@ -103,7 +103,7 @@ export const Form = ({ initial, error, errorCode, onSubmit }: Props) => {
   const [emailError, setEmailError] = useState<string | null>(errorCode === 'email_invalid' ? error : null);
   const formError = errorCode === 'email_invalid' ? null : error;
   const hasBuyer = !!(initial.role || initial.size || initial.sector || initial.trigger);
-  const hasBusiness = !!(initial.businessType || initial.teamSize || initial.region);
+  const hasBusiness = !!(initial.teamSize || initial.region);
   const [buyerOpen, setBuyerOpen] = useState(hasBuyer);
   const [businessOpen, setBusinessOpen] = useState(hasBusiness);
   const urlRef = useRef<HTMLInputElement>(null);
@@ -267,18 +267,6 @@ export const Form = ({ initial, error, errorCode, onSubmit }: Props) => {
             </select>
           </Field>
 
-          <Field id={fid('sink')} label={F.timeSinkLabel} optional hint={F.timeSinkCount(v.timeSink.length, LIMITS.timeSink)}>
-            <textarea
-              id={fid('sink')}
-              class="oa-input oa-textarea"
-              rows={3}
-              maxLength={LIMITS.timeSink}
-              placeholder={F.timeSinkPlaceholder}
-              value={v.timeSink}
-              onInput={set('timeSink')}
-              aria-describedby={`${fid('sink')}-hint`}
-            />
-          </Field>
           <Field id={fid('tools')} label={F.toolsLabel} optional hint={F.timeSinkCount(v.tools.length, LIMITS.tools)}>
             <input
               id={fid('tools')}
@@ -294,18 +282,6 @@ export const Form = ({ initial, error, errorCode, onSubmit }: Props) => {
 
           <Expander label={F.businessToggle} open={businessOpen} onToggle={() => setBusinessOpen((o) => !o)}>
             <p class="oa-expander__help">{F.businessHelp}</p>
-            <Field id={fid('bt')} label={F.businessTypeLabel} hint={F.businessTypeHelp}>
-              <input
-                id={fid('bt')}
-                class="oa-input"
-                type="text"
-                maxLength={LIMITS.businessType}
-                placeholder={F.businessTypePlaceholder}
-                value={v.businessType}
-                onInput={set('businessType')}
-                aria-describedby={`${fid('bt')}-hint`}
-              />
-            </Field>
             <Field id={fid('team')} label={F.teamSizeLabel}>
               <select id={fid('team')} class="oa-input oa-select" value={v.teamSize} onChange={set('teamSize')}>
                 <option value="">{F.teamSizePlaceholder}</option>

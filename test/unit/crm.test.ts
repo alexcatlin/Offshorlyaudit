@@ -1,8 +1,8 @@
 // CRM sync tests. Twenty is a fake fetch: no network, no credentials.
 import { describe, expect, it } from 'vitest';
-import type { AiResult, AuditReport, BuyerFitResult } from '../../shared/types.js';
+import type { AdvancedAgentResult, AdvancedBlueprint, AiResult, AuditReport, BuyerFitResult } from '../../shared/types.js';
 import { CTA } from '../../shared/services.js';
-import { buildNote } from '../../server/crm/summary.js';
+import { advancedNoteBlock, buildNote } from '../../server/crm/summary.js';
 import type { CrmLead } from '../../server/crm/summary.js';
 import { companyDomainFor, createCrmSync, splitName } from '../../server/crm/sync.js';
 import { SESSION_MAX_ENTRIES } from '../../server/http/sessions.js';
@@ -865,5 +865,69 @@ describe('Note summary (Amendment 4)', () => {
     const text = JSON.stringify(note);
     expect(text).toContain('**AI ideas**');
     expect(text).not.toContain('AI cost');
+  });
+});
+
+describe('Agent blueprint note', () => {
+  const blueprint: AdvancedBlueprint = {
+    title: 'Faster *quotes*',
+    summary: 'Drafts [link](x) replies.',
+    nodes: [
+      { kind: 'trigger', title: 'Enquiry arrives', detail: 'A form is filled in.', tools: ['Xero', 'shared inbox'] },
+      { kind: 'agent', title: 'Draft', detail: 'The agent drafts.' },
+      { kind: 'check', title: 'Check', detail: 'A person checks.' },
+      { kind: 'outcome', title: 'Reply sent' },
+    ],
+    measureFirst: 'Time per quote.',
+    risks: ['Misreads', 'Slow'],
+    buildFirst: 'One quote type.',
+  };
+  const done: AdvancedAgentResult[] = [
+    { agent: 'research', finding: 'Your site <i>says</i> quotes take days.', evidence: [{ quote: 'We reply within days', pageUrl: 'https://acme.example/contact', pageLabel: 'Contact' }] },
+    { agent: 'process', finding: 'Mapped two steps.' },
+    { agent: 'risk', finding: 'Added one approval.' },
+  ];
+  const block = () =>
+    advancedNoteBlock({
+      date: '2026-12-05',
+      idea: 'Quote <b>replies</b>',
+      qa: [{ question: 'How?', answer: 'By email' }, { question: 'Who?', answer: '' }],
+      done,
+      blueprint,
+      costUsd: 0.05,
+    });
+  const patches = (calls: Call[]) => calls.filter((c) => c.method === 'PATCH' && c.path.startsWith('/rest/notes/'));
+
+  it('appends to the audit Note after the audit job', async () => {
+    const { sync, calls } = setup(baseHandlers());
+    sync.enqueue(lead(), entry());
+    sync.advancedBlueprint(HASH, 'acme.example', 'ADV BLOCK');
+    expect(await sync.drain(1_000)).toBe(0);
+    expect((patches(calls)[0]!.body as { bodyV2: { markdown: string } }).bodyV2.markdown).toBe('CRM body\n\nADV BLOCK');
+  });
+
+  it('with no Note it is skipped and logged', async () => {
+    const { sync, calls, logs } = setup(baseHandlers());
+    sync.advancedBlueprint(HASH, 'acme.example', 'ADV BLOCK');
+    expect(await sync.drain(1_000)).toBe(0);
+    expect(calls).toHaveLength(0);
+    expect(logs.entries.find((e) => e.msg === 'crm advanced blueprint skipped')?.extra).toMatchObject({ status: 'no_note' });
+  });
+
+  it('escapes visitor and model markdown and labels everything', () => {
+    const b = block();
+    expect(b).toContain('**Agent blueprint** (2026-12-05)');
+    expect(b).toContain('**Research agent:**');
+    expect(b).toContain('- Quote (Contact): "We reply within days"');
+    expect(b).toContain('1. [Starts when] Enquiry arrives: A form is filled in. (uses: Xero, shared inbox)');
+    expect(b).toContain('2. [AI agent] Draft: The agent drafts.');
+    expect(b).toContain('3. [Person approves] Check: A person checks.');
+    expect(b).toContain('4. [Result] Reply sent');
+    expect(b).toContain('**A:** (no answer)');
+    expect(b).toContain(String.raw`Faster \*quotes\*`);
+    expect(b).toContain(String.raw`\[link\]\(x\)`);
+    expect(b).not.toContain('<b>');
+    expect(b).not.toContain('<i>');
+    expect(b).toContain('Advanced AI cost (est.): $0.05');
   });
 });

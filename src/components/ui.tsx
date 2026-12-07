@@ -36,6 +36,44 @@ export const Spinner = ({ small }: { small?: boolean }) => (
   <span class={small ? 'oa-spinner oa-spinner--small' : 'oa-spinner'} aria-hidden="true" />
 );
 
+const ICONS = {
+  research: () => (
+    <>
+      <circle cx="11" cy="11" r="6" />
+      <path d="M20 20l-4.5-4.5" />
+    </>
+  ),
+  process: () => <path d="M4 6h10M4 12h16M4 18h8" />,
+  risk: () => <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />,
+  done: () => <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  trigger: () => <path d="M13 3L5 14h6l-1 7 8-11h-6z" />,
+  agent: () => <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" />,
+  check: () => (
+    <>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 11l2 2 4-4" />
+    </>
+  ),
+  outcome: () => <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+};
+export type IconName = keyof typeof ICONS;
+export const Icon = ({ name, size = 18 }: { name: IconName; size?: number }) => (
+  <svg
+    viewBox="0 0 24 24"
+    width={size}
+    height={size}
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+    focusable="false"
+  >
+    {ICONS[name]()}
+  </svg>
+);
+
 export const ActionTags = ({ impact, effort, owner }: { impact: Lvl; effort: Lvl; owner: Owner }) => (
   <ul class="oa-tags" aria-label="Tags">
     <li class={`oa-tag oa-tag--impact-${impact}`}>{IMPACT_LABELS[impact]}</li>

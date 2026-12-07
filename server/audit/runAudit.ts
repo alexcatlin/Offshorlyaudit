@@ -99,6 +99,8 @@ export interface AuditRun {
   aiBusy: boolean;
   /** The validated request (answers, no email), for the CRM note. */
   request: AuditRequest;
+  /** Page text read for this audit, memory only, for the agents' Research step; never sent to the client. */
+  pages: FetchedPage[];
   /** Resolves once both AI analyses settle with the audit's AI usage and cost; null when AI didn't run. */
   aiCost: Promise<AiCostSummary> | null;
 }
@@ -131,7 +133,7 @@ const optString = (v: unknown, max: number, name: string): { ok: true; value?: s
  * Visitor free text: as optString, then any email address removed (emails never reach a prompt).
  * An answer left with no letters or digits beyond the placeholders is treated as blank.
  */
-const optFreeText = (v: unknown, max: number, name: string): ReturnType<typeof optString> => {
+export const optFreeText = (v: unknown, max: number, name: string): ReturnType<typeof optString> => {
   const r = optString(v, max, name);
   if (!r.ok || !r.value) return r;
   const value = redactEmails(r.value).trim();
@@ -461,5 +463,5 @@ export const runAudit = async (request: AuditRequest, deps: AuditDeps): Promise<
     ...(omitted.length ? { omitted } : {}),
   });
 
-  return { report, buyerFit: buyerFitPromise, ai: aiPromise, fetchLog: site.fetchLog, finalUrl, aiBusy, request, aiCost };
+  return { report, buyerFit: buyerFitPromise, ai: aiPromise, fetchLog: site.fetchLog, finalUrl, aiBusy, request, pages, aiCost };
 };

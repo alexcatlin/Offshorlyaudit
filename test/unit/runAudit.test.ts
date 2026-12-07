@@ -55,6 +55,9 @@ describe('runAudit', () => {
     expect(r.fixFirst.every((f) => f.source === 'check')).toBe(true);
     expect(r.fixFirst.length).toBeLessThanOrEqual(5);
     for (const u of deps.calls) expect(ALLOWED_PATHS.has(new URL(u).pathname)).toBe(true);
+    expect(run.pages.map((p) => p.label)).toEqual(['Home', 'Services', 'About']);
+    expect(run.pages[0]!.text).toContain('Acme Bookkeeping');
+    expect(JSON.stringify(r)).not.toContain('Our team handles invoices');
 
     c.bf.resolve(sampleBuyerFit([{ text: 'Name a client', horizon: 'now', impact: 'high', effort: 'low', owner: 'marketing' }]));
     c.ai.resolve({ status: 'ok', ai: sampleAi() });

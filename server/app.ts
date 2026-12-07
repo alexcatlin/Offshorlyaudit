@@ -21,6 +21,7 @@ import { createEmailChecker } from './lead/email.js';
 import type { MxResolver } from './lead/email.js';
 import { MemoryLedger } from './lead/ledger.js';
 import type { AuditLedger } from './lead/ledger.js';
+import { registerAdvancedRoutes } from './routes/advanced.js';
 import { registerAuditRoutes } from './routes/audit.js';
 import type { AuditEntry } from './routes/audit.js';
 import { registerAdminRoutes } from './routes/admin.js';
@@ -39,6 +40,7 @@ export const RESULT_LIMIT_HOURLY = 30;
 export const FEEDBACK_LIMIT_HOURLY = 60;
 /** Per IP; generous because an office can share one address. Counting is a speed bump, not a control. */
 export const EVENT_LIMIT_HOURLY = 300;
+export const ADVANCED_LIMIT_HOURLY = 30;
 export const SHARE_WRITE_LIMIT_HOURLY = 10;
 export const SHARE_READ_LIMIT_HOURLY = 60;
 export const ADMIN_LIMIT_HOURLY = 10;
@@ -58,6 +60,8 @@ export type AppConfig = Pick<
   | 'rateLimitHourly'
   | 'rateLimitDaily'
   | 'dailyAiAudits'
+  | 'advancedAi'
+  | 'dailyAdvancedRuns'
   | 'maxConcurrentAudits'
   | 'cacheTtlMin'
   | 'trustProxyHops'
@@ -227,7 +231,8 @@ export const buildApp = async (deps: AppDeps): Promise<FastifyInstance> => {
   const research = deps.audit.research ?? null;
   const mailDaily = new DailyCounter(config.mailDailyMax, now);
   const salesAlert = salesAlertFor(app, deps, mailDaily, now);
-  const features: Features = { share: !!reports, email: !!mailer, feedback: true, salesAlert: !!salesAlert, shareRetentionDays: config.shareRetentionDays };
+  const advancedAi = config.advancedAi === 'on' ? (deps.audit.ai?.advanced ?? null) : null;
+  const features: Features = { share: !!reports, email: !!mailer, feedback: true, salesAlert: !!salesAlert, advanced: !!advancedAi, shareRetentionDays: config.shareRetentionDays };
   const sessions = createSessionStore({ ttlMs: config.sessionTtlHours * HOUR, now });
 
   app.get('/healthz', async () => ({
@@ -246,10 +251,11 @@ export const buildApp = async (deps: AppDeps): Promise<FastifyInstance> => {
 
   // Every audit that may run at once can hold both its AI slots.
   const aiSlots = deps.aiMaxConcurrent ?? AI_SLOTS_PER_AUDIT * config.maxConcurrentAudits;
+  const aiSemaphore = new Semaphore(aiSlots);
   registerAuditRoutes(app, {
     audit: {
       ...deps.audit,
-      ai: deps.audit.ai ? limitAiConcurrency(deps.audit.ai, new Semaphore(aiSlots)) : null,
+      ai: deps.audit.ai ? limitAiConcurrency(deps.audit.ai, aiSemaphore) : null,
     },
     auditLimiter: new SlidingWindowLimiter({
       windows: [
@@ -292,6 +298,22 @@ export const buildApp = async (deps: AppDeps): Promise<FastifyInstance> => {
     checkOrigin,
     now,
   });
+
+  if (advancedAi) {
+    registerAdvancedRoutes(app, {
+      sessions,
+      ai: advancedAi,
+      limiter: new SlidingWindowLimiter({ windows: [{ ms: HOUR, max: ADVANCED_LIMIT_HOURLY }], now }),
+      daily: new DailyCounter(config.dailyAdvancedRuns, now),
+      aiSlots: aiSemaphore,
+      ipKey,
+      checkOrigin,
+      crm,
+      salesAlert,
+      crmSyncAllowlisted: config.crmSyncAllowlisted,
+      now,
+    });
+  }
 
   registerEventRoutes(app, {
     metrics,

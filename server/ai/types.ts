@@ -1,10 +1,34 @@
 // Minimal input types for the AI layer. Deliberately not imported from server/cms or
 // server/stack: callers map their results onto these.
-import type { AiSection, CmsInfo, DetectedTech, IndustryChoice, IndustryId, Region, TeamSize } from '../../shared/types.js';
+import type { AiSection, CmsInfo, Customers, DetectedTech, IndustryChoice, IndustryId, Region, TeamSize } from '../../shared/types.js';
 import type { FetchedPage } from '../site/types.js';
 
 /** Detected tech plus the signature's optional `signals` hint (e.g. "support triage"). */
 export type StackTechInput = DetectedTech & { signals?: string };
+
+export interface AdvancedInput {
+  summary: string;
+  industry?: string;
+  customers: Customers;
+  teamSize?: TeamSize;
+  region?: Region;
+  tools?: string;
+  idea: { title: string; process: string; aiApproach: string; measureFirst: string } | { other: string };
+  ideaQuotes: string[];
+  otherIdeas: string[];
+  stackNames: string[];
+}
+
+export interface AdvancedQa {
+  question: string;
+  picked: string | null;
+  text?: string;
+}
+
+export interface AdvancedRunInput extends AdvancedInput {
+  qa: AdvancedQa[];
+  pages: readonly FetchedPage[];
+}
 
 export interface OpportunitiesInput {
   /** Homepage first, then inner pages. */

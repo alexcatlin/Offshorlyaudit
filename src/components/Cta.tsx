@@ -3,14 +3,15 @@ import { track } from '../api.js';
 import { COPY } from '../content/copy.js';
 import { ExternalLink } from './ui.js';
 
-/** Booking card: after "Fix these first" on the audit tab, at the end of the AI tab. */
+/** Booking card: after "Fix these first" on the audit tab, at the end of the AI tab, and in the agent blueprint pop-up. */
 const CONTENT = {
   ai: { heading: COPY.cta.heading, text: COPY.cta.text },
+  'ai-top': { heading: COPY.advanced.ctaHeading, text: COPY.advanced.ctaText },
   pitch: { heading: COPY.cta.pitchHeading, text: COPY.cta.text },
   website: { heading: COPY.cta.websiteHeading, text: COPY.cta.websiteText },
 } as const;
 
-/** 'ai' when ideas are shown, 'pitch' when the AI tab has no ideas, 'website' on the audit tab. */
+/** 'ai' when ideas are shown, 'pitch' when the AI tab has no ideas, 'website' on the audit tab, 'ai-top' in the agent blueprint pop-up. */
 export const Cta = ({ variant }: { variant: keyof typeof CONTENT }) => (
   <aside class="oa-cta" aria-label={CONTENT[variant].heading}>
     <div class="oa-cta__text">

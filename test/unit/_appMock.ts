@@ -152,6 +152,8 @@ export const appConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   rateLimitHourly: 5,
   rateLimitDaily: 20,
   dailyAiAudits: 150,
+  advancedAi: 'on',
+  dailyAdvancedRuns: 10,
   maxConcurrentAudits: 4,
   cacheTtlMin: 360,
   trustProxyHops: 1,

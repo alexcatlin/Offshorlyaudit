@@ -141,6 +141,10 @@ services:
         value: "20"
       - key: DAILY_AI_AUDITS
         value: "50"         # until live usage gives real cost numbers
+      - key: ADVANCED_AI
+        value: "on"
+      - key: DAILY_ADVANCED_RUNS
+        value: "50"         # agent blueprint runs per UTC day (up to 5 AI calls each)
       - key: MAX_CONCURRENT_AUDITS
         value: "4"
       - key: CACHE_TTL_MIN

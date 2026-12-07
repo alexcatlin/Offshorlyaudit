@@ -29,7 +29,7 @@ const routes = () => ({ ...siteRoutes('acme.example'), ...siteRoutes('other.exam
 
 const fakeCrm = (impl?: () => void) => {
   const enqueue = vi.fn<CrmSync['enqueue']>(impl ?? (() => undefined));
-  const crm: CrmSync = { enqueue, shareLinked: () => undefined, drain: async () => 0 };
+  const crm: CrmSync = { enqueue, shareLinked: () => undefined, advancedBlueprint: () => undefined, drain: async () => 0 };
   return { crm, enqueue };
 };
 

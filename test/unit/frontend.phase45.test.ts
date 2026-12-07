@@ -63,7 +63,7 @@ const report = (over: Partial<AuditReport> = {}): AuditReport => ({
 });
 
 const request = { url: 'https://acme.example/' };
-const features = { share: true, email: true, feedback: true, salesAlert: false, shareRetentionDays: 30 };
+const features = { share: true, email: true, feedback: true, salesAlert: false, advanced: false, shareRetentionDays: 30 };
 
 describe('Phase 4: email action', () => {
   it('"Email me this report" only in live mode with features.email, a session and the email', () => {
@@ -132,13 +132,19 @@ describe('Phase 4: email action', () => {
 
   it('footer CRM sentence names the sales email only while the alert is on', () => {
     const crm = (f: Parameters<typeof footerItems>[0]) => renderToString(h(ReportFooter, { report: report(), features: f }));
+    const firstRow = (html: string) => html.slice(html.indexOf('<dl')).match(/<dt>([^<]*)<\/dt><dd>([^<]*)<\/dd>/)?.slice(1);
     const plain = COPY.footer.crm;
     expect(plain).toBe('To follow up, we keep your name, email, site, answers and a results summary in our CRM. If you share or email your report, we add its link too.');
-    expect(crm({ share: true, shareRetentionDays: 30, email: true })).toContain(plain);
-    expect(crm({ share: true, shareRetentionDays: 30, salesAlert: false })).toContain(plain);
-    expect(crm(null)).toContain(plain);
+    expect(COPY.footer.crmShort).toBe('We keep your details in our CRM to follow up.');
+    for (const f of [{ share: true, shareRetentionDays: 30, email: true }, { share: true, shareRetentionDays: 30, salesAlert: false }, null] as const) {
+      const html = crm(f);
+      expect(html).toContain(`<p>${COPY.footer.crmShort} <a`);
+      expect(html).not.toContain(`<p>${plain}`);
+      expect(firstRow(html)).toEqual([COPY.footer.crmLabel, plain]);
+    }
     const on = crm({ share: false, shareRetentionDays: 30, salesAlert: true });
-    expect(on).toContain(COPY.footer.crmWithAlert);
+    expect(on).toContain(`<p>${COPY.footer.crmShort} <a`);
+    expect(firstRow(on)).toEqual([COPY.footer.crmLabel, COPY.footer.crmWithAlert]);
     expect(on).not.toContain(plain);
     expect(COPY.footer.crmWithAlert).toBe(
       'To follow up, we keep your name, email, site, answers and a results summary in our CRM and email them to our sales team via Resend. If you share or email your report, we add its link to the CRM too.',
@@ -217,7 +223,7 @@ describe('Phase 5: industry examples', () => {
     expect(out).toContain(COPY.ai.examplesHeading('legal'));
     expect(out).toContain('What others in legal are doing');
     expect(out).not.toContain('What others in Legal');
-    expect(out).toMatch(/From a web search on 19 November 2026\. Third-party sources we haven(&#39;|')t checked: follow the links to read them\./);
+    expect(out).toMatch(/From a web search on 19 November 2026\. We haven(&#39;|')t checked these third-party sources\./);
     expect(out).toContain('One firm describes sorting new enquiries with an assistant.');
     expect(out).toContain('Intake with AI (example.com)');
     expect(out).toContain('other.example');

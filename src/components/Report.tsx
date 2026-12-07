@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { AuditReport, AuditRequest, Features } from '../../shared/types.js';
+import type { AuditReport, AuditRequest } from '../../shared/types.js';
 import { COPY } from '../content/copy.js';
 import { aiCount, formatDate, hasBuyerFit } from '../lib/report.js';
 import { nextTabIndex } from '../lib/tabs.js';
@@ -16,15 +16,16 @@ import { HealthSection, SecuritySection } from './MeasuredSections.js';
 import { ScoreTiles } from './ScoreTiles.js';
 import { VerdictCard } from './VerdictCard.js';
 import { WhatWeRead, ReportFooter } from './WhatWeRead.js';
+import type { FooterFeatures } from './WhatWeRead.js';
 import { WhatsWorking } from './WhatsWorking.js';
 
 const TABS = ['website', 'ai'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
- * live: the visitor's own report (tabs, actions, feedback, restart).
- * shared: a saved snapshot at /r/:id (tabs, Save as PDF only; no feedback or restart).
- * print: both panels in sequence, every section open, no tabs, feedback or restart (Amendment 5
+ * live: the visitor's own report (tabs, actions, feedback, agent blueprint card).
+ * shared: a saved snapshot at /r/:id (tabs, Save as PDF only; no feedback or agent blueprint).
+ * print: both panels in sequence, every section open, no tabs, feedback or agent blueprint (Amendment 5
  *   Phase 1). Actions stay mounted (hidden by print CSS) so in-place printing keeps their state.
  */
 export type ReportMode = 'live' | 'shared' | 'print';
@@ -33,7 +34,6 @@ interface Props {
   report: AuditReport;
   request: AuditRequest;
   mode?: ReportMode;
-  onRestart?: () => void;
   initialTab?: Tab;
   /** The actions row (ReportActions) under the ContextBar; kept mounted in print mode, hidden by print CSS. */
   actions?: ComponentChildren;
@@ -44,7 +44,8 @@ interface Props {
   /** Accepted votes by idea index, so the buttons keep their pressed state across in-place print. */
   votes?: Readonly<Record<number, Vote>>;
   /** Footer privacy copy switches on `share` (and `email`). */
-  features?: Pick<Features, 'share' | 'shareRetentionDays'> & Partial<Pick<Features, 'email' | 'salesAlert'>> | null;
+  features?: FooterFeatures | null;
+  advanced?: ComponentChildren;
 }
 
 const WebsitePanel = ({ report }: { report: AuditReport }) => {
@@ -77,7 +78,7 @@ const WebsitePanel = ({ report }: { report: AuditReport }) => {
   );
 };
 
-export const Report = ({ report, request, mode = 'live', onRestart, initialTab = 'website', actions, banner, onVote, votes, features }: Props) => {
+export const Report = ({ report, request, mode = 'live', initialTab = 'website', actions, banner, onVote, votes, features, advanced }: Props) => {
   const [tab, setTab] = useState<Tab>(initialTab);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -191,20 +192,17 @@ export const Report = ({ report, request, mode = 'live', onRestart, initialTab =
             >
               <WebsitePanel report={report} />
             </div>
-
-            <div id="oa-panel-ai" role="tabpanel" aria-labelledby="oa-tab-ai" class="oa-panel" hidden={tab !== 'ai'} tabIndex={0}>
-              <AiOpportunities report={report} request={request} onVote={voteHandler} votes={votes} />
-            </div>
           </>
         )}
 
-        {mode === 'live' && onRestart && (
-          <p class="oa-restart">
-            <button type="button" class="oa-button oa-button--outline" onClick={onRestart}>
-              {COPY.footer.newAudit}
-            </button>
-          </p>
+        {(!print || !!advanced) && (
+          <div class="oa-panel-wrap" hidden={print}>
+            <div id="oa-panel-ai" role="tabpanel" aria-labelledby="oa-tab-ai" class="oa-panel" hidden={tab !== 'ai'} tabIndex={0}>
+              <AiOpportunities report={report} request={request} onVote={voteHandler} votes={votes} advanced={advanced} />
+            </div>
+          </div>
         )}
+
         <ReportFooter report={report} features={features} open={print} />
       </article>
     </ForceOpenContext.Provider>

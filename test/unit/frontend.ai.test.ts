@@ -161,10 +161,9 @@ describe('Form order (Amendment 4)', () => {
     return i;
   };
 
-  it('URL, email, industry, time sink, tools, both expanders, then the submit button, then the merged notice', () => {
+  it('URL, email, industry, tools, both expanders, then the submit button, then the merged notice', () => {
     const url = at(COPY.form.urlLabel);
     const industry = at(COPY.form.industryLabel);
-    const sink = at(COPY.form.timeSinkLabel);
     const tools = at(COPY.form.toolsLabel);
     const business = at(COPY.form.businessToggle);
     const buyer = at(COPY.form.buyerToggle);
@@ -173,8 +172,7 @@ describe('Form order (Amendment 4)', () => {
     const privacy = at(COPY.form.privacyNotice.slice(0, 40));
     expect(url).toBeLessThan(email);
     expect(email).toBeLessThan(industry);
-    expect(industry).toBeLessThan(sink);
-    expect(sink).toBeLessThan(tools);
+    expect(industry).toBeLessThan(tools);
     expect(tools).toBeLessThan(business);
     expect(tools).toBeLessThan(html.indexOf('oa-expander__body'));
     expect(html).toContain(`${COPY.form.toolsLabel} <span class="oa-label__optional">${COPY.form.optional}</span>`);
@@ -210,10 +208,9 @@ describe('Form order (Amendment 4)', () => {
     const toggles = (initial: Partial<typeof EMPTY_FORM>) =>
       [...renderToString(h(Form, { initial: { ...EMPTY_FORM, ...initial }, error: null, onSubmit: () => undefined })).matchAll(/aria-expanded="(true|false)"/g)].map((m) => m[1]);
     expect(toggles({ teamSize: '11-50' })).toEqual(['true', 'false']);
-    expect(toggles({ tools: 'Xero', timeSink: 'Typing up quotes' })).toEqual(['false', 'false']);
-    const kept = renderToString(h(Form, { initial: { ...EMPTY_FORM, tools: 'Xero', timeSink: 'Typing up quotes' }, error: null, onSubmit: () => undefined }));
+    expect(toggles({ tools: 'Xero' })).toEqual(['false', 'false']);
+    const kept = renderToString(h(Form, { initial: { ...EMPTY_FORM, tools: 'Xero' }, error: null, onSubmit: () => undefined }));
     expect(kept).toContain('value="Xero"');
-    expect(kept).toContain('Typing up quotes');
   });
 
   it('lead notice mentions the answers going to the CRM; customer labels say whose industry it is', () => {
@@ -231,12 +228,6 @@ describe('buildRequest (Amendment 4)', () => {
     expect(blank).not.toHaveProperty('tools');
     expect(buildRequest({ ...EMPTY_FORM, industry: 'nope' as never }, 'https://a.com/')).not.toHaveProperty('industry');
     expect(buildRequest({ ...EMPTY_FORM, tools: 'x'.repeat(400) }, 'https://a.com/').tools).toHaveLength(150);
-  });
-
-  it('trims the time sink, omits it when blank, and clips it to 200 characters', () => {
-    expect(buildRequest({ ...EMPTY_FORM, timeSink: '  Chasing invoices ' }, 'https://a.com/').timeSink).toBe('Chasing invoices');
-    expect(buildRequest({ ...EMPTY_FORM, timeSink: '   ' }, 'https://a.com/')).not.toHaveProperty('timeSink');
-    expect(buildRequest({ ...EMPTY_FORM, timeSink: 'x'.repeat(400) }, 'https://a.com/').timeSink).toHaveLength(200);
   });
 });
 

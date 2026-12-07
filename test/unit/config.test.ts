@@ -161,4 +161,10 @@ describe('Amendment 5 env (Phases 2–3)', () => {
     expect(() => loadConfig({ SHARE_RETENTION_DAYS: '366' })).toThrow(/SHARE_RETENTION_DAYS/);
     expect(() => loadConfig({ SHARE_MAX_FILES: 'lots' })).toThrow(/SHARE_MAX_FILES/);
   });
+
+  it('reads the agent blueprint settings', () => {
+    expect(loadConfig({})).toMatchObject({ advancedAi: 'on', dailyAdvancedRuns: 50 });
+    expect(loadConfig({ ADVANCED_AI: 'OFF', DAILY_ADVANCED_RUNS: '3' })).toMatchObject({ advancedAi: 'off', dailyAdvancedRuns: 3 });
+    expect(() => loadConfig({ ADVANCED_AI: 'maybe' })).toThrow(/ADVANCED_AI/);
+  });
 });

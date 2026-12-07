@@ -194,7 +194,7 @@ const asksProviderForMoney = (text: string): boolean =>
     });
   });
 
-const hasSalesWording = (text: string): boolean => SALES_WORDING.some((re) => re.test(text)) || asksProviderForMoney(text);
+export const hasSalesWording = (text: string): boolean => SALES_WORDING.some((re) => re.test(text)) || asksProviderForMoney(text);
 
 const firstStepFor = (value: unknown, figureSources: readonly string[], names: readonly string[]): string => {
   const stepRaw = cleanUncapped(value);

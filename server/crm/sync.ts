@@ -24,6 +24,7 @@ export interface CrmSync {
   /** `cacheHit`: the entry came from the audit cache, so its AI cost was paid by an earlier run. */
   enqueue(lead: CrmLead, entry: AuditEntry, opts?: { cacheHit?: boolean }): void;
   shareLinked(emailHash: string, domain: string, url: string): void;
+  advancedBlueprint(emailHash: string, domain: string, markdown: string): void;
   /** Waits up to `ms` for queued jobs; resolves with the number left undone. */
   drain(ms: number): Promise<number>;
 }
@@ -76,7 +77,10 @@ export const wait = <T>(p: Promise<T> | null, ms: number): Promise<T | null> => 
   return Promise.race([p.catch(() => null), t]).finally(() => clearTimeout(timer));
 };
 
-type Job = { kind: 'audit'; lead: CrmLead; entry: AuditEntry; cacheHit: boolean } | { kind: 'share'; emailHash: string; domain: string; url: string };
+type Job =
+  | { kind: 'audit'; lead: CrmLead; entry: AuditEntry; cacheHit: boolean }
+  | { kind: 'share'; emailHash: string; domain: string; url: string }
+  | { kind: 'advanced'; emailHash: string; domain: string; markdown: string };
 
 const jobMeta = (job: Job) =>
   job.kind === 'audit' ? { emailHash: job.lead.emailHash, domain: job.entry.report.domain } : { emailHash: job.emailHash, domain: job.domain };
@@ -151,6 +155,21 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
     await step('note share link', meta, () => client.updateNote(noteId, `${body}\n\n**Shared report:** ${autolink(job.url)}`));
   };
 
+  const runAdvanced = async (job: Extract<Job, { kind: 'advanced' }>): Promise<void> => {
+    const meta = { emailHash: logHash(job.emailHash), domain: job.domain };
+    const noteId = notes.get(`${job.emailHash}|${job.domain}`);
+    if (!noteId) {
+      log('info', 'crm advanced blueprint skipped', { ...meta, step: 'advanced', status: 'no_note' });
+      return;
+    }
+    const current = await step('note read', meta, () => client.getNoteMarkdown(noteId));
+    if (current === null) {
+      log('info', 'crm advanced blueprint skipped', { ...meta, step: 'advanced', status: 'no_markdown' });
+      return;
+    }
+    await step('note advanced', meta, () => client.updateNote(noteId, `${current.trimEnd()}\n\n${job.markdown}`));
+  };
+
   const run = async ({ lead, entry, cacheHit }: Extract<Job, { kind: 'audit' }>): Promise<void> => {
     const report = entry.report;
     const meta = { emailHash: logHash(lead.emailHash), domain: report.domain };
@@ -211,13 +230,19 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
     log('info', 'crm synced', { ...meta, step: 'done', status: 'ok', company: !!companyId });
   };
 
+  const runJob = (job: Job): Promise<void> => {
+    if (job.kind === 'audit') return run(job);
+    if (job.kind === 'share') return runShare(job);
+    return runAdvanced(job);
+  };
+
   const pump = async (): Promise<void> => {
     if (running) return;
     running = true;
     try {
       for (let job = queue.shift(); job; job = queue.shift()) {
         try {
-          await (job.kind === 'audit' ? run(job) : runShare(job));
+          await runJob(job);
         } catch (e) {
           if (!(e instanceof StepFailed)) {
             const m = jobMeta(job);
@@ -263,6 +288,10 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
 
     shareLinked(emailHash, domain, url) {
       push({ kind: 'share', emailHash, domain, url });
+    },
+
+    advancedBlueprint(emailHash, domain, markdown) {
+      push({ kind: 'advanced', emailHash, domain, markdown });
     },
 
     async drain(ms) {

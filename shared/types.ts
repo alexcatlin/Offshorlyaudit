@@ -458,6 +458,7 @@ export interface Features {
   email: boolean;
   feedback: boolean;
   salesAlert: boolean;
+  advanced: boolean;
   /** Days a shared report is kept (footer copy and the link notice). */
   shareRetentionDays: number;
 }
@@ -513,7 +514,7 @@ export interface FeedbackBody {
 /**
  * POST /api/event (spec 001): visitor events counted as daily totals. `form_view` is the audit form
  * shown, once per page load, and takes no placement. Placements name the booking
- * card or link: `ai` end of the AI tab, `ai-top` reserved (accepted, not emitted by any button yet), `pitch` AI tab with
+ * card or link: `ai` end of the AI tab, `ai-top` the agent blueprint pop-up, `pitch` AI tab with
  * no ideas, `website` audit tab, `blocked` the "email already used" alert, `audit-link` the
  * shared page's "Run a free audit of your own site".
  */
@@ -531,6 +532,70 @@ export interface EventBody {
   session?: string;
   /** True only from the shared report page (no session there). */
   shared?: true;
+}
+
+export const ADVANCED_LIMITS = { other: 150, answer: 200 } as const;
+
+export interface AdvancedQuestion {
+  text: string;
+  choices: string[];
+}
+
+export interface AdvancedAnswer {
+  choice: number | null;
+  text?: string;
+}
+
+export interface AdvancedQuestionsBody {
+  session: string;
+  ideaIndex: number | null;
+  other?: string;
+}
+
+export interface AdvancedQuestionsResponse {
+  questions: AdvancedQuestion[];
+  ideaIndex: number | null;
+  other?: string;
+}
+
+/** The agent cast, in run order; display names live in the client copy. */
+export const ADVANCED_AGENTS = ['research', 'process', 'risk'] as const;
+export type AdvancedAgentId = (typeof ADVANCED_AGENTS)[number];
+
+export interface AdvancedAgentResult {
+  agent: AdvancedAgentId;
+  finding: string;
+  evidence?: Pick<EvidenceQuote, 'quote' | 'pageUrl' | 'pageLabel'>[];
+}
+
+export type BlueprintNodeKind = 'trigger' | 'agent' | 'check' | 'outcome';
+
+export interface BlueprintNode {
+  kind: BlueprintNodeKind;
+  title: string;
+  detail?: string;
+  tools?: string[];
+  handoff?: string;
+}
+
+export interface AdvancedBlueprint {
+  title: string;
+  summary: string;
+  nodes: BlueprintNode[];
+  measureFirst: string;
+  risks: string[];
+  buildFirst: string;
+}
+
+export interface AdvancedRunBody {
+  session: string;
+  agent: number;
+  answers?: AdvancedAnswer[];
+}
+
+export interface AdvancedRunResponse {
+  done: AdvancedAgentResult[];
+  blueprint?: AdvancedBlueprint;
 }
 
 // ---------- Errors ----------
@@ -556,6 +621,8 @@ export type ErrorCode =
   | 'already_sent'
   /** 503: the share store refused (off, full, low disk, snapshot too large). */
   | 'share_unavailable'
+  | 'advanced_full'
+  | 'advanced_used'
   /** 502: the email provider failed (Phase 4). */
   | 'email_failed';
 

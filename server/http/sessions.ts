@@ -5,6 +5,7 @@
 // act through it. The token travels in JSON bodies only (never a URL, never a log line). Sessions
 // live in memory: after a restart they are gone and the routes answer 410 session_expired.
 import { randomBytes } from 'node:crypto';
+import type { AdvancedState } from '../routes/advanced.js';
 import type { AuditEntry } from '../routes/audit.js';
 import { TtlLruCache } from './limits.js';
 import type { Clock } from './limits.js';
@@ -26,6 +27,7 @@ export interface AuditSession {
   shareId?: string;
   shareExpiresAt?: string;
   emailSent: boolean;
+  advanced?: AdvancedState;
   /** Feedback lines written through this session (POST /api/feedback caps it). */
   feedbackWrites: number;
   /** True once this session's report view was counted (spec 001: one view per report). */

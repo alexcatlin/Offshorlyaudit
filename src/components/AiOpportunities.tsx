@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useContext, useEffect, useId, useState } from 'preact/hooks';
 import { industryPhrase, OTHER_INDUSTRY_FALLBACK_LABEL } from '../../shared/industries.js';
 import type { AiOpportunity, AiSection, AuditReport, AuditRequest, Basis, ExampleSource, IndustryExample } from '../../shared/types.js';
@@ -298,11 +299,13 @@ export const AiOpportunities = ({
   request,
   onVote,
   votes,
+  advanced,
 }: {
   report: AuditReport;
   request: AuditRequest;
   onVote?: VoteHandler;
   votes?: Readonly<Record<number, Vote>>;
+  advanced?: ComponentChildren;
 }) => {
   const status = report.aiStatus;
 
@@ -365,6 +368,7 @@ export const AiOpportunities = ({
         onVote={onVote}
         votes={votes}
       />
+      {advanced}
       <IndustryExamples
         examples={ai.industryExamples}
         label={ai.research ? industryPhrase(ai.research.industryId, ai.research.label) : industryPhrase(ai.industry?.id, industryLabel)}

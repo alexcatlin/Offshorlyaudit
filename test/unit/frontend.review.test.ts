@@ -253,7 +253,7 @@ describe('§1 "customer", not "buyer"', () => {
 
   it('no visible "buyer" anywhere in the form, the report (live and print) or the copy file', () => {
     const form = renderToString(h(Form, { initial: EMPTY_FORM, error: null, onSubmit: () => undefined }));
-    const live = renderToString(h(Report, { report: report(), request, onRestart: () => undefined }));
+    const live = renderToString(h(Report, { report: report(), request }));
     const printed = renderToString(h(Report, { report: report(), request, mode: 'print' }));
     for (const html of [form, live, printed]) expect(textOnly(html)).not.toMatch(/buyer/i);
     // String values only (keys such as buyerToggle are identifiers); templates are covered by the renders above.
@@ -326,7 +326,7 @@ describe('§4 tabs', () => {
   });
 
   it('no foot links: the tabs at the top are enough', () => {
-    const html = renderToString(h(Report, { report: report(), request, onRestart: () => undefined }));
+    const html = renderToString(h(Report, { report: report(), request }));
     expect(html).not.toMatch(/Next: Where AI can help|Back to: Website audit|oa-tabfoot/);
     expect(css).not.toContain('oa-tabfoot');
   });
@@ -352,10 +352,10 @@ describe('§6 footer', () => {
   it('"About this report": three visible lines and a privacy link, the rest folded in a closed <details>', () => {
     const html = renderToString(h(ReportFooter, { report: report({ attributions: ['Wordfence Intelligence (vulnerability data, https://www.wordfence.com/threat-intel/)'] }), features }));
     expect(html).toMatch(
-      /<footer class="oa-report-foot"><h3 class="oa-report-foot__heading">About this report<\/h3><p>We only look at.*?<\/p><p>Your pages and answers.*?<\/p><p>To follow up, we keep your name, email.*?<a href="[^"]+"[^>]*>Privacy policy.*?<\/a><\/p><details class="oa-report-foot__more"><summary>How we handle your data<\/summary><dl/s,
+      /<footer class="oa-report-foot"><h3 class="oa-report-foot__heading">About this report<\/h3><p>We only look at.*?<\/p><p>Your pages and answers.*?<\/p><p>We keep your details in our CRM to follow up\. <a href="[^"]+"[^>]*>Privacy policy.*?<\/a><\/p><details class="oa-report-foot__more"><summary>How we handle your data<\/summary><dl/s,
     );
     const labels = [...html.matchAll(/<dt>([^<]+)<\/dt>/g)].map((m) => m[1]);
-    expect(labels).toEqual(['Saved reports', 'Idea ratings', 'Usage counts', 'Emailed reports', 'Data sources']);
+    expect(labels).toEqual(['Follow-up', 'Saved reports', 'Idea ratings', 'Usage counts', 'Emailed reports', 'Data sources']);
     expect(html).toContain('<dd>Wordfence Intelligence (vulnerability data, https://www.wordfence.com/threat-intel/).</dd>');
     expect(html).not.toContain('Data sources:');
   });
@@ -369,7 +369,7 @@ describe('§6 footer', () => {
 
   it('"How we handle your data" is closed in live and shared, open only in print; ?expand=1 only touches Collapsible', () => {
     const closed = /<details class="oa-report-foot__more"><summary>/;
-    expect(renderToString(h(Report, { report: report(), request, onRestart: () => undefined, features }))).toMatch(closed);
+    expect(renderToString(h(Report, { report: report(), request, features }))).toMatch(closed);
     expect(renderToString(h(Report, { report: report(), request, mode: 'shared', features }))).toMatch(closed);
     expect(renderToString(h(Report, { report: report(), request, mode: 'print', features }))).toContain('<details class="oa-report-foot__more" open>');
     expect(readFileSync(join(ROOT, 'src/components/WhatWeRead.tsx'), 'utf8')).not.toMatch(/DEV_EXPAND|expand/);
@@ -389,15 +389,11 @@ describe('§6 footer', () => {
     expect(css).toMatch(/\.oa-opp__service \+ \.oa-feedback \{[^}]*border-top: 0;/);
   });
 
-  it('open in print; "Run another audit" sits under the panels, above the footer, live only', () => {
+  it('report footer details are open in print and closed live', () => {
     const printed = renderToString(h(Report, { report: report(), request, mode: 'print', features }));
     expect(printed).toContain('<details class="oa-report-foot__more" open>');
-    const live = renderToString(h(Report, { report: report(), request, onRestart: () => undefined, features }));
+    const live = renderToString(h(Report, { report: report(), request, features }));
     expect(live).toContain('<details class="oa-report-foot__more">');
-    const restart = live.indexOf(COPY.footer.newAudit);
-    expect(restart).toBeGreaterThan(live.indexOf('id="oa-panel-ai"'));
-    expect(restart).toBeLessThan(live.indexOf(COPY.footer.heading));
-    expect(css).toMatch(/\.oa-restart \{\s*display: flex;\s*justify-content: flex-end;/);
   });
 });
 

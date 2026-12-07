@@ -1,7 +1,7 @@
 // The CRM Note for one audit (Amendment 3 §4): title and markdown body. Pure.
 import { INDUSTRIES } from '../../shared/industries.js';
 import { CTA } from '../../shared/services.js';
-import { REGIONS, type AiOpportunity, type AiResult, type AuditReport, type AuditRequest, type BuyerFitResult, type CheckResult, type FixItem } from '../../shared/types.js';
+import { REGIONS, type AdvancedAgentId, type AdvancedAgentResult, type AdvancedBlueprint, type AiOpportunity, type BlueprintNodeKind, type AiResult, type AuditReport, type AuditRequest, type BuyerFitResult, type CheckResult, type FixItem } from '../../shared/types.js';
 
 export interface CrmLead {
   /** Lowercased as typed (not the canonical gate form). */
@@ -135,4 +135,45 @@ export const buildNote = ({ lead, report, buyerFit, ai, request, costUsd }: Note
     `Booking link shown: ${CTA.consultation.url}`,
   );
   return { title: noteTitle(lead, report), markdown: out.join('\n') };
+};
+
+export const BLUEPRINT_KIND_LABEL: Record<BlueprintNodeKind, string> = {
+  trigger: 'Starts when',
+  agent: 'AI agent',
+  check: 'Person approves',
+  outcome: 'Result',
+};
+
+export const ADVANCED_AGENT_LABEL: Record<AdvancedAgentId, string> = {
+  research: 'Research agent',
+  process: 'Process agent',
+  risk: 'Risk agent',
+};
+
+export interface AdvancedNoteInput {
+  date: string;
+  idea: string;
+  qa: { question: string; answer: string }[];
+  done: AdvancedAgentResult[];
+  blueprint: AdvancedBlueprint;
+  costUsd: number | null;
+}
+
+export const advancedNoteBlock = (i: AdvancedNoteInput): string => {
+  const b = i.blueprint;
+  const out = [`**Agent blueprint** (${i.date})`, `**Idea:** ${line(i.idea, 200)}`];
+  for (const q of i.qa) out.push(`**Q:** ${line(q.question, 200)} **A:** ${line(q.answer, 400) || '(no answer)'}`);
+  for (const d of i.done) {
+    out.push(`**${ADVANCED_AGENT_LABEL[d.agent]}:** ${line(d.finding)}`);
+    for (const e of d.evidence ?? []) out.push(`- Quote (${line(e.pageLabel, 60)}): "${line(e.quote, 300)}"`);
+  }
+  out.push(`**Blueprint:** ${line(b.title, 100)} - ${line(b.summary)}`);
+  b.nodes.forEach((n, idx) => {
+    const detail = n.detail ? `: ${line(n.detail)}` : '';
+    const uses = n.tools?.length ? ` (uses: ${n.tools.map((t) => line(t, 60)).join(', ')})` : '';
+    out.push(`${idx + 1}. [${BLUEPRINT_KIND_LABEL[n.kind]}] ${line(n.title, 100)}${detail}${uses}`);
+  });
+  out.push(`**Measure first:** ${line(b.measureFirst)}`, `**Risks:** ${b.risks.map((r) => line(r, 200)).join('; ')}`, `**Build first:** ${line(b.buildFirst)}`);
+  if (typeof i.costUsd === 'number' && Number.isFinite(i.costUsd)) out.push(`Advanced AI cost (est.): ${formatUsd(i.costUsd)}`);
+  return out.join('\n');
 };

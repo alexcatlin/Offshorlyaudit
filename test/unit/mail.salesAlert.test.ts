@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { AiResult, AuditReport, BuyerFitResult } from '../../shared/types.js';
+import type { AdvancedAgentResult, AdvancedBlueprint, AiResult, AuditReport, BuyerFitResult } from '../../shared/types.js';
 import type { CrmLead } from '../../server/crm/summary.js';
 import { DailyCounter } from '../../server/http/limits.js';
 import type { AuditEntry } from '../../server/routes/audit.js';
 import { escapeHtml } from '../../server/mail/layout.js';
-import { buildSalesAlert, createSalesAlert } from '../../server/mail/salesAlert.js';
+import { buildAdvancedAlert, buildSalesAlert, createSalesAlert } from '../../server/mail/salesAlert.js';
+import type { AdvancedAlertInput } from '../../server/mail/salesAlert.js';
 import type { AlertLog } from '../../server/mail/salesAlert.js';
 import type { MailMessage, MailResult, Mailer } from '../../server/mail/types.js';
 import { deferred, sampleAi, sampleBuyerFit } from './_appMock.js';
@@ -417,5 +418,69 @@ describe('createSalesAlert', () => {
     expect(all).not.toContain(EMAIL);
     expect(all).not.toContain('Bloggs');
     expect(all).not.toContain(HASH);
+  });
+});
+
+const advancedBlueprint: AdvancedBlueprint = {
+  title: 'Faster quotes',
+  summary: 'Drafts replies.',
+  nodes: [
+    { kind: 'trigger', title: 'Enquiry arrives', detail: 'A form is filled in.', tools: ['Xero'] },
+    { kind: 'agent', title: 'Draft', detail: 'The agent drafts.' },
+    { kind: 'check', title: 'Check', detail: 'A person checks.' },
+    { kind: 'outcome', title: 'Reply sent' },
+  ],
+  measureFirst: 'Time per quote.',
+  risks: ['Misreads'],
+  buildFirst: 'One quote type.',
+};
+
+const advancedDone: AdvancedAgentResult[] = [
+  { agent: 'research', finding: 'Your site says <b>days</b>.', evidence: [{ quote: 'We reply within days', pageUrl: 'https://acme.example/contact', pageLabel: 'Contact' }] },
+  { agent: 'process', finding: 'Mapped two steps.' },
+  { agent: 'risk', finding: 'Added one approval.' },
+];
+
+const advancedInput = (over: Partial<AdvancedAlertInput> = {}): AdvancedAlertInput => ({
+  test: false,
+  optIn: false,
+  domain: 'acme.example',
+  url: 'https://acme.example/',
+  auditId: ID,
+  emailHash: HASH,
+  key: 'k1',
+  idea: 'Quote replies',
+  qa: [{ question: 'How do orders arrive?', answer: '<script>alert(1)</script>' }],
+  done: advancedDone,
+  blueprint: advancedBlueprint,
+  ...over,
+});
+
+describe('buildAdvancedAlert', () => {
+  it('escapes answers and tags the subject', () => {
+    const a = buildAdvancedAlert(advancedInput({ test: true }));
+    expect(a.html).not.toContain('<script>');
+    expect(a.html).toContain('&lt;script&gt;');
+    expect(a.html).not.toContain('<b>days');
+    expect(a.html).toContain('&lt;b&gt;days');
+    expect(a.subject).toBe('[Test] [No offers] Agent blueprint: acme.example');
+    expect(a.text).toContain('[AI agent] Draft');
+    expect(a.text).toContain('[Person approves] Check');
+    expect(a.text).toContain('What the agents found:');
+    expect(a.text).toContain('"We reply within days" (Contact page)');
+    expect(a.html).toContain('What the agents found');
+    expect(a.text).toContain('first sales alert for acme.example');
+    expect(a.text).not.toContain(EMAIL);
+    expect(a.html).not.toContain(EMAIL);
+    expect(buildAdvancedAlert(advancedInput({ optIn: true })).subject).toBe('[Opt-in] Agent blueprint: acme.example');
+  });
+
+  it('createSalesAlert().advanced respects the daily reserve', async () => {
+    const h = harness({ max: 4 });
+    for (const k of ['a', 'b', 'c', 'd']) h.alert.advanced(advancedInput({ key: k }));
+    await h.flush();
+    expect(h.sent).toHaveLength(3);
+    expect(h.sent[0]!.idempotencyKey).not.toBe(h.sent[1]!.idempotencyKey);
+    expect(h.logs.find((l) => l.level === 'warn')).toMatchObject({ msg: 'sales_alert_advanced', extra: { status: 'daily_cap' } });
   });
 });

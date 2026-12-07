@@ -6,6 +6,8 @@ import type { BuyerFitInput } from '../ai/buyerFit/run.js';
 import type { CallJson, UsageSink } from '../ai/client.js';
 import type { Semaphore } from '../http/limits.js';
 import { fixtureBuyerFit, fixtureOpportunities } from '../ai/fixture.js';
+import { fixtureAdvanced, liveAdvanced } from '../ai/advanced/run.js';
+import type { AdvancedAi } from '../ai/advanced/run.js';
 import { runOpportunities } from '../ai/opportunities/run.js';
 import type { OpportunitiesInput, OpportunitiesResult } from '../ai/types.js';
 
@@ -21,6 +23,7 @@ export interface AiEngine {
    * engine is unlimited and is used directly.
    */
   reserve?: () => AiReservation | null;
+  advanced?: AdvancedAi;
 }
 
 /** Slots held for one audit. `engine` runs each analysis once, on its own slot. */
@@ -34,6 +37,7 @@ export const liveEngine = (call: CallJson): AiEngine => ({
   mode: 'live',
   buyerFit: (input, logMeta, onUsage) => runBuyerFit(input, { call, logMeta, ...(onUsage ? { onUsage } : {}) }),
   opportunities: (input, logMeta, onUsage) => runOpportunities(input, { call, logMeta, ...(onUsage ? { onUsage } : {}) }),
+  advanced: liveAdvanced(call),
 });
 
 /** Thrown when an analysis runs without a slot (unreserved, or its slot already used). */
@@ -127,5 +131,6 @@ export const fixtureEngine = (): AiEngine => ({
     const { fixture: _fixture, ...result } = fixtureOpportunities(input);
     return result;
   },
+  advanced: fixtureAdvanced(),
   // Fixture output makes no API calls, so there is no usage to report.
 });

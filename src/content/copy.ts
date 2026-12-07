@@ -164,6 +164,80 @@ const ACTIONS = {
   emailAlready: "We've already emailed this report.",
 } as const;
 
+const ADVANCED = {
+  eyebrow: 'AI agents at work',
+  heading: 'Watch three AI agents build your workflow',
+  cardIntro: 'Pick one of your ideas and answer two or three questions. Three AI agents then work on it one after another, while you watch, and hand you a blueprint of the workflow.',
+  start: 'Try it on one of your ideas',
+  resume: 'Carry on',
+  watch: 'Watch them work',
+  cardWorking: (n: number, name: string) => `Agent ${n} of 3 working: ${name}`,
+  cardStopped: 'One of the agents stopped. Open it to try again.',
+  readyHeading: 'Your workflow blueprint is ready',
+  view: 'Open the blueprint',
+  progress: (n: number) => `Step ${n} of 3`,
+  agentProgress: (n: number) => `Agent ${n} of 3`,
+  runDoneHeading: 'Blueprint ready',
+  close: 'Close',
+  backToReport: 'Back to my report',
+  keepReading: 'Keep reading my report',
+  pickLegend: 'Which idea should the agents work on?',
+  pickIntro: "We'll ask two or three quick questions. Then three AI agents take turns: one re-reads your website, one maps the steps, and one checks the risks and adds points where a person approves.",
+  votedHint: 'you marked this useful',
+  other: 'Something else',
+  otherLabel: 'What would you like help with?',
+  otherPlaceholder: 'For example: chasing unpaid invoices',
+  pickRequired: 'Choose an idea, or tell us what you would like help with.',
+  next: 'Ask me the questions',
+  loadingQuestions: 'Preparing your questions…',
+  loadingDetail: "This usually takes under a minute. You can close this and keep reading your report; we'll carry on in the background.",
+  questionsHeading: 'A few quick questions',
+  questionsIntro: (idea: string) => `A few questions about "${idea}". Tap the answer closest to yours and add a note if it helps. Skip anything you're not sure about.`,
+  noteLabel: 'Add a note',
+  submit: 'Start the agents',
+  privacy: (alert: boolean) =>
+    `Your idea and answers go to Anthropic's Claude, which runs the agents. We add your answers and the blueprint to our CRM${alert ? ' and email them to our sales team' : ''} so we can follow up. Your email is never sent to Anthropic.`,
+  runHeading: 'The agents are working',
+  runIntro: (idea: string) => `Three agents are working on "${idea}", one after another. Each builds on what the last one found.`,
+  runAway: "You can close this and keep reading. They'll keep going, and the card under your report shows when the blueprint is ready.",
+  retry: 'Try again',
+  agents: {
+    research: { name: 'Research agent', role: 'Re-reads your website for this process', doing: ['Opening the pages we read during your audit', 'Looking for how this work happens today', 'Picking out a quote that shows it'] },
+    process: { name: 'Process agent', role: 'Maps the steps and the tools each one needs', doing: ['Listing what starts the work', 'Mapping each step and who does it', 'Matching tools to each step'] },
+    risk: { name: 'Risk agent', role: 'Checks what could go wrong and adds human checks', doing: ['Looking for steps that could go wrong', 'Adding points where a person approves', 'Checking nothing goes out without a yes'] },
+  },
+  status: { queued: 'Waiting its turn', working: 'Working', done: 'Done', failed: 'Stopped' },
+  handoff: { research: 'Hands what it found to the Process agent', process: 'Hands the steps to the Risk agent', risk: 'Hands the checked workflow to your blueprint' },
+  fromPage: (label: string) => `From your ${label} page`,
+  announceWorking: (name: string) => `${name} working.`,
+  announceDone: (name: string) => `${name} done.`,
+  bp: {
+    eyebrow: 'Your workflow blueprint',
+    listLabel: 'Workflow blueprint, step by step',
+    kind: { trigger: 'Starts when', agent: 'AI agent', check: 'A person approves', outcome: 'Result' },
+    uses: 'Uses',
+    handoffPrefix: 'Passes on',
+    stats: (steps: number, checks: number, tools: number) =>
+      [plural(steps, 'step', 'steps'), plural(checks, 'human check', 'human checks'), plural(tools, 'tool', 'tools')].join(' · '),
+  },
+  measureHeading: 'Measure first',
+  risksHeading: 'What could go wrong',
+  buildHeading: "What we'd build first",
+  foundHeading: 'What each agent found',
+  planNote: 'A starting point to test, not a promise. The agents worked from your public website and your answers.',
+  ctaHeading: 'Want us to build this with you?',
+  ctaText:
+    "In a free consultation we'll walk through this blueprint, check it against your real numbers, and tell you straight if it isn't worth building.",
+  fullHeading: "We're full for today",
+  fullText:
+    "Our agents take on a limited number of ideas each day and today's are taken. Book a free consultation and we'll work through it with you instead.",
+  failed: "We couldn't finish that just now. Please try again.",
+  finalText: "We couldn't finish your blueprint this time. Book a free consultation and we'll work through it with you.",
+  finalHeading: "We couldn't finish your blueprint",
+  expiredHeading: 'This report has timed out',
+  expired: "This report is no longer held on our server, so the agents can't work on it. Run the audit again to try.",
+} as const;
+
 /**
  * Friendly error text per API error code. `serverError` is the server's own `error`
  * string, used where the wording builds on it (guide §6.1).
@@ -192,6 +266,8 @@ export const ERROR_COPY: Record<ErrorCode, (serverError: string, retryAfterSec?:
   already_sent: () => ACTIONS.emailAlready,
   share_unavailable: () => ACTIONS.shareUnavailable,
   email_failed: () => ACTIONS.emailFailed,
+  advanced_full: () => ADVANCED.fullText,
+  advanced_used: () => ADVANCED.finalText,
 };
 
 export const COPY = {
@@ -223,9 +299,6 @@ export const COPY = {
       "Describe the customer you want to attract and we'll show you what they see. Leave it blank and we'll work out who your site appears to be aimed at.",
     seeExample: 'See example',
     clearExample: 'Clear',
-    businessTypeLabel: 'What kind of business are you?',
-    businessTypePlaceholder: 'For example: family law firm',
-    businessTypeHelp: 'In your own words. We use it for the AI ideas and to judge your site from your customer’s point of view.',
     roleLabel: 'Their job title',
     rolePlaceholder: 'For example: Founder',
     sizeLabel: 'Their company size',
@@ -241,9 +314,6 @@ export const COPY = {
     teamSizePlaceholder: 'Choose a size',
     regionLabel: 'Where are you based?',
     regionNotSure: 'Not sure / prefer not to say',
-    timeSinkLabel: "What eats most of your team's week?",
-    timeSinkPlaceholder: 'For example: typing up quotes, chasing invoices, answering the same customer emails',
-    timeSinkMaxLength: 200,
     emailLabel: 'Your email',
     emailPlaceholder: 'you@yourcompany.com',
     emailRequired: 'Please enter your email address.',
@@ -400,7 +470,7 @@ export const COPY = {
     // Phase 5: examples from an industry web search.
     /** `phrase` is the in-sentence form (industryPhrase), e.g. "software and SaaS". */
     examplesHeading: (phrase?: string) => (phrase ? `What others in ${phrase} are doing` : 'What others in your industry are doing'),
-    examplesIntro: (date: string) => `From a web search on ${date}. Third-party sources we haven't checked: follow the links to read them.`,
+    examplesIntro: (date: string) => `From a web search on ${date}. We haven't checked these third-party sources.`,
     examplesSource: 'Source:',
     basisSource: 'Seen elsewhere',
   },
@@ -507,6 +577,8 @@ export const COPY = {
     heading: 'About this report',
     disclaimer: 'We only look at what your site shows any visitor. This is not a penetration test.',
     ai: "Your pages and answers are analysed by Anthropic's Claude. Your email is never sent to Anthropic.",
+    crmShort: 'We keep your details in our CRM to follow up.',
+    crmLabel: 'Follow-up',
     crm: 'To follow up, we keep your name, email, site, answers and a results summary in our CRM. If you share or email your report, we add its link too.',
     crmWithAlert:
       'To follow up, we keep your name, email, site, answers and a results summary in our CRM and email them to our sales team via Resend. If you share or email your report, we add its link to the CRM too.',
@@ -520,13 +592,15 @@ export const COPY = {
       `We only save a report if you share or email it. A saved report has no email address attached, can be seen by anyone with its link, is hidden from search engines, and is deleted after ${days} days or as soon as you delete the link. Otherwise results are held briefly in memory.`,
     ratingsLabel: 'Idea ratings',
     ratings: "If you rate an idea, we keep your rating, the idea and the site's address for up to a year, with no email attached.",
+    advancedLabel: 'Agent blueprints',
+    advanced: (alert: boolean) =>
+      `If you run the agents on an idea, your idea and answers are sent to Anthropic's Claude, which runs them, and we add your answers and the blueprint to our CRM${alert ? ' and email them to our sales team via Resend' : ''}. Your email is never sent to Anthropic.`,
     countsLabel: 'Usage counts',
     counts: 'We also count audits, report views and booking-button clicks as daily totals, with nothing that identifies you.',
     /** Only when report email is on (Phase 4). */
     emailLabel: 'Emailed reports',
     privacyEmail: 'If you ask us to email the report, we send it to the address you entered through our email provider, Resend.',
     sourcesLabel: 'Data sources',
-    newAudit: 'Run another audit',
   },
 
   errors: {
@@ -549,6 +623,8 @@ export const COPY = {
   },
 
   actions: ACTIONS,
+
+  advanced: ADVANCED,
 
   feedback: {
     question: 'Was this idea useful?',

@@ -96,7 +96,7 @@ describe('Phase 2: session on POST /api/audit', () => {
     app = await build({ runAudit: run });
     const a = await start(app);
     expect(a.session).toMatch(SESSION_RE);
-    expect(a.features).toEqual({ share: true, email: false, feedback: true, salesAlert: false, shareRetentionDays: 30 });
+    expect(a.features).toEqual({ share: true, email: false, feedback: true, salesAlert: false, advanced: true, shareRetentionDays: 30 });
     const b = await start(app);
     expect(b.auditId).toBe(a.auditId); // cache hit
     expect(b.session).toMatch(SESSION_RE);
@@ -329,7 +329,7 @@ describe('Phase 3: share links', () => {
 
   it('a new share link goes to the CRM once; the reuse path does not; a throwing CRM still gets 201', async () => {
     const calls: [string, string, string][] = [];
-    const crm: CrmSync = { enqueue: () => undefined, drain: async () => 0, shareLinked: (h, d, u) => void calls.push([h, d, u]) };
+    const crm: CrmSync = { enqueue: () => undefined, drain: async () => 0, advancedBlueprint: () => undefined, shareLinked: (h, d, u) => void calls.push([h, d, u]) };
     app = await build({ crm });
     const email = nextEmail();
     const r = await start(app, {}, email);
@@ -343,6 +343,7 @@ describe('Phase 3: share links', () => {
     const boom: CrmSync = {
       enqueue: () => undefined,
       drain: async () => 0,
+      advancedBlueprint: () => undefined,
       shareLinked: () => {
         throw new Error('boom');
       },

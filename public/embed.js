@@ -27,9 +27,10 @@
       if (data.type === 'offshorly-audit:resize') {
         var h = Number(data.height);
         if (isFinite(h) && h > 0 && h < 100000) iframe.style.height = Math.ceil(h) + 'px';
-      } else if (data.type === 'offshorly-audit:scrolltop') {
-        var top = iframe.getBoundingClientRect().top;
-        if (top < 0 || top > window.innerHeight * 0.5) {
+      } else if (data.type === 'offshorly-audit:scrolltop' || data.type === 'offshorly-audit:scrollto') {
+        var offset = Number(data.top);
+        var top = iframe.getBoundingClientRect().top + (isFinite(offset) && offset > 0 && offset < 100000 ? offset : 0);
+        if (top < 0 || top > (data.type === 'offshorly-audit:scrollto' ? 120 : window.innerHeight * 0.5)) {
           window.scrollTo({ top: Math.max(0, window.pageYOffset + top - 80), behavior: 'smooth' });
         }
       }

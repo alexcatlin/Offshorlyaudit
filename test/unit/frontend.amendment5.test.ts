@@ -49,7 +49,7 @@ const report = (over: Partial<AuditReport> = {}): AuditReport => ({
 });
 
 const request = { url: 'https://acme.example/' };
-const features = { share: true, email: false, feedback: true, salesAlert: false, shareRetentionDays: 30 };
+const features = { share: true, email: false, feedback: true, salesAlert: false, advanced: false, shareRetentionDays: 30 };
 const onVote = async () => 'ok' as const;
 
 describe('printBridge', () => {
@@ -123,13 +123,12 @@ describe('printBridge', () => {
 });
 
 describe('Report modes', () => {
-  it('print: both panels with headings, every section open, no tablist, feedback or restart; actions kept but hidden by print CSS', () => {
+  it('print: both panels with headings, every section open, no tablist or feedback; actions kept but hidden by print CSS', () => {
     const html = renderToString(
       h(Report, {
         report: report(),
         request,
         mode: 'print',
-        onRestart: () => undefined,
         onVote,
         actions: h('div', { class: 'oa-actions' }, 'ACTIONS'),
         features,
@@ -145,25 +144,23 @@ describe('Report modes', () => {
     expect(html).toMatch(/<header class="oa-report__header">.*<div class="oa-actions">ACTIONS<\/div><\/header>/s);
     expect(readFileSync(join(ROOT, 'src/styles/widget.css'), 'utf8')).toMatch(/@media print[\s\S]*\.oa-actions,[\s\S]*display: none !important/);
     expect(html).not.toContain('oa-feedback');
-    expect(html).not.toContain(COPY.footer.newAudit);
     expect(html).toContain('Faster invoice processing');
     // Collapsibles forced open: no hidden section bodies.
     expect(html).not.toMatch(/class="oa-collapsible__body" hidden/);
     expect(html).toContain('aria-expanded="true"');
   });
 
-  it('live: tabs, actions slot, feedback on each idea and restart', () => {
+  it('live: tabs, actions slot and feedback on each idea', () => {
     const html = renderToString(
-      h(Report, { report: report(), request, mode: 'live', onRestart: () => undefined, onVote, actions: h('div', null, 'ACTIONS'), features }),
+      h(Report, { report: report(), request, mode: 'live', onVote, actions: h('div', null, 'ACTIONS'), features }),
     );
     expect(html).toContain('role="tablist"');
     expect(html).toContain('ACTIONS');
     expect(html).toContain('class="oa-feedback"');
     expect(html).toContain(COPY.feedback.question);
-    expect(html).toContain(COPY.footer.newAudit);
   });
 
-  it('shared: no feedback even with a handler, no restart; banner shown', () => {
+  it('shared: no feedback even with a handler; banner shown', () => {
     const shared: SharedReport = {
       v: 1,
       shareId: 'S'.repeat(22),
@@ -178,7 +175,6 @@ describe('Report modes', () => {
     expect(html).toContain(COPY.shared.cta);
     expect(html).toContain('role="tablist"');
     expect(html).not.toContain('oa-feedback');
-    expect(html).not.toContain(COPY.footer.newAudit);
     expect(html).toContain(COPY.actions.pdf);
     expect(html).not.toContain(COPY.actions.copyLink);
     expect(html).toContain(COPY.footer.savedOn(30));
@@ -250,7 +246,7 @@ describe('ReportActions', () => {
 
 describe('footer privacy copy', () => {
   it('switches on features.share', () => {
-    const saved = (f: Parameters<typeof footerItems>[0]) => footerItems(f)[0];
+    const saved = (f: Parameters<typeof footerItems>[0]) => footerItems(f)[1];
     expect(saved({ share: true, shareRetentionDays: 30 })).toEqual([COPY.footer.savedLabel, COPY.footer.savedOn(30)]);
     expect(COPY.footer.savedOn(30)).toContain('deleted after 30 days');
     expect(saved({ share: false, shareRetentionDays: 30 })).toEqual([COPY.footer.savedLabel, COPY.footer.savedOff]);

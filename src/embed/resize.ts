@@ -4,6 +4,7 @@
 
 export const RESIZE_MESSAGE = 'offshorly-audit:resize';
 export const SCROLLTOP_MESSAGE = 'offshorly-audit:scrolltop';
+export const SCROLLTO_MESSAGE = 'offshorly-audit:scrollto';
 
 /** True inside an iframe, or when ?embed=1 is set. */
 export const isEmbedded = (): boolean => {
@@ -61,3 +62,23 @@ export const startResizeReporting = (): void => {
 
 /** Asks the host page to bring the top of the iframe into view. */
 export const postScrollTop = (): void => post({ type: SCROLLTOP_MESSAGE });
+
+/** Asks the host page to bring the point `top` px below the iframe's top into view (an older embed.js ignores it). */
+export const postScrollTo = (top: number): void => post({ type: SCROLLTO_MESSAGE, top: Math.round(top) });
+
+/** Embedded only: the frame is as tall as the page, so pin an open modal dialog `top` px down it and hold the page at least as tall as the dialog, so the host grows the iframe to fit. Returns the undo. */
+export const pinDialog = (dialog: HTMLElement, top: number): (() => void) => {
+  const root = document.documentElement;
+  dialog.style.top = `${top}px`;
+  const fit = (): void => {
+    root.style.minHeight = `${Math.ceil(dialog.getBoundingClientRect().bottom + window.scrollY) + 24}px`;
+  };
+  fit();
+  const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+  ro?.observe(dialog);
+  return () => {
+    ro?.disconnect();
+    root.style.minHeight = '';
+    dialog.style.top = '';
+  };
+};

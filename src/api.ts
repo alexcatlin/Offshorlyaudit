@@ -7,8 +7,15 @@
 //   GET    /api/share/:shareId            → SharedReport
 //   POST   /api/share/email               → EmailReportSent (202; Phase 4)
 //   POST   /api/event                     → 204 (counted as a daily total; spec 001)
+//   POST   /api/advanced/questions        → AdvancedQuestionsResponse (409 advanced_used once a blueprint exists)
+//   POST   /api/advanced/run              → AdvancedRunResponse (one agent per call; a repeat call returns stored results)
 // The session token only ever travels in a JSON body, never in a URL.
 import type {
+  AdvancedAnswer,
+  AdvancedQuestionsBody,
+  AdvancedQuestionsResponse,
+  AdvancedRunBody,
+  AdvancedRunResponse,
   AiResult,
   AuditRequest,
   AuditStartResponse,
@@ -115,6 +122,12 @@ export const deleteShare = (session: string): Promise<void> => callNoContent('DE
 /** The email goes in the body (never a URL); the server sends only to the audit's own address. */
 export const emailReport = (session: string, email: string): Promise<EmailReportSent> =>
   call<EmailReportSent>('POST', '/api/share/email', { session, email } satisfies EmailReportBody);
+
+export const advancedQuestions = (session: string, ideaIndex: number | null, other?: string): Promise<AdvancedQuestionsResponse> =>
+  call<AdvancedQuestionsResponse>('POST', '/api/advanced/questions', { session, ideaIndex, ...(other ? { other } : {}) } satisfies AdvancedQuestionsBody);
+
+export const advancedRun = (session: string, agent: number, answers?: AdvancedAnswer[]): Promise<AdvancedRunResponse> =>
+  call<AdvancedRunResponse>('POST', '/api/advanced/run', { session, agent, ...(answers ? { answers } : {}) } satisfies AdvancedRunBody);
 
 export const fetchShared = (shareId: string): Promise<SharedReport> =>
   call<SharedReport>('GET', `/api/share/${encodeURIComponent(shareId)}`);

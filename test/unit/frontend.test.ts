@@ -82,16 +82,14 @@ describe('normaliseUrlInput / buildRequest', () => {
   it('leaves blank optional fields out instead of defaulting them', () => {
     expect(buildRequest(EMPTY_FORM, 'https://a.com/')).toEqual({ url: 'https://a.com/', email: '' });
     const req = buildRequest(
-      { ...EMPTY_FORM, businessType: ' Law Firm ', role: 'Founder', sector: '  ', teamSize: '11-50', timeSink: 'quotes' },
+      { ...EMPTY_FORM, role: 'Founder', sector: '  ', teamSize: '11-50' },
       'https://a.com/',
     );
     expect(req).toEqual({
       url: 'https://a.com/',
       email: '',
-      businessType: 'Law Firm',
       persona: { role: 'Founder' },
       teamSize: '11-50',
-      timeSink: 'quotes',
     });
   });
   it('sends a trimmed email, name only when non-blank and opt-in only when ticked', () => {
@@ -115,8 +113,8 @@ describe('normaliseUrlInput / buildRequest', () => {
     }
   });
   it('clips over-long fields', () => {
-    const req = buildRequest({ ...EMPTY_FORM, timeSink: 'x'.repeat(500) }, 'https://a.com/');
-    expect(req.timeSink).toHaveLength(200);
+    const req = buildRequest({ ...EMPTY_FORM, tools: 'x'.repeat(500) }, 'https://a.com/');
+    expect(req.tools).toHaveLength(150);
   });
 });
 

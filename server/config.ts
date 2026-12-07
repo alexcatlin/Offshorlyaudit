@@ -28,6 +28,8 @@ export interface Config {
   rateLimitHourly: number;
   rateLimitDaily: number;
   dailyAiAudits: number;
+  advancedAi: 'on' | 'off';
+  dailyAdvancedRuns: number;
   maxConcurrentAudits: number;
   cacheTtlMin: number;
   trustProxyHops: number;
@@ -269,6 +271,9 @@ export const loadConfig = (env: Env = process.env): Config => {
   const shareRaw = str(env, 'SHARE_LINKS')?.toLowerCase() ?? 'on';
   if (shareRaw !== 'on' && shareRaw !== 'off') throw new ConfigError('SHARE_LINKS must be on or off.');
 
+  const advancedRaw = str(env, 'ADVANCED_AI')?.toLowerCase() ?? 'on';
+  if (advancedRaw !== 'on' && advancedRaw !== 'off') throw new ConfigError('ADVANCED_AI must be on or off.');
+
   // ----- Email the report (Phase 4). Problems switch email off with a warning; never fatal. -----
   const warnings: string[] = [];
   const mailRaw = str(env, 'MAIL_PROVIDER')?.toLowerCase() ?? null;
@@ -330,6 +335,8 @@ export const loadConfig = (env: Env = process.env): Config => {
     rateLimitHourly: int(env, 'RATE_LIMIT_HOURLY', 5, 1, 100_000),
     rateLimitDaily: int(env, 'RATE_LIMIT_DAILY', 20, 1, 1_000_000),
     dailyAiAudits: int(env, 'DAILY_AI_AUDITS', 50, 0, 1_000_000),
+    advancedAi: advancedRaw,
+    dailyAdvancedRuns: int(env, 'DAILY_ADVANCED_RUNS', 50, 0, 100_000),
     maxConcurrentAudits: int(env, 'MAX_CONCURRENT_AUDITS', 4, 1, 100),
     cacheTtlMin: int(env, 'CACHE_TTL_MIN', 360, 1, 10_080),
     trustProxyHops: int(env, 'TRUST_PROXY_HOPS', 1, 0, 10),

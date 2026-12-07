@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { REGIONS, type AiResult, type AuditReport, type AuditRequest, type BuyerFitResult } from '../../shared/types.js';
-import { fixTexts, industryLabel, type CrmLead } from '../crm/summary.js';
+import { REGIONS, type AdvancedAgentResult, type AdvancedBlueprint, type AiResult, type AuditReport, type AuditRequest, type BuyerFitResult } from '../../shared/types.js';
+import { ADVANCED_AGENT_LABEL, BLUEPRINT_KIND_LABEL, fixTexts, industryLabel, type CrmLead } from '../crm/summary.js';
 import { CRM_DEDUPE_TTL_MS, CRM_RESULT_WAIT_MS, wait } from '../crm/sync.js';
 import type { DailyCounter } from '../http/limits.js';
 import { logHash } from '../lead/email.js';
@@ -211,8 +211,92 @@ export const buildSalesAlert = (input: SalesAlertInput): { subject: string; text
   return { subject, text: textPart(c), html };
 };
 
+export interface AdvancedAlertInput {
+  test: boolean;
+  optIn: boolean;
+  domain: string;
+  url: string;
+  auditId: string;
+  emailHash: string;
+  key: string;
+  idea: string;
+  qa: { question: string; answer: string }[];
+  done: AdvancedAgentResult[];
+  blueprint: AdvancedBlueprint;
+  fontOrigin?: string | null;
+}
+
+export const buildAdvancedAlert = (i: AdvancedAlertInput): { subject: string; text: string; html: string } => {
+  const test = i.test ? '[Test] ' : '';
+  const domain = oneLine(i.domain, 253);
+  const url = oneLine(i.url, 500);
+  const marketing = i.optIn ? 'Opted in' : "Not opted in. Don't send offers.";
+  const contact = `Their contact details are in the first sales alert for ${domain} and on the CRM note.`;
+  const idea = oneLine(i.idea, 200);
+  const qa = i.qa.map((q) => ({ question: oneLine(q.question, 200), answer: oneLine(q.answer, 400) || '(no answer)' }));
+  const b = i.blueprint;
+  const title = oneLine(b.title, 100);
+  const summary = oneLine(b.summary, 300);
+  const nodes = b.nodes.map((n) => {
+    const detail = n.detail ? `: ${oneLine(n.detail, 300)}` : '';
+    const uses = n.tools?.length ? ` (uses: ${n.tools.map((t) => oneLine(t, 60)).join(', ')})` : '';
+    return `[${BLUEPRINT_KIND_LABEL[n.kind]}] ${oneLine(n.title, 100)}${detail}${uses}`;
+  });
+  const found = i.done.map((d) => ({
+    label: ADVANCED_AGENT_LABEL[d.agent],
+    finding: oneLine(d.finding, 300),
+    quotes: (d.evidence ?? []).map((q) => `"${oneLine(q.quote, 300)}" (${oneLine(q.pageLabel, 60)} page)`),
+  }));
+  const measure = oneLine(b.measureFirst, 300);
+  const build = oneLine(b.buildFirst, 300);
+  const risks = b.risks.map((r) => oneLine(r, 200));
+  const subject = `${test}${i.optIn ? '[Opt-in]' : '[No offers]'} Agent blueprint: ${domain}`;
+  const answerLines = qa.map((q) => `- ${q.question} ${q.answer}`).join('\n');
+  const foundLines = found.flatMap((f) => [`- ${f.label}: ${f.finding}`, ...f.quotes.map((q) => `  ${q}`)]).join('\n');
+  const riskLines = risks.map((r) => `- ${r}`).join('\n');
+
+  const text =
+    [
+      `${test}Agent blueprint: ${domain}`,
+      `Website: ${url}\nMarketing emails: ${marketing}`,
+      contact,
+      `Idea: ${idea}`,
+      `Their answers:\n${answerLines}`,
+      `What the agents found:\n${foundLines}`,
+      `Blueprint: ${title}\n${summary}`,
+      nodes.map((s, n) => `${n + 1}. ${s}`).join('\n'),
+      `Measure first: ${measure}`,
+      `Risks:\n${riskLines}`,
+      `Build first: ${build}`,
+      INTERNAL_NOTE,
+    ].join('\n\n') + '\n';
+
+  const askedParts = [h2Html('What they asked about'), fieldsHtml([['Idea', e(idea)], ...qa.map((q): [string, string] => [q.question, e(q.answer)])])];
+  const foundRows = found.map((f): [string, string] => [f.label, [e(f.finding), ...f.quotes.map(e)].join('<br>')]);
+  const planFields: [string, string][] = [
+    ['Measure first', e(measure)],
+    ['Build first', e(build)],
+  ];
+  const html = shellHtml({
+    title: subject,
+    preheader: `${title} · ${summary}`,
+    tag: 'Sales alert',
+    blocks: [
+      [eyebrowHtml(`Agent blueprint${i.test ? ' · Test' : ''}`), h1Html(domain, 30, url), fieldsHtml([['Marketing emails', e(marketing)]]), spacerHtml(10), pHtml(e(contact))].join(''),
+      cardHtml(askedParts.join(''), '22px 20px 12px'),
+      ...(foundRows.length ? [cardHtml(h2Html('What the agents found') + fieldsHtml(foundRows), '22px 20px 12px')] : []),
+      cardHtml(h2Html(title) + pHtml(e(summary)) + numberedHtml(nodes) + spacerHtml(12) + fieldsHtml(planFields), '22px 20px 12px'),
+      cardHtml(h2Html('Risks') + numberedHtml(risks), '22px 20px 10px'),
+    ],
+    footer: footerHtml('Offshorly website audit', INTERNAL_NOTE),
+    fontOrigin: i.fontOrigin ?? null,
+  });
+  return { subject, text, html };
+};
+
 export interface SalesAlert {
   notify(lead: CrmLead, entry: AuditEntry): void;
+  advanced(input: AdvancedAlertInput): void;
 }
 
 export type AlertLog = (level: 'info' | 'warn' | 'error', msg: string, extra: Record<string, unknown>) => void;
@@ -264,6 +348,24 @@ export const createSalesAlert = (opts: SalesAlertOptions): SalesAlert => {
       })().catch((err: unknown) => {
         seen.delete(key);
         opts.log('error', 'sales_alert', { ...meta, status: err instanceof Error ? err.name : 'error' });
+      });
+    },
+
+    advanced(input) {
+      const meta = { auditId: input.auditId, emailHash: logHash(input.emailHash) };
+      void (async () => {
+        if (opts.daily.used >= cap || !opts.daily.tryTake()) {
+          opts.log('warn', 'sales_alert_advanced', { ...meta, status: 'daily_cap' });
+          return;
+        }
+        const result = await opts.mailer.send({
+          to: opts.to,
+          ...buildAdvancedAlert({ ...input, fontOrigin: opts.fontOrigin ?? null }),
+          idempotencyKey: createHash('sha256').update(`advanced-alert:${input.key}`).digest('hex'),
+        });
+        opts.log(result.ok ? 'info' : 'warn', 'sales_alert_advanced', { ...meta, status: result.ok ? 'sent' : 'failed' });
+      })().catch((err: unknown) => {
+        opts.log('error', 'sales_alert_advanced', { ...meta, status: err instanceof Error ? err.name : 'error' });
       });
     },
   };

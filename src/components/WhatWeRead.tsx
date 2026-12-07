@@ -37,18 +37,21 @@ export const WhatWeRead = ({ report }: { report: AuditReport }) => {
   );
 };
 
-export type FooterFeatures = Pick<Features, 'share' | 'shareRetentionDays'> & Partial<Pick<Features, 'email' | 'salesAlert'>>;
+export type FooterFeatures = Pick<Features, 'share' | 'shareRetentionDays'> & Partial<Pick<Features, 'email' | 'salesAlert' | 'advanced'>>;
 
 /**
  * The folded "How we handle your data" list as [label, text] rows: saved reports (the sharing-on
  * wording, else "We don't save reports…"), idea ratings, usage counts, the Resend row only when
  * report email is on (which needs sharing), and the data sources when there are any.
+ * The first row is the full CRM follow-up sentence; the visible paragraph above the list is its short form.
  */
 export const footerItems = (features?: FooterFeatures | null, attributions: readonly string[] = []): [string, string][] => {
   const F = COPY.footer;
   return [
+    [F.crmLabel, features?.salesAlert ? F.crmWithAlert : F.crm],
     [F.savedLabel, features?.share ? F.savedOn(features.shareRetentionDays) : F.savedOff],
     [F.ratingsLabel, F.ratings],
+    ...(features?.advanced ? [[F.advancedLabel, F.advanced(!!features.salesAlert)] as [string, string]] : []),
     [F.countsLabel, F.counts],
     ...(features?.share && features.email ? [[F.emailLabel, F.privacyEmail] as [string, string]] : []),
     ...(attributions.length ? [[F.sourcesLabel, `${attributions.join('; ')}.`] as [string, string]] : []),
@@ -65,7 +68,7 @@ export const ReportFooter = ({ report, features, open = false }: { report: Audit
     <p>{COPY.footer.disclaimer}</p>
     <p>{COPY.footer.ai}</p>
     <p>
-      {features?.salesAlert ? COPY.footer.crmWithAlert : COPY.footer.crm} <ExternalLink href={CTA.privacy.url}>{COPY.form.privacyLinkLabel}</ExternalLink>
+      {COPY.footer.crmShort} <ExternalLink href={CTA.privacy.url}>{COPY.form.privacyLinkLabel}</ExternalLink>
     </p>
     <details class="oa-report-foot__more" open={open}>
       <summary>{COPY.footer.more}</summary>

@@ -6,7 +6,6 @@ export interface FormValues {
   url: string;
   /** '' = "Not sure": the AI works it out from the site. */
   industry: IndustryId | '';
-  businessType: string;
   role: string;
   size: string;
   sector: string;
@@ -14,7 +13,6 @@ export interface FormValues {
   teamSize: TeamSize | '';
   /** '' = "Not sure / prefer not to say". */
   region: Region | '';
-  timeSink: string;
   tools: string;
   email: string;
   name: string;
@@ -24,14 +22,12 @@ export interface FormValues {
 export const EMPTY_FORM: FormValues = {
   url: '',
   industry: '',
-  businessType: '',
   role: '',
   size: '',
   sector: '',
   trigger: '',
   teamSize: '',
   region: '',
-  timeSink: '',
   tools: '',
   email: '',
   name: '',
@@ -40,12 +36,10 @@ export const EMPTY_FORM: FormValues = {
 
 export const LIMITS = {
   url: 500,
-  businessType: 100,
   role: 200,
   size: 200,
   sector: 200,
   trigger: 300,
-  timeSink: 200,
   tools: 150,
   email: 254,
   name: 100,
@@ -96,8 +90,6 @@ export const buildRequest = (values: FormValues, url: string): AuditStartBody =>
   if (name) req.name = name;
   if (values.marketingOptIn === true) req.marketingOptIn = true;
   if (values.industry && isIndustryId(values.industry)) req.industry = values.industry;
-  const businessType = clip(values.businessType, LIMITS.businessType);
-  if (businessType) req.businessType = businessType;
 
   const persona: Partial<Persona> = {};
   for (const key of ['role', 'size', 'sector', 'trigger'] as const) {
@@ -108,8 +100,6 @@ export const buildRequest = (values: FormValues, url: string): AuditStartBody =>
 
   if (values.teamSize && TEAM_SIZES.has(values.teamSize)) req.teamSize = values.teamSize;
   if (isRegion(values.region)) req.region = values.region;
-  const timeSink = clip(values.timeSink, LIMITS.timeSink);
-  if (timeSink) req.timeSink = timeSink;
   const tools = clip(values.tools, LIMITS.tools);
   if (tools) req.tools = tools;
   return req;

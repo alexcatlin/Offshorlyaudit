@@ -25,6 +25,7 @@ import type { AuditLedger } from '../lead/ledger.js';
 import type { AuditFailReason, MetricsStore } from '../metrics/store.js';
 import { SiteReadError } from '../site/errors.js';
 import { normaliseInputUrl } from '../site/readSite.js';
+import type { FetchedPage } from '../site/types.js';
 
 // Above the opportunities call budget (60 s, Amendment 4), below the client's 100 s GET timeout.
 export const AI_WAIT_MS = 80_000;
@@ -41,6 +42,7 @@ export interface AuditEntry {
   request?: AuditRequest;
   /** Settles with the audit's AI usage and estimated cost; null/absent when AI didn't run. */
   aiCost?: Promise<AiCostSummary> | null;
+  pages?: readonly FetchedPage[];
 }
 
 export interface AuditRouteDeps {
@@ -169,7 +171,7 @@ export const cacheKey = (req: AuditRequest, url: URL): string => {
 };
 
 const entryFromRun = (run: AuditRun): AuditEntry => {
-  const entry: AuditEntry = { report: run.report, buyerFit: run.buyerFit, ai: run.ai, request: run.request, aiCost: run.aiCost };
+  const entry: AuditEntry = { report: run.report, buyerFit: run.buyerFit, ai: run.ai, request: run.request, aiCost: run.aiCost, pages: run.pages };
   // Remember settled results so cache hits can inline them. These promises never reject.
   run.buyerFit?.then((r) => {
     entry.buyerFitResult = r;

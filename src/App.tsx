@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { AuditReport, AuditRequest, ErrorCode, Features } from '../shared/types.js';
 import { AuditError, fetchAi, fetchBuyerFit, sendFeedback, setTrackContext, startAudit, track } from './api.js';
+import { Advanced, showAdvanced } from './components/Advanced.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { Form } from './components/Form.js';
 import { Loading } from './components/Loading.js';
@@ -177,11 +178,15 @@ export const App = ({ embedded, devAutorun }: { embedded: boolean; devAutorun?: 
               report={state.report}
               request={state.request}
               mode={printing ? 'print' : 'live'}
-              onRestart={restart}
               initialTab={devAutorun?.tab}
               onVote={state.features?.feedback && state.session ? onVote : undefined}
               votes={votes}
               features={state.features}
+              advanced={
+                state.session && showAdvanced(state.features, state.session, state.report) ? (
+                  <Advanced key={state.session} session={state.session} report={state.report} votes={votes} salesAlert={!!state.features?.salesAlert} />
+                ) : undefined
+              }
               actions={
                 <ReportActions
                   report={state.report}

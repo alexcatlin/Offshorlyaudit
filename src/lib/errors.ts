@@ -19,6 +19,8 @@ const CODE_SET: Record<ErrorCode, true> = {
   already_sent: true,
   share_unavailable: true,
   email_failed: true,
+  advanced_full: true,
+  advanced_used: true,
 };
 
 export const ERROR_CODES: readonly ErrorCode[] = Object.keys(CODE_SET) as ErrorCode[];
