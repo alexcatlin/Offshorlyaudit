@@ -233,6 +233,14 @@ describe('validateRisk', () => {
     expect(out).toMatch(/…$/);
   });
 
+  it.each([
+    'Every match goes to a person and it isn\'t.',
+    'Every match goes to a person when the answer is no.',
+  ])('ends an over-cap risk at a sentence that ends in a contraction or "no": %s', (first) => {
+    const risk = `${first} Then every record is held for an admin to confirm before anything at all is sent out to any customer today.`;
+    expect(validateRisk({ risks: [risk] }, sources(), 2).risks).toEqual([first]);
+  });
+
   it('does not take a leading list number as a whole sentence', () => {
     const risk = '1. A record is filed under the wrong client, so every match is held for an admin to confirm before anything is sent out to any customer at all today.';
     const [out] = validateRisk({ risks: [risk] }, sources(), 2).risks;

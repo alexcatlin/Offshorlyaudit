@@ -103,7 +103,7 @@ export const stripUrlsAndHtml = (text: string): string =>
     .replace(/\(\s*\)/g, '')
     .trim();
 
-const ABBREVIATION = /\b(?:[a-z]|etc|ltd|inc|co|pty|plc|llc|dr|mr|mrs|ms|st|no|vs|approx)$/i;
+const ABBREVIATION = /(?:^|[\s.(])(?:[a-z]|etc|ltd|inc|co|pty|plc|llc|dr|mr|mrs|ms|st|vs|approx)$/i;
 
 const MIN_SENTENCE_WORDS = 3;
 
