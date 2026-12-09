@@ -404,7 +404,7 @@ describe('§8 general', () => {
     const html = renderToString(h(Report, { report: report(), request }));
     expect(html).toContain('>Website audit for acme.example</h2>');
     expect(html).toMatch(
-      /<div class="oa-context"><p class="oa-context__meta">20 November 2026 · Bookkeeping firm<\/p><div class="oa-persona"><span class="oa-persona__avatar"><svg.*?<\/svg><\/span><div class="oa-persona__text"><p class="oa-persona__who"><span class="oa-visually-hidden">Assessed through the eyes of: <\/span>Owner · 10-person firm · Hospitality<\/p><p class="oa-persona__why">Accounts are a mess<\/p><\/div><span class="oa-persona__pill">Guessed from your site<\/span><\/div><\/div>/,
+      /<div class="oa-context"><p class="oa-context__meta">20 November 2026 · Bookkeeping firm<\/p><div class="oa-persona"><span class="oa-persona__avatar"><svg.*?<\/svg><\/span><div class="oa-persona__text"><p class="oa-persona__who"><span class="oa-visually-hidden">Assessed through the eyes of: <\/span>Owner · 10-person firm · Hospitality<\/p><p class="oa-persona__why">Accounts are a mess<\/p><\/div><span class="oa-persona__pill">Some details guessed from your site<\/span><\/div><\/div>/,
     );
     expect(html).not.toMatch(/Why this customer|<details class="oa-context/);
     const given = report({ buyerFit: { ...sampleBuyerFit(), personaInferred: false } });

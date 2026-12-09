@@ -842,6 +842,7 @@ p + .oa-skeleton {
 
   .oa-persona__pill {
     margin-left: 48px;
+    white-space: normal;
   }
 }
 

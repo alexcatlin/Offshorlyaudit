@@ -427,7 +427,7 @@ export const COPY = {
 
   context: {
     eyesOf: 'Assessed through the eyes of:',
-    inferredBuyer: 'Guessed from your site',
+    inferredBuyer: 'Some details guessed from your site',
     buyerFitUnavailable:
       "We couldn't assess customer fit this time, so the measured checks below stand alone.",
     buyerFitThin:
