@@ -20,7 +20,6 @@ const STEPS = COPY.quiz.steps;
 export interface PickerProps {
   v: FormValues;
   setV: (update: (prev: FormValues) => FormValues) => void;
-  step?: Step;
 }
 
 interface Step {
@@ -190,14 +189,14 @@ export const IndustryPicker = ({ v, setV }: PickerProps) => {
   );
 };
 
-const TeamSlider = ({ v, setV, step }: Required<Pick<PickerProps, 'v' | 'setV' | 'step'>>) => {
+export const TeamPicker = ({ v, setV }: PickerProps) => {
   const i = TEAM_SIZE_OPTIONS.findIndex((o) => o.value === v.teamSize);
   const pick = (e: Event) => {
     const teamSize = TEAM_SIZE_OPTIONS[Number((e.currentTarget as HTMLInputElement).value)]?.value ?? '';
     setV((p) => ({ ...p, teamSize }));
   };
   return (
-    <Group step={step}>
+    <Group step={STEPS[1]}>
       <input
         type="range"
         class={i < 0 ? 'oa-range is-unset' : 'oa-range'}
@@ -232,13 +231,11 @@ const TeamSlider = ({ v, setV, step }: Required<Pick<PickerProps, 'v' | 'setV' |
   );
 };
 
-export const TeamPicker = ({ v, setV, step = STEPS[1] }: PickerProps) => <TeamSlider v={v} setV={setV} step={step} />;
-
-export const RegionPicker = ({ v, setV, step = STEPS[2] }: PickerProps) => {
+export const RegionPicker = ({ v, setV }: PickerProps) => {
   const name = `oa-pick-${useId()}`;
   const pick = (region: Region | '') => setV((p) => ({ ...p, region }));
   return (
-    <Group step={step}>
+    <Group step={STEPS[2]}>
       <div class="oa-pick-chips oa-pick-chips--fill">
         {REGION_OPTIONS.map((o) => (
           <Tile
@@ -257,7 +254,7 @@ export const RegionPicker = ({ v, setV, step = STEPS[2] }: PickerProps) => {
   );
 };
 
-export const ToolsPicker = ({ v, setV, step = STEPS[3] }: PickerProps) => {
+export const ToolsPicker = ({ v, setV }: PickerProps) => {
   const name = `oa-tools-${useId()}`;
   const [adding, setAdding] = useState(false);
   const [full, setFull] = useState(false);
@@ -282,7 +279,7 @@ export const ToolsPicker = ({ v, setV, step = STEPS[3] }: PickerProps) => {
   };
 
   return (
-    <Group step={step}>
+    <Group step={STEPS[3]}>
       <div class="oa-pick-chips oa-pick-chips--fill">
         {names.map((n) => (
           <Tile key={n} cls="oa-pick-chip" type="checkbox" name={name} checked={selected.includes(n)} onChange={() => toggle(n)} label={n} />

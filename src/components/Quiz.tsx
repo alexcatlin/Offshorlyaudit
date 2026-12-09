@@ -31,7 +31,7 @@ export const startError = (v: FormValues) => {
 
 export const stepLabel = (step: number, v: FormValues) => {
   if (step === LAST) return Q.last;
-  const picked = [v.industry || v.businessType, v.teamSize, v.region, v.tools, v.role || v.trigger][step - 1];
+  const picked = [v.industry || v.businessType, v.teamSize, v.region, v.tools, v.role][step - 1];
   return picked ? Q.next : Q.skipStep;
 };
 
@@ -85,6 +85,12 @@ const ExamplePreview = () => (
       </div>
     </div>
   </figure>
+);
+
+export const StepPrivacy = () => (
+  <p class="oa-quiz__fine oa-quiz__fine--step">
+    {F.privacyNotice} <ExternalLink href={CTA.privacy.url}>{F.privacyLinkLabel}</ExternalLink>
+  </p>
 );
 
 export const NameField = ({
@@ -286,11 +292,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
             </button>
           </div>
         </div>
-        {step === LAST && (
-          <p class="oa-quiz__fine oa-quiz__fine--step">
-            {F.privacyNotice} <ExternalLink href={CTA.privacy.url}>{F.privacyLinkLabel}</ExternalLink>
-          </p>
-        )}
+        {step === LAST && <StepPrivacy />}
       </div>
     </section>
   );

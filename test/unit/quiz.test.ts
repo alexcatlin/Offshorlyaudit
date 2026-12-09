@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
 import { BuyerPicker, IndustryPicker, RegionPicker, TeamPicker, ToolsPicker } from '../../src/components/QuizPickers.js';
-import { NameField, Quiz, startError, stepLabel } from '../../src/components/Quiz.js';
+import { NameField, Quiz, startError, StepPrivacy, stepLabel } from '../../src/components/Quiz.js';
 import { CTA } from '../../shared/services.js';
 import { BUYER_ROLES, COPY, QUIZ_INDUSTRIES, REGION_OPTIONS } from '../../src/content/copy.js';
 import { buildRequest, EMPTY_FORM, LIMITS, toggleTool } from '../../src/lib/form.js';
@@ -132,6 +132,14 @@ describe('quiz name field', () => {
   it('buildRequest sends name only when filled', () => {
     expect(buildRequest({ ...EMPTY_FORM, name: ' Sam ' }, 'https://a.com/').name).toBe('Sam');
     expect(buildRequest({ ...EMPTY_FORM, name: '  ' }, 'https://a.com/')).not.toHaveProperty('name');
+  });
+});
+
+describe('StepPrivacy (last quiz step)', () => {
+  it('carries the Anthropic privacy notice and the privacy-policy link', () => {
+    const html = renderToString(h(StepPrivacy, {}));
+    expect(html).toContain(COPY.form.privacyNotice);
+    expect(html).toContain(`href="${CTA.privacy.url}"`);
   });
 });
 

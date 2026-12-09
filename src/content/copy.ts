@@ -487,10 +487,6 @@ export const COPY = {
     technicalHeading: 'Technical checks',
   },
 
-  header: {
-    whatWeThinkYouDo: 'What we think you do',
-  },
-
   ai: {
     intro: "Ideas to test in a free consultation, not promises. We've only read your public website.",
     whyWeThinkSo: 'Why we think so',
