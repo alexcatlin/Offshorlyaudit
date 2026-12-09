@@ -88,7 +88,6 @@ export const splitChecks = (checks: readonly CheckResult[]): SplitChecks => {
 export interface SectionSummary {
   fix: number;
   improve: number;
-  /** Label of the highest-ranked issue, if any. */
   startWith: string | null;
 }
 
