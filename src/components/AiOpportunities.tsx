@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useContext, useEffect, useId, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { industryPhrase, OTHER_INDUSTRY_FALLBACK_LABEL } from '../../shared/industries.js';
 import type { AiOpportunity, AiSection, AuditReport, AuditRequest, Basis, ExampleSource, IndustryExample } from '../../shared/types.js';
 import {
@@ -12,7 +12,6 @@ import {
   TEAM_SIZE_OPTIONS,
 } from '../content/copy.js';
 import { Cta } from './Cta.js';
-import { ForceOpenContext } from './Collapsible.js';
 import { formatDate } from '../lib/report.js';
 import { FeedbackButtons, type Vote, type VoteHandler } from './FeedbackButtons.js';
 import { ExternalLink, Skeleton } from './ui.js';
@@ -108,9 +107,6 @@ const Opportunity = ({
   onVote?: VoteHandler;
   vote?: Vote;
 }) => {
-  const [openState, setOpen] = useState(false);
-  const open = useContext(ForceOpenContext) || openState;
-  const detailId = `oa-opp-detail-${useId()}`;
   return (
     <li class={o.source === 'industry' ? 'oa-opp oa-opp--industry' : 'oa-opp'}>
       <div class="oa-opp__head">
@@ -132,22 +128,7 @@ const Opportunity = ({
           </div>
         )}
       </dl>
-      <button
-        type="button"
-        class="oa-link-button oa-opp__toggle"
-        aria-expanded={open}
-        aria-controls={detailId}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span>
-          {open ? COPY.detail.hide : COPY.detail.show}
-          <span class="oa-visually-hidden">: {o.title}</span>
-        </span>
-        <svg class="oa-chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
-      <div id={detailId} class="oa-opp__detail" hidden={!open}>
+      <div class="oa-opp__detail">
         <dl class="oa-opp__grid">
           <div class="oa-opp__row">
             <dt>{A.processLabel}</dt>
@@ -194,6 +175,7 @@ const Opportunity = ({
         )}
       </div>
       <p class="oa-opp__service">
+        <img src="/offshorly-icon.png" width="16" height="16" alt="" class="oa-opp__service-logo" />
         <span class="oa-opp__service-label">{A.suggestedService}:</span>{' '}
         <ExternalLink href={o.service.url}>{A.serviceLink(o.service.name)} →</ExternalLink>
       </p>

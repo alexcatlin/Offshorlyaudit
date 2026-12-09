@@ -246,8 +246,12 @@ describe('AdvancedView', () => {
     expect(html.match(/oa-run__agent /g)).toHaveLength(3);
     expect(html).toContain(AD.agents.process.doing[0]);
     expect(html).not.toContain(AD.agents.process.doing[1]);
+    expect(html).not.toContain(`>${AD.status.working}<`);
+    expect(html).not.toContain(`>${AD.status.done}<`);
+    expect(html).toContain(`>${AD.status.queued}<`);
+    expect(html).not.toContain('oa-activity__line--done');
     expect(html).toContain('oa-run__agent oa-run__agent--queued');
-    expect(html).not.toContain('aria-live');
+    expect(html.match(/aria-live/g)).toHaveLength(1);
     expect(html).toContain('From your Contact page');
     expect(html).toContain(AD.handoff.research);
     expect(html).toContain(AD.keepReading);
@@ -378,6 +382,21 @@ describe('Report advanced slot and footer', () => {
     const render = (initialTab: 'website' | 'ai') => renderToString(h(Report, { ...slotProps, initialTab }));
     expect(render('website')).toMatch(/<div class="oa-panel-wrap"><div id="oa-panel-ai"[^>]* hidden/);
     expect(render('ai').match(/<div id="oa-panel-ai"[^>]*>/)?.[0]).not.toContain('hidden');
+  });
+
+  it('shows the agents banner above the tabs only when a handler is given and not printing', () => {
+    const on = { ...slotProps, onTryAgents: () => {} };
+    const live = renderToString(h(Report, on));
+    expect(live).toContain('class="oa-agents-banner"');
+    expect(live).toContain(AD.banner.text);
+    expect(live).toContain(AD.banner.short);
+    expect(live).toContain(AD.banner.cta);
+    expect(live.match(/<button[^>]*oa-agents-banner"[^>]*>/)?.[0]).not.toContain('aria-label');
+    expect(live.slice(live.indexOf('oa-agents-banner'), live.indexOf('role="tablist"'))).not.toContain('aria-hidden="true">New');
+    expect(live.indexOf('</header>')).toBeLessThan(live.indexOf('oa-agents-banner'));
+    expect(live.indexOf('oa-agents-banner')).toBeLessThan(live.indexOf('role="tablist"'));
+    expect(renderToString(h(Report, slotProps))).not.toContain('oa-agents-banner');
+    expect(renderToString(h(Report, { ...on, mode: 'print' }))).not.toContain('oa-agents-banner');
   });
 
   it('footerItems lists agent blueprints only when advanced is on', () => {

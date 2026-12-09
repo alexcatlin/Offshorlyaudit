@@ -6,6 +6,7 @@ export interface FormValues {
   url: string;
   /** '' = "Not sure": the AI works it out from the site. */
   industry: IndustryId | '';
+  businessType: string;
   role: string;
   size: string;
   sector: string;
@@ -22,6 +23,7 @@ export interface FormValues {
 export const EMPTY_FORM: FormValues = {
   url: '',
   industry: '',
+  businessType: '',
   role: '',
   size: '',
   sector: '',
@@ -36,6 +38,7 @@ export const EMPTY_FORM: FormValues = {
 
 export const LIMITS = {
   url: 500,
+  businessType: 100,
   role: 200,
   size: 200,
   sector: 200,
@@ -78,6 +81,19 @@ export const checkEmailInput = (raw: string): EmailCheck => {
   return { ok: true, email };
 };
 
+export const splitTools = (tools: string): string[] =>
+  tools
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+export const toggleTool = (tools: string, name: string): string | null => {
+  const list = splitTools(tools);
+  const next = list.includes(name) ? list.filter((t) => t !== name) : [...list, name];
+  const joined = next.join(', ');
+  return joined.length > LIMITS.tools ? null : joined;
+};
+
 const clip = (v: string, max: number): string => v.trim().slice(0, max);
 
 /**
@@ -90,6 +106,8 @@ export const buildRequest = (values: FormValues, url: string): AuditStartBody =>
   if (name) req.name = name;
   if (values.marketingOptIn === true) req.marketingOptIn = true;
   if (values.industry && isIndustryId(values.industry)) req.industry = values.industry;
+  const businessType = clip(values.businessType, LIMITS.businessType);
+  if (businessType) req.businessType = businessType;
 
   const persona: Partial<Persona> = {};
   for (const key of ['role', 'size', 'sector', 'trigger'] as const) {

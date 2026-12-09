@@ -242,6 +242,13 @@ describe('ReportActions', () => {
     const noSession = renderToString(h(ReportActions, { report: report(), mode: 'live', onPdf: () => undefined, features, session: null }));
     expect(noSession).not.toContain(COPY.actions.copyLink);
   });
+
+  it('header buttons: short visible text with the full name as aria-label', () => {
+    const html = renderToString(h(ReportActions, { report: report(), mode: 'live', onPdf: () => undefined, features: { ...features, email: true }, session: 'S'.repeat(22), email: 'jo@acme.example' }));
+    expect(html).toContain(`aria-label="${COPY.actions.pdf}"`);
+    expect(html).toMatch(new RegExp(`aria-label="${COPY.actions.pdf}"[^>]*>(<svg.*?</svg>)?${COPY.actions.pdfShort}</button>`));
+    expect(html).toContain(`aria-label="${COPY.actions.email}"`);
+  });
 });
 
 describe('footer privacy copy', () => {

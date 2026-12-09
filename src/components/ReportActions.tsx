@@ -8,7 +8,7 @@ import { AuditError, createShare, deleteShare, emailReport } from '../api.js';
 import { COPY } from '../content/copy.js';
 import { isEmbedded } from '../embed/resize.js';
 import { formatDate, maskEmail } from '../lib/report.js';
-import { Spinner } from './ui.js';
+import { Icon, Spinner } from './ui.js';
 
 const C = COPY.actions;
 
@@ -297,12 +297,14 @@ export const ReportActions = ({ report, mode, onPdf, features, session, email }:
             <button
               type="button"
               class="oa-button oa-button--outline oa-button--small"
+              aria-label={C.pdf}
               onClick={() => {
                 setPdfNote(true);
                 onPdf();
               }}
             >
-              {C.pdf}
+              <Icon name="download" size={14} />
+              {C.pdfShort}
             </button>
             {canShare && (
               <button
@@ -319,7 +321,10 @@ export const ReportActions = ({ report, mode, onPdf, features, session, email }:
                     {C.copied}
                   </>
                 ) : (
-                  C.copyLink
+                  <>
+                    <Icon name="link" size={14} />
+                    {C.copyLink}
+                  </>
                 )}
               </button>
             )}
@@ -330,9 +335,11 @@ export const ReportActions = ({ report, mode, onPdf, features, session, email }:
                 class="oa-button oa-button--outline oa-button--small"
                 aria-haspopup="dialog"
                 aria-disabled={mail.kind === 'sent'}
+                aria-label={mail.kind === 'sent' ? undefined : C.email}
                 onClick={() => mail.kind !== 'sent' && openEmail()}
               >
-                {mail.kind === 'sent' ? C.emailDone : C.email}
+                <Icon name="mail" size={14} />
+                {mail.kind === 'sent' ? C.emailDone : C.emailShort}
               </button>
             )}
           </>

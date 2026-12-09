@@ -3,7 +3,7 @@ import type { AuditReport, AuditRequest, ErrorCode, Features } from '../shared/t
 import { AuditError, fetchAi, fetchBuyerFit, sendFeedback, setTrackContext, startAudit, track } from './api.js';
 import { Advanced, showAdvanced } from './components/Advanced.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
-import { Form } from './components/Form.js';
+import { Quiz } from './components/Quiz.js';
 import { Loading } from './components/Loading.js';
 import type { Vote, VoteHandler } from './components/FeedbackButtons.js';
 import { Report } from './components/Report.js';
@@ -57,6 +57,7 @@ export const App = ({ embedded, devAutorun }: { embedded: boolean; devAutorun?: 
    * print layout and back, remounting the feedback buttons; they start from these.
    */
   const [votes, setVotes] = useState<Record<number, Vote>>({});
+  const [agentsRequest, setAgentsRequest] = useState(0);
 
   useLayoutEffect(() => {
     if (restoreScroll.current) {
@@ -99,6 +100,7 @@ export const App = ({ embedded, devAutorun }: { embedded: boolean; devAutorun?: 
       sessionRef.current = typeof session === 'string' ? session : null;
       expiredShown.current = false;
       setVotes({});
+      setAgentsRequest(0);
       setState({ phase: 'report', report, request, session: sessionRef.current, features: features ?? null });
       scrollToTop();
       followUp(gen, report);
@@ -157,6 +159,8 @@ export const App = ({ embedded, devAutorun }: { embedded: boolean; devAutorun?: 
     scrollToTop();
   };
 
+  const canTry = state.phase === 'report' && showAdvanced(state.features, state.session, state.report);
+
   return (
     <div class={embedded ? 'oa-app oa-app--embed' : 'oa-app'}>
       {!embedded && (
@@ -171,7 +175,7 @@ export const App = ({ embedded, devAutorun }: { embedded: boolean; devAutorun?: 
       )}
       <main class="oa-main">
         <ErrorBoundary onReset={restart}>
-          {state.phase === 'form' && <Form key="form" initial={values} error={state.error} errorCode={state.errorCode} onSubmit={submit} />}
+          {state.phase === 'form' && <Quiz key="form" initial={values} error={state.error} errorCode={state.errorCode} onSubmit={submit} />}
           {state.phase === 'loading' && <Loading domain={state.domain} />}
           {state.phase === 'report' && (
             <Report
@@ -183,10 +187,11 @@ export const App = ({ embedded, devAutorun }: { embedded: boolean; devAutorun?: 
               votes={votes}
               features={state.features}
               advanced={
-                state.session && showAdvanced(state.features, state.session, state.report) ? (
-                  <Advanced key={state.session} session={state.session} report={state.report} votes={votes} salesAlert={!!state.features?.salesAlert} />
+                canTry && state.session ? (
+                  <Advanced key={state.session} session={state.session} report={state.report} votes={votes} salesAlert={!!state.features?.salesAlert} openRequest={agentsRequest} />
                 ) : undefined
               }
+              onTryAgents={canTry ? () => setAgentsRequest((n) => n + 1) : undefined}
               actions={
                 <ReportActions
                   report={state.report}

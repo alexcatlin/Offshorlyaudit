@@ -208,16 +208,16 @@ const Activity = ({ lines }: { lines: readonly string[] }) => {
     return () => clearTimeout(t);
   }, [i, lines.length]);
   return (
-    <ul class="oa-activity">
-      {lines.slice(0, i + 1).map((l, j) => (
-        <li key={l} class={j < i ? 'oa-activity__line oa-activity__line--done' : 'oa-activity__line'}>
+    <ol class="oa-activity" aria-live="polite" aria-relevant="additions">
+      {lines.slice(0, i + 1).map((line, n) => (
+        <li key={line} class={n < i ? 'oa-activity__line oa-activity__line--done' : 'oa-activity__line'}>
           <span class="oa-activity__mark" aria-hidden="true">
-            {j < i ? <Icon name="done" size={14} /> : <Spinner small />}
+            {n < i ? <Icon name="done" size={14} /> : <Spinner small />}
           </span>
-          {l}
+          {line}
         </li>
       ))}
-    </ul>
+    </ol>
   );
 };
 
@@ -329,11 +329,11 @@ const RunStep = ({ step, chosenTitle }: { step: Extract<Step, { kind: 'running' 
             <div>
               <h3 class="oa-run__name">{AD.agents[a].name}</h3>
               <p class="oa-run__role">{AD.agents[a].role}</p>
-              <p class="oa-run__status">
-                {state === 'working' && <Spinner small />}
-                {AD.status[state]}
-              </p>
-              {state === 'working' && <Activity lines={AD.agents[a].doing} />}
+              {state === 'working' ? (
+                <Activity lines={AD.agents[a].doing} />
+              ) : state !== 'done' && (
+                <p class="oa-run__status">{AD.status[state]}</p>
+              )}
               {r && (
                 <div class="oa-run__finding">
                   <p>{r.finding}</p>
@@ -527,9 +527,10 @@ interface Props {
   report: AuditReport;
   votes: Readonly<Record<number, Vote>>;
   salesAlert: boolean;
+  openRequest?: number;
 }
 
-export const Advanced = ({ session, report, votes, salesAlert }: Props) => {
+export const Advanced = ({ session, report, votes, salesAlert, openRequest = 0 }: Props) => {
   const id = useId();
   const ideas = (report.ai?.opportunities ?? []).map((o) => o.title);
   const [step, setStep] = useState<Step>({ kind: 'idle' });
@@ -545,6 +546,7 @@ export const Advanced = ({ session, report, votes, salesAlert }: Props) => {
   const cardHeadingRef = useRef<HTMLHeadingElement>(null);
   const unpin = useRef<(() => void) | null>(null);
   const pinTop = useRef(16);
+  const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -577,19 +579,28 @@ export const Advanced = ({ session, report, votes, salesAlert }: Props) => {
       setPick((p) => p ?? preselect(votes, ideas.length));
       setStep({ kind: 'pick' });
     }
+    const active = document.activeElement;
+    opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
     d.showModal();
     if (isEmbedded()) {
-      pinTop.current = Math.max(16, Math.round(triggerRef.current?.getBoundingClientRect().top ?? 16));
+      const anchor = opener.current ?? triggerRef.current;
+      pinTop.current = Math.max(16, Math.round(anchor?.getBoundingClientRect().top ?? 16));
       unpin.current = pinDialog(d, pinTop.current);
     }
     setOpen(true);
   };
 
+  useEffect(() => {
+    if (openRequest > 0) onOpen();
+  }, [openRequest]);
+
   const onClosed = () => {
     unpin.current?.();
     unpin.current = null;
     setOpen(false);
-    (triggerRef.current ?? cardHeadingRef.current)?.focus();
+    const back = opener.current?.isConnected ? opener.current : (triggerRef.current ?? cardHeadingRef.current);
+    opener.current = null;
+    back?.focus();
   };
 
   let chosenTitle = '';

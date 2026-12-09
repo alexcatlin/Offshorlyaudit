@@ -59,13 +59,57 @@ export const INDUSTRY_OPTIONS: readonly { value: IndustryId; label: string }[] =
   label: INDUSTRIES[id].label,
 }));
 
-/** "See example" fills these into the buyer fields (the visitor's own business type is separate). */
-export const EXAMPLE_BUYER = {
-  role: 'Founder',
-  size: '10–50 person software company',
-  sector: 'B2B SaaS',
-  trigger: 'Needs software built without hiring in-house',
-} as const;
+export const QUIZ_INDUSTRIES: readonly IndustryId[] = [
+  'accounting',
+  'legal',
+  'financial-services',
+  'insurance',
+  'property',
+  'recruitment',
+  'construction-trades',
+  'logistics',
+  'ecommerce-retail',
+  'agencies',
+  'software-saas',
+];
+
+export const INDUSTRY_ICONS: Record<IndustryId, string> = {
+  accounting: '📊',
+  legal: '⚖️',
+  'financial-services': '💷',
+  insurance: '🛡️',
+  property: '🏠',
+  recruitment: '🧑‍💼',
+  healthcare: '🏥',
+  'construction-trades': '🔧',
+  manufacturing: '🏭',
+  logistics: '🚚',
+  'ecommerce-retail': '🛒',
+  'hospitality-travel': '🧳',
+  'education-training': '🎓',
+  agencies: '🎨',
+  'software-saas': '💻',
+  nonprofit: '🤝',
+};
+
+export const TOOL_OPTIONS: readonly string[] = [
+  'Spreadsheets',
+  'Accounts package',
+  'CRM',
+  'Shared inbox',
+  'Team chat',
+  'Project board',
+  'Google Workspace',
+  'Microsoft 365',
+];
+
+export const BUYER_ROLES: readonly { label: string; icon: string }[] = [
+  { label: 'Software founder', icon: '🚀' },
+  { label: 'Finance director', icon: '💼' },
+  { label: 'Operations manager', icon: '⚙️' },
+  { label: 'Small business owner', icon: '🏪' },
+  { label: 'Marketing lead', icon: '📣' },
+];
 
 export const EFFICIENCY_LABELS: Record<Efficiency, string> = {
   'time-per-task': 'Less time per task',
@@ -123,6 +167,7 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 /** Report actions row: Save as PDF, Copy link, and (Phase 4) email (Amendment 5). */
 const ACTIONS = {
   pdf: 'Save as PDF',
+  pdfShort: 'PDF',
   /** In the status line under the row, after Save as PDF is clicked. */
   pdfHint: "In the print window, choose 'Save as PDF' as the destination.",
   waiting: 'Available when the report has finished loading.',
@@ -153,6 +198,7 @@ const ACTIONS = {
   shareUnavailable: "Sharing isn't available right now. Please try again later.",
   // Phase 4: email the report (shown only when features.email is true).
   email: 'Email me this report',
+  emailShort: 'Email',
   emailTitle: 'Email this report',
   emailSending: 'Sending…',
   emailDone: 'Report emailed',
@@ -168,6 +214,12 @@ const ADVANCED = {
   eyebrow: 'AI agents at work',
   heading: 'Watch three AI agents build your workflow',
   cardIntro: 'Pick one of your ideas and answer two or three questions. Three AI agents then work on it one after another, while you watch, and hand you a blueprint of the workflow.',
+  banner: {
+    lead: 'New:',
+    text: ' watch 3 AI agents build a workflow for one of your ideas, live.',
+    cta: 'Try it live →',
+    short: 'New: watch AI agents build one of your ideas →',
+  },
   start: 'Try it on one of your ideas',
   resume: 'Carry on',
   watch: 'Watch them work',
@@ -198,13 +250,13 @@ const ADVANCED = {
   privacy: (alert: boolean) =>
     `Your idea and answers go to Anthropic's Claude, which runs the agents. We add your answers and the blueprint to our CRM${alert ? ' and email them to our sales team' : ''} so we can follow up. Your email is never sent to Anthropic.`,
   runHeading: 'The agents are working',
-  runIntro: (idea: string) => `Three agents are working on "${idea}", one after another. Each builds on what the last one found.`,
-  runAway: "You can close this and keep reading. They'll keep going, and the card under your report shows when the blueprint is ready.",
+  runIntro: (idea: string) => `Three agents take turns on "${idea}".`,
+  runAway: 'You can close this. The card under your report shows when the blueprint is ready.',
   retry: 'Try again',
   agents: {
-    research: { name: 'Research agent', role: 'Re-reads your website for this process', doing: ['Opening the pages we read during your audit', 'Looking for how this work happens today', 'Picking out a quote that shows it'] },
-    process: { name: 'Process agent', role: 'Maps the steps and the tools each one needs', doing: ['Listing what starts the work', 'Mapping each step and who does it', 'Matching tools to each step'] },
-    risk: { name: 'Risk agent', role: 'Checks what could go wrong and adds human checks', doing: ['Looking for steps that could go wrong', 'Adding points where a person approves', 'Checking nothing goes out without a yes'] },
+    research: { name: 'Research agent', role: 'Re-reads your website for this process', doing: ['Opening your pages', 'Finding how this work is done today', 'Picking a quote that shows it'] },
+    process: { name: 'Process agent', role: 'Maps the steps and the tools each one needs', doing: ['Finding what starts the work', 'Mapping each step', 'Matching tools to each step'] },
+    risk: { name: 'Risk agent', role: 'Spots risks and adds human checks', doing: ['Finding steps that could go wrong', 'Adding human approval points', 'Checking nothing goes out unapproved'] },
   },
   status: { queued: 'Waiting its turn', working: 'Working', done: 'Done', failed: 'Stopped' },
   handoff: { research: 'Hands what it found to the Process agent', process: 'Hands the steps to the Risk agent', risk: 'Hands the checked workflow to your blueprint' },
@@ -271,63 +323,84 @@ export const ERROR_COPY: Record<ErrorCode, (serverError: string, retryAfterSec?:
 };
 
 export const COPY = {
-  hero: {
-    title: 'Does your website win the customers you want, and where could AI save you time?',
-    sub: 'Free, and website results usually take under 30 seconds; customer fit and AI ideas follow on the report.',
-    getsLabel: 'What you get',
-    gets: [
-      'A customer-fit score, with quotes from your own pages',
-      'Security, search (SEO) and speed checks, with a fix-first list',
-      'AI ideas matched to your business',
-    ],
-  },
-
   form: {
-    urlLabel: 'Your website',
-    urlPlaceholder: 'yourcompany.com',
-    urlHint: 'Your homepage address. We read it and up to four key pages.',
     urlRequired: 'Please enter your website address.',
     urlInvalid: "That doesn't look like a website address. Please check it and try again.",
-    optional: 'Optional',
-    industryLabel: 'Your industry',
-    industryNotSure: 'Not sure – work it out from my site',
-    industryHelp: 'Helps us match automations that are common in businesses like yours.',
-    businessToggle: 'More about your business',
-    businessHelp: 'A few quick answers make the AI ideas more specific to how your team works.',
-    buyerToggle: 'Who are you trying to win?',
-    buyerHelp:
-      "Describe the customer you want to attract and we'll show you what they see. Leave it blank and we'll work out who your site appears to be aimed at.",
-    seeExample: 'See example',
-    clearExample: 'Clear',
-    roleLabel: 'Their job title',
-    rolePlaceholder: 'For example: Founder',
-    sizeLabel: 'Their company size',
-    sizePlaceholder: 'For example: 20-person agency',
-    sectorLabel: 'Their industry (not yours)',
-    sectorPlaceholder: 'For example: B2B SaaS',
-    triggerLabel: 'Why they are looking now',
-    triggerPlaceholder: 'For example: outgrown freelancers',
-    timeSinkCount: (used: number, max: number) => `${used} of ${max} characters`,
-    toolsLabel: 'Which tools does your team use day to day?',
-    toolsPlaceholder: 'For example: spreadsheets, a CRM, an accounts package, shared inbox',
     teamSizeLabel: 'How big is your team?',
-    teamSizePlaceholder: 'Choose a size',
-    regionLabel: 'Where are you based?',
-    regionNotSure: 'Not sure / prefer not to say',
-    emailLabel: 'Your email',
-    emailPlaceholder: 'you@yourcompany.com',
     emailRequired: 'Please enter your email address.',
     emailInvalid: "That doesn't look like an email address. Please check it and try again.",
-    nameLabel: 'Your name',
-    namePlaceholder: 'For example: Sam Taylor',
     leadNotice:
       "We'll add your email, the site you audit, your answers and its results to Offshorly's CRM and sales team so we can follow up about this audit. One free audit per email.",
     marketingOptIn: 'Email me occasional ideas and offers from Offshorly. You can unsubscribe at any time.',
-    submit: 'Run my free audit',
     privacyNotice:
       "We read the public pages of the site you enter and use Anthropic's Claude to analyse them, with any answers you add. Your email is never sent to Anthropic.",
     privacyLinkLabel: 'Privacy policy',
     emailUsedContact: "Or tell us what you're building",
+  },
+
+  quizPickers: {
+    addPlaceholder: 'Type a tool',
+    team: { '1-10': '1–10 people', '11-50': '11–50 people', '51-200': '51–200 people', '200+': '200+ people' },
+    teamUnit: 'people',
+    teamNotSet: 'Not set',
+    addLabel: 'Add your own tool',
+    addButton: '+ Add your own',
+    toolsFull: 'That is the most we can take, so remove one to add another.',
+  },
+
+  quiz: {
+    titleBefore: 'See your website the way your ',
+    titleGradient: 'next customer',
+    titleAfter: ' does',
+    sub: 'Security, SEO and speed checks, a customer-fit score, and AI ideas that save your team hours.',
+    start: 'Start my free audit →',
+    urlLabel: 'Your website',
+    emailLabel: 'Your work email',
+    nameLabel: 'Your first name',
+    optional: '(optional)',
+    example: {
+      caption: 'Example report',
+      description: 'Illustration of a report with a customer-fit score, a fix-first list and an AI idea.',
+      fit: {
+        eyebrow: 'Customer fit',
+        title: 'Does your site speak to them?',
+        score: 62,
+        quote: '“We help businesses grow” — too vague for a finance director',
+      },
+      fix: {
+        eyebrow: 'Fix first',
+        title: 'Security, SEO and speed',
+        rows: [
+          { text: 'Contact form has no spam check', tag: 'High', level: 'bad' },
+          { text: 'Missing page descriptions', tag: 'Medium', level: 'warn' },
+          { text: 'SSL certificate valid', tag: 'Pass', level: 'ok' },
+          { text: 'Hero image is 2.4 MB', tag: 'Medium', level: 'warn' },
+        ],
+      },
+      idea: {
+        eyebrow: 'AI idea',
+        title: 'Chase overdue invoices',
+        steps: ['Spot invoices past due', 'Draft a polite reminder', 'A person approves, then send'],
+      },
+    },
+    steps: [
+      { question: 'What does your business do?', help: 'So we match AI ideas that work in businesses like yours.' },
+      { question: 'How big is your team?', help: 'Helps us size the ideas to how your team works.' },
+      { question: 'Where are you based?', help: 'So the ideas fit how businesses work where you are.' },
+      { question: 'Which tools does your team use day to day?', help: 'Pick any that apply, or add your own.' },
+      { question: 'Who is the customer you want to win?', help: "We'll show you what they see on your site." },
+    ],
+    otherRole: 'Someone else',
+    describeLabel: 'Describe them',
+    describePlaceholder: 'For example: heads of HR at 200-person firms',
+    otherBusiness: 'Other',
+    describeBusinessLabel: 'Describe your business',
+    describeBusinessPlaceholder: 'For example: dental practice',
+    stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
+    back: '← Back',
+    skipStep: 'Skip',
+    next: 'Next',
+    last: 'Run my free audit',
   },
 
   loading: {
@@ -353,11 +426,8 @@ export const COPY = {
   },
 
   context: {
-    businessTypeInferred: 'inferred from your site',
     eyesOf: 'Assessed through the eyes of:',
-    whyLooking: "Why they're looking:",
-    inferredBuyer:
-      'You left some customer details blank, so we filled them in with the customer your site appears to be aimed at.',
+    inferredBuyer: 'Guessed from your site',
     buyerFitUnavailable:
       "We couldn't assess customer fit this time, so the measured checks below stand alone.",
     buyerFitThin:
@@ -405,8 +475,8 @@ export const COPY = {
       const parts = [now && `${now} to do first`, later && `${later} to do later`].filter(Boolean).join(', ');
       return `${plural(now + later, 'change', 'changes')}: ${parts}`;
     },
-    doNow: (n: number) => `Do first (${n})`,
-    longerTerm: (n: number) => `Do later (${n})`,
+    doNow: 'Do first',
+    longerTerm: 'Do later',
     fixSectionLabel: 'Customer fit',
   },
 
@@ -418,7 +488,6 @@ export const COPY = {
   },
 
   header: {
-    auditedOn: (date: string) => `Audited ${date}`,
     whatWeThinkYouDo: 'What we think you do',
   },
 
@@ -498,8 +567,10 @@ export const COPY = {
     stale: 'Not updated in over two years',
     running: 'Running',
     latest: 'Latest',
-    knownIssues: (count: number, highest: string) =>
-      `${plural(count, 'published security issue affects', 'published security issues affect')} versions we saw (highest rating: ${highest}).`,
+    knownIssues: (count: number) => `${plural(count, 'known security issue', 'known security issues')} in the versions we saw`,
+    highest: (rating: string) => `Highest: ${rating}`,
+    knownIssuesBody: 'Updating usually fixes them. We share the full list with the site owner on request.',
+    wordfenceSource: 'Source: Wordfence Intelligence',
     shareDetails: 'We share full details with the site owner on request.',
     wordfenceAttribution: 'Vulnerability data: Wordfence Intelligence',
     wordfenceUrl: 'https://www.wordfence.com/threat-intel/',

@@ -6,9 +6,7 @@ import { OTHER_INDUSTRY_FALLBACK_LABEL } from '../../shared/industries.js';
 import { CTA } from '../../shared/services.js';
 import type { AiOpportunity, AiSection, AuditReport } from '../../shared/types.js';
 import { AiOpportunities, industryBadge } from '../../src/components/AiOpportunities.js';
-import { ForceOpenContext } from '../../src/components/Collapsible.js';
-import { Form } from '../../src/components/Form.js';
-import { AI_LOADING_STAGES, COPY, EXAMPLE_BUYER, INDUSTRY_OPTIONS } from '../../src/content/copy.js';
+import { AI_LOADING_STAGES, COPY } from '../../src/content/copy.js';
 import { buildRequest, EMPTY_FORM } from '../../src/lib/form.js';
 
 const siteIdea: AiOpportunity = {
@@ -153,70 +151,13 @@ describe('AiOpportunities (Amendment 4)', () => {
   });
 });
 
-describe('Form order (Amendment 4)', () => {
-  const html = renderToString(h(Form, { initial: EMPTY_FORM, error: null, onSubmit: () => undefined }));
-  const at = (s: string) => {
-    const i = html.indexOf(s);
-    expect(i, s).toBeGreaterThan(-1);
-    return i;
-  };
-
-  it('URL, email, industry, tools, both expanders, then the submit button, then the merged notice', () => {
-    const url = at(COPY.form.urlLabel);
-    const industry = at(COPY.form.industryLabel);
-    const tools = at(COPY.form.toolsLabel);
-    const business = at(COPY.form.businessToggle);
-    const buyer = at(COPY.form.buyerToggle);
-    const email = at(COPY.form.emailLabel);
-    const submit = at('type="submit"');
-    const privacy = at(COPY.form.privacyNotice.slice(0, 40));
-    expect(url).toBeLessThan(email);
-    expect(email).toBeLessThan(industry);
-    expect(industry).toBeLessThan(tools);
-    expect(tools).toBeLessThan(business);
-    expect(tools).toBeLessThan(html.indexOf('oa-expander__body'));
-    expect(html).toContain(`${COPY.form.toolsLabel} <span class="oa-label__optional">${COPY.form.optional}</span>`);
-    expect(business).toBeLessThan(buyer);
-    expect(buyer).toBeLessThan(submit);
-    expect(submit).toBeLessThan(privacy);
-  });
-
-  it('one notice under the button carries every CRM, Anthropic and privacy-policy statement', () => {
-    const notice = html.slice(html.indexOf('type="submit"'));
-    for (const s of [COPY.form.leadNotice, COPY.form.privacyNotice]) expect(notice).toContain(s);
-    expect(notice).toContain(CTA.privacy.url);
+describe('consent copy (Amendment 4)', () => {
+  it('lead and privacy notices carry every CRM, Anthropic and privacy-policy statement', () => {
+    const notice = `${COPY.form.leadNotice} ${COPY.form.privacyNotice}`;
+    expect(notice).toContain('your answers');
     expect(notice).toContain('One free audit per email.');
     expect(notice).toContain('Your email is never sent to Anthropic.');
-    expect(html.match(/class="oa-privacy"/g)).toHaveLength(1);
-  });
-
-  it('the pitch is one h1, a short intro and a real list of what you get', () => {
-    expect(html.match(/<h1/g)).toHaveLength(1);
-    expect(html).toContain(`<ul class="oa-hero__gets" aria-label="${COPY.hero.getsLabel}">`);
-    expect(html.match(/<li>/g)).toHaveLength(COPY.hero.gets.length);
-    expect(COPY.hero.sub.match(/under 30 seconds/g)).toHaveLength(1);
-  });
-
-  it('industry select defaults to "not sure" and lists every industry', () => {
-    // The blank "not sure" option is the selected default.
-    expect(html).toContain(`<option selected value>${COPY.form.industryNotSure}</option>`);
-    for (const o of INDUSTRY_OPTIONS) expect(html).toContain(`value="${o.value}"`);
-    expect(html).not.toContain('<datalist');
-  });
-
-  it('the business expander opens when it has initial values; the buyer one stays shut', () => {
-    const toggles = (initial: Partial<typeof EMPTY_FORM>) =>
-      [...renderToString(h(Form, { initial: { ...EMPTY_FORM, ...initial }, error: null, onSubmit: () => undefined })).matchAll(/aria-expanded="(true|false)"/g)].map((m) => m[1]);
-    expect(toggles({ teamSize: '11-50' })).toEqual(['true', 'false']);
-    expect(toggles({ tools: 'Xero' })).toEqual(['false', 'false']);
-    const kept = renderToString(h(Form, { initial: { ...EMPTY_FORM, tools: 'Xero' }, error: null, onSubmit: () => undefined }));
-    expect(kept).toContain('value="Xero"');
-  });
-
-  it('lead notice mentions the answers going to the CRM; customer labels say whose industry it is', () => {
-    expect(COPY.form.leadNotice).toContain('your answers');
-    expect(COPY.form.sectorLabel).toBe('Their industry (not yours)');
-    expect(EXAMPLE_BUYER).not.toHaveProperty('businessType');
+    expect(CTA.privacy.url).toMatch(/^https:/);
   });
 });
 
@@ -272,20 +213,20 @@ describe('idea card detail (OR3-T374)', () => {
     return i;
   };
 
-  it('essentials first, the rest folded behind one toggle per card', () => {
+  it('essentials first, no toggle, detail always rendered', () => {
     const html = render(section([proofIdea, industryIdea]));
-    expect(html.match(/aria-expanded="false"/g)).toHaveLength(2);
-    expect(html.split(COPY.detail.show)).toHaveLength(3);
-    const ids = [...html.matchAll(/aria-controls="([^"]+)"/g)].map((m) => m[1]!);
-    expect(new Set(ids).size).toBe(2);
-    for (const id of ids) expect(html).toContain(`id="${id}" class="oa-opp__detail" hidden`);
+    expect(html).not.toContain('aria-expanded');
+    expect(html).not.toContain('aria-controls');
+    expect(html).not.toContain('oa-chevron');
+    expect(html).not.toMatch(/class="oa-opp__detail"[^>]*hidden/);
+    expect(html.match(/class="oa-opp__detail"/g)).toHaveLength(2);
     const c = cards(html)[0]!;
     const order = [
+      'class="oa-opp__head"',
+      'oa-pill',
       COPY.ai.howAiCouldHelp,
       COPY.ai.firstStep,
-      COPY.detail.show,
-      'class="oa-chevron"',
-      'class="oa-opp__detail" hidden',
+      'class="oa-opp__detail"',
       COPY.ai.processLabel,
       COPY.ai.whyWeThinkSo,
       COPY.ai.inYourIndustry,
@@ -295,6 +236,7 @@ describe('idea card detail (OR3-T374)', () => {
       'oa-opp__service',
     ].map((n) => at(c, n));
     expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(c).not.toContain('<button');
   });
 
   const stillOpen = (s: string) => {
@@ -324,25 +266,16 @@ describe('idea card detail (OR3-T374)', () => {
     }
   });
 
-  it('print opens every card, no hidden detail', () => {
-    const html = renderToString(
-      h(ForceOpenContext.Provider, { value: true }, h(AiOpportunities, { report: report(section([proofIdea, industryIdea])), request: { url: 'https://a.com/' } })),
-    );
-    expect(html).not.toMatch(/class="oa-opp__detail" hidden/);
-    expect(html.match(/aria-expanded="true"/g)).toHaveLength(2);
-  });
-
-  it('an idea without a first step shows no empty row above the toggle', () => {
+  it('an idea without a first step shows no empty row before the detail', () => {
     const c = cards(render(section([industryIdea])))[0]!;
-    const head = c.slice(0, at(c, COPY.detail.show));
+    const head = c.slice(0, at(c, 'class="oa-opp__detail"'));
     expect(head).toContain(COPY.ai.howAiCouldHelp);
     expect(head).not.toContain(COPY.ai.firstStep);
     expect(head).not.toContain('<dd></dd>');
   });
 
-  it('the toggle names its idea for screen readers', () => {
+  it('shows the brand mark on the service line', () => {
     const html = render(section([siteIdea]));
-    expect(html).toContain('<span class="oa-visually-hidden">: Triage incoming enquiries</span></span><svg class="oa-chevron"');
-    expect(html.slice(at(html, '<button'), at(html, '</button>'))).toContain('aria-hidden="true"');
+    expect(html).toContain('<p class="oa-opp__service"><img src="/offshorly-icon.png" width="16" height="16" alt class="oa-opp__service-logo"/>');
   });
 });

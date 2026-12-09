@@ -149,11 +149,10 @@ export const resolveFixFirst = (report: AuditReport): FixRow[] => {
 
 const WEIGHT_ORDER: Record<CriterionWeight, number> = { high: 0, medium: 1, low: 2 };
 
-/** Critical first, keeping the model's order within a weight. */
 export const sortCriteria = (criteria: readonly ScoredCriterion[]): ScoredCriterion[] =>
   criteria
     .map((c, i) => ({ c, i }))
-    .sort((a, b) => (WEIGHT_ORDER[a.c.weight] ?? 3) - (WEIGHT_ORDER[b.c.weight] ?? 3) || a.i - b.i)
+    .sort((a, b) => (WEIGHT_ORDER[a.c.weight] ?? 3) - (WEIGHT_ORDER[b.c.weight] ?? 3) || a.c.score - b.c.score || a.i - b.i)
     .map(({ c }) => c);
 
 /** Lowest-scoring criterion (first one on ties, critical-first order). */

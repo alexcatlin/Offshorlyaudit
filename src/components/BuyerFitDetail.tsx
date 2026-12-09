@@ -59,32 +59,41 @@ const Criterion = ({ c }: { c: ScoredCriterion }) => (
     {c.evidence && c.evidence.length > 0 && (
       <div class="oa-criterion__quotes">
         {againstFirst(c.evidence).map((q, i) => (
-          <Quote key={i} q={q} />
+          <Quote key={JSON.stringify(q)} q={q} />
         ))}
       </div>
     )}
   </li>
 );
 
-/** "High impact · Some work · For marketing". */
-export const actionMeta = (a: Pick<ActionItem, 'impact' | 'effort' | 'owner'>): string =>
-  [IMPACT_LABELS[a.impact], EFFORT_LABELS[a.effort], OWNER_LABELS[a.owner]].join(' · ');
-
 /** Numbered rows in the "Fix these first" style; `start` continues the numbering across groups. */
 const ActionList = ({ items, start }: { items: ActionItem[]; start: number }) => (
   <ol class="oa-fixfirst__list oa-plan" start={start}>
     {items.map((a, i) => (
-      <li key={i} class="oa-fixfirst__item">
+      <li key={a.text} class="oa-fixfirst__item">
         <span class="oa-fixfirst__num" aria-hidden="true">
           {start + i}
         </span>
         <div class="oa-fixfirst__body">
           <p class="oa-fixfirst__title">{a.text}</p>
-          <p class="oa-plan__meta">{actionMeta(a)}</p>
+          <p class="oa-plan__meta">
+            <span class={`oa-plan__impact oa-plan__impact--${a.impact}`}>{IMPACT_LABELS[a.impact]}</span>
+            <span aria-hidden="true"> · </span>
+            {EFFORT_LABELS[a.effort]}
+            <span aria-hidden="true"> · </span>
+            {OWNER_LABELS[a.owner]}
+          </p>
         </div>
       </li>
     ))}
   </ol>
+);
+
+const PlanColumn = ({ kind, title, items, start }: { kind: 'now' | 'later'; title: string; items: ActionItem[]; start: number }) => (
+  <section class={`oa-plan-col oa-plan-col--${kind}`}>
+    <h4 class="oa-eyebrow">{title}</h4>
+    <ActionList items={items} start={start} />
+  </section>
 );
 
 /** The three buyer-fit detail sections. Pending → placeholder headers; unavailable → nothing. */
@@ -112,8 +121,8 @@ export const BuyerFitDetail = ({ buyerFit, pending }: { buyerFit?: BuyerFit; pen
         >
           <p class="oa-section-intro">{B.intro}</p>
           <ul class="oa-criteria">
-            {sortCriteria(buyerFit.criteria).map((c, i) => (
-              <Criterion key={i} c={c} />
+            {sortCriteria(buyerFit.criteria).map((c) => (
+              <Criterion key={c.name} c={c} />
             ))}
           </ul>
         </Collapsible>
@@ -121,8 +130,8 @@ export const BuyerFitDetail = ({ buyerFit, pending }: { buyerFit?: BuyerFit; pen
       {buyerFit.mismatchIndex.length > 0 && (
         <Collapsible title={B.mismatchHeading} summary={B.mismatchSummary(buyerFit.mismatchIndex.length)}>
           <ul class="oa-mismatch">
-            {buyerFit.mismatchIndex.map((m, i) => (
-              <li key={i}>
+            {buyerFit.mismatchIndex.map((m) => (
+              <li key={m.point}>
                 <p class="oa-mismatch__point">{m.point}</p>
                 <p>{m.explanation}</p>
               </li>
@@ -132,18 +141,12 @@ export const BuyerFitDetail = ({ buyerFit, pending }: { buyerFit?: BuyerFit; pen
       )}
       {buyerFit.actions.length > 0 && (
         <Collapsible title={B.actionsHeading} summary={B.actionsSummary(now.length, later.length)}>
-          {now.length > 0 && (
-            <>
-              <h4 class="oa-eyebrow oa-plan__group">{B.doNow(now.length)}</h4>
-              <ActionList items={now} start={1} />
-            </>
-          )}
-          {later.length > 0 && (
-            <>
-              <h4 class="oa-eyebrow oa-plan__group">{B.longerTerm(later.length)}</h4>
-              <ActionList items={later} start={now.length + 1} />
-            </>
-          )}
+          <div class="oa-plan-cols">
+            {now.length > 0 && <PlanColumn kind="now" title={B.doNow} items={now} start={1} />}
+            {later.length > 0 && (
+              <PlanColumn kind="later" title={B.longerTerm} items={later} start={now.length + 1} />
+            )}
+          </div>
         </Collapsible>
       )}
     </>

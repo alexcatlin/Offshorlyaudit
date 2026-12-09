@@ -46,6 +46,7 @@ interface Props {
   /** Footer privacy copy switches on `share` (and `email`). */
   features?: FooterFeatures | null;
   advanced?: ComponentChildren;
+  onTryAgents?: () => void;
 }
 
 const WebsitePanel = ({ report }: { report: AuditReport }) => {
@@ -78,7 +79,7 @@ const WebsitePanel = ({ report }: { report: AuditReport }) => {
   );
 };
 
-export const Report = ({ report, request, mode = 'live', initialTab = 'website', actions, banner, onVote, votes, features, advanced }: Props) => {
+export const Report = ({ report, request, mode = 'live', initialTab = 'website', actions, banner, onVote, votes, features, advanced, onTryAgents }: Props) => {
   const [tab, setTab] = useState<Tab>(initialTab);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -140,6 +141,31 @@ export const Report = ({ report, request, mode = 'live', initialTab = 'website',
           </>
         ) : (
           <>
+            {onTryAgents && (
+              <button
+                type="button"
+                class="oa-agents-banner"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setTab('ai');
+                  onTryAgents();
+                }}
+              >
+                <span class="oa-agents-banner__spark" aria-hidden="true">
+                  ✦
+                </span>
+                <span class="oa-agents-banner__long">
+                  <b>{COPY.advanced.banner.lead}</b>
+                  {COPY.advanced.banner.text}
+                </span>
+                <span class="oa-agents-banner__short">
+                  {COPY.advanced.banner.short}
+                </span>
+                <span class="oa-agents-banner__pill">
+                  {COPY.advanced.banner.cta}
+                </span>
+              </button>
+            )}
             <div class="oa-tabs" role="tablist" aria-label={COPY.report.tabsLabel}>
               {TABS.map((t, i) => {
                 const selected = tab === t;

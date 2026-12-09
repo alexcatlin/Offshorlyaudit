@@ -14,7 +14,6 @@ import { BuyerFitDetail, Quote } from '../../src/components/BuyerFitDetail.js';
 import { ReportActions } from '../../src/components/ReportActions.js';
 import { ReportFooter } from '../../src/components/WhatWeRead.js';
 import { CHECK_TEXT } from '../../src/content/checkText.js';
-import { Form } from '../../src/components/Form.js';
 import { Report } from '../../src/components/Report.js';
 import { WpPanel } from '../../src/components/WpPanel.js';
 import { CONFIDENCE_LABELS, CONFIDENCE_MEANINGS, COPY, REGION_OPTIONS } from '../../src/content/copy.js';
@@ -46,16 +45,8 @@ const css = readFileSync(join(ROOT, 'src/styles/widget.css'), 'utf8');
 const textOnly = (html: string) => html.replace(/<[^>]+>/g, ' ');
 
 describe('region field', () => {
-  it('sits in the business expander with "not sure" as the blank default and every region listed', () => {
-    const html = renderToString(h(Form, { initial: EMPTY_FORM, error: null, onSubmit: () => undefined }));
-    expect(html).toContain(COPY.form.regionLabel);
-    expect(html).toContain(`<option selected value>${COPY.form.regionNotSure}</option>`);
+  it('offers every region', () => {
     expect(REGION_OPTIONS.map((o) => o.value)).toEqual(Object.keys(REGIONS));
-    for (const o of REGION_OPTIONS) expect(html).toContain(`<option value="${o.value}">${o.label}</option>`);
-    // Inside "More about your business": after its toggle, before the buyer toggle.
-    const at = (s: string) => html.indexOf(s);
-    expect(at(COPY.form.regionLabel)).toBeGreaterThan(at(COPY.form.businessToggle));
-    expect(at(COPY.form.regionLabel)).toBeLessThan(at(COPY.form.buyerToggle));
   });
 
   it('buildRequest sends a known region and leaves out the blank one', () => {
@@ -158,6 +149,23 @@ describe('WordPress panel', () => {
     vulnSource: null,
   });
 
+  it('known issues render one tinted callout; no issues keep the plain note', () => {
+    const base = wp([comp({})]);
+    const med = renderToString(h(WpPanel, { wp: { ...base, vulnSource: 'wordfence', knownIssues: { count: 1, highest: 'medium' } } }));
+    expect(med).toContain('oa-wp__issues oa-wp__issues--medium');
+    expect(med).toContain('1 known security issue in the versions we saw');
+    expect(med).toContain('Highest: Medium');
+    expect(med).toContain('Source: Wordfence Intelligence');
+    expect(med).not.toContain('oa-wp__note');
+    const crit = renderToString(h(WpPanel, { wp: { ...base, knownIssues: { count: 2, highest: 'critical' } } }));
+    expect(crit).toContain('oa-wp__issues--high');
+    expect(crit).not.toContain('Wordfence');
+    const none = renderToString(h(WpPanel, { wp: { ...base, vulnSource: 'wordfence' } }));
+    expect(none).toContain('oa-wp__note');
+    expect(none).toContain(COPY.wordpress.wordfenceAttribution);
+    expect(none).not.toContain('oa-wp__issues');
+  });
+
   it('shows concerning and unknown items; up-to-date core and plugins go behind "N checks passed"', () => {
     const html = renderToString(
       h(WpPanel, {
@@ -235,14 +243,6 @@ describe('links', () => {
 
 describe('§1 "customer", not "buyer"', () => {
   it('visitor copy says customer; the form heading stays', () => {
-    expect(COPY.hero.title).toBe('Does your website win the customers you want, and where could AI save you time?');
-    expect(COPY.form.buyerToggle).toBe('Who are you trying to win?');
-    expect([COPY.form.roleLabel, COPY.form.sizeLabel, COPY.form.sectorLabel, COPY.form.triggerLabel]).toEqual([
-      'Their job title',
-      'Their company size',
-      'Their industry (not yours)',
-      'Why they are looking now',
-    ]);
     expect(COPY.verdict.scoreLabel).toBe('Customer fit');
     expect(COPY.buyerFit.heading).toBe('Customer fit');
     expect(COPY.sectionLabels['buyer-fit']).toBe('Customer fit');
@@ -251,11 +251,10 @@ describe('§1 "customer", not "buyer"', () => {
     expect(CHECK_TEXT['geo-questions'].label).toBe("Answers customers' questions");
   });
 
-  it('no visible "buyer" anywhere in the form, the report (live and print) or the copy file', () => {
-    const form = renderToString(h(Form, { initial: EMPTY_FORM, error: null, onSubmit: () => undefined }));
+  it('no visible "buyer" anywhere in the report (live and print) or the copy file', () => {
     const live = renderToString(h(Report, { report: report(), request }));
     const printed = renderToString(h(Report, { report: report(), request, mode: 'print' }));
-    for (const html of [form, live, printed]) expect(textOnly(html)).not.toMatch(/buyer/i);
+    for (const html of [live, printed]) expect(textOnly(html)).not.toMatch(/buyer/i);
     // String values only (keys such as buyerToggle are identifiers); templates are covered by the renders above.
     const values = (o: unknown): string[] =>
       typeof o === 'string' ? [o] : o && typeof o === 'object' ? Object.values(o).flatMap(values) : [];
@@ -299,17 +298,23 @@ describe('§3 action plan', () => {
     { text: 'Video testimonials', horizon: 'later', impact: 'low', effort: 'high', owner: 'marketing' },
   ];
 
-  it('one numbered list across "Do first (3)" and "Do later (2)", each row with a plain meta line', () => {
+  it('one numbered list across "Do first" and "Do later" cards, each row with a plain meta line', () => {
     expect(COPY.buyerFit.actionsSummary(3, 2)).toBe('5 changes: 3 to do first, 2 to do later');
     expect(COPY.buyerFit.actionsSummary(1, 0)).toBe('1 change: 1 to do first');
     const html = renderToString(h(BuyerFitDetail, { buyerFit: sampleBuyerFit(actions), pending: false }));
     expect(html).toContain('5 changes: 3 to do first, 2 to do later');
-    expect(html).toContain('<h4 class="oa-eyebrow oa-plan__group">Do first (3)</h4>');
-    expect(html).toContain('<h4 class="oa-eyebrow oa-plan__group">Do later (2)</h4>');
+    expect(html).toContain('<h4 class="oa-eyebrow">Do first</h4>');
+    expect(html).toContain('<h4 class="oa-eyebrow">Do later</h4>');
+    expect(html).not.toContain('oa-plan-col__note');
     expect(html).toContain('<ol class="oa-fixfirst__list oa-plan" start="4">');
+    const laterOnly = renderToString(h(BuyerFitDetail, { buyerFit: sampleBuyerFit(actions.slice(3, 4)), pending: false }));
+    expect(laterOnly).toContain('<h4 class="oa-eyebrow">Do later</h4>');
+    expect(laterOnly).not.toContain('oa-plan-col--now');
     const nums = [...html.matchAll(/<span class="oa-fixfirst__num" aria-hidden="true">(\d)<\/span>/g)].map((m) => m[1]);
     expect(nums).toEqual(['1', '2', '3', '4', '5']);
-    expect(html).toContain('<p class="oa-fixfirst__title">Name a client</p><p class="oa-plan__meta">High impact · Some work · For marketing</p>');
+    expect(html).toContain(
+      '<p class="oa-fixfirst__title">Name a client</p><p class="oa-plan__meta"><span class="oa-plan__impact oa-plan__impact--high">High impact</span><span aria-hidden="true"> · </span>Some work<span aria-hidden="true"> · </span>For marketing</p>',
+    );
     expect(html).not.toContain('oa-tags');
     expect(html).not.toContain('class="oa-actions"'); // the old class was also hidden by the print rule
   });
@@ -382,10 +387,7 @@ describe('§6 footer', () => {
     expect(css).toMatch(/\.oa-report-foot__more > summary:focus-visible \{\s*outline: 2px solid var\(--oa-purple\);/);
     expect(css).toMatch(/@media \(min-width: 600px\) \{\s*\.oa-report-foot__list > div \{\s*grid-template-columns: 160px 1fr;/);
     expect(css).toMatch(/@media print[\s\S]*\.oa-report-foot__more > summary::before \{\s*display: none;/);
-    expect(css).toMatch(/@media print[\s\S]*\.oa-opp__detail\[hidden\][\s\S]*display: block !important/);
-    expect(css).toMatch(/\.oa-opp__toggle \{[^}]*border-top: 1px solid var\(--oa-card-border\);/);
-    expect(css).toMatch(/\.oa-opp__toggle\[aria-expanded='true'\] \.oa-chevron \{\s*transform: rotate\(180deg\);/);
-    expect(css).toMatch(/@media screen \{\s*\.oa-opp__detail\[hidden\] \+ \.oa-opp__service \{[^}]*border-top: 0;/);
+    expect(css).not.toMatch(/\.oa-opp__toggle|\.oa-opp__detail\[hidden\]/);
     expect(css).toMatch(/\.oa-opp__service \+ \.oa-feedback \{[^}]*border-top: 0;/);
   });
 
@@ -402,12 +404,14 @@ describe('§8 general', () => {
     const html = renderToString(h(Report, { report: report(), request }));
     expect(html).toContain('>Website audit for acme.example</h2>');
     expect(html).toMatch(
-      /<div class="oa-context"><p class="oa-context__meta"><span>Audited 20 November 2026<\/span><span class="oa-badge">Bookkeeping firm<span class="oa-badge__note"> · inferred from your site<\/span><\/span><\/p><p class="oa-context__line"><span class="oa-context__label">Assessed through the eyes of:<\/span> Owner · 10-person firm · Hospitality<\/p><p class="oa-context__line"><span class="oa-context__label">Why they(&#39;|')re looking:<\/span> Accounts are a mess<\/p><p class="oa-context__inferred">You left some customer details blank, so we filled them in with the customer your site appears to be aimed at.<\/p><\/div>/,
+      /<div class="oa-context"><p class="oa-context__meta">20 November 2026 · Bookkeeping firm<\/p><div class="oa-persona"><span class="oa-persona__avatar"><svg.*?<\/svg><\/span><div class="oa-persona__text"><p class="oa-persona__who"><span class="oa-visually-hidden">Assessed through the eyes of: <\/span>Owner · 10-person firm · Hospitality<\/p><p class="oa-persona__why">Accounts are a mess<\/p><\/div><span class="oa-persona__pill">Guessed from your site<\/span><\/div><\/div>/,
     );
     expect(html).not.toMatch(/Why this customer|<details class="oa-context/);
+    const given = report({ buyerFit: { ...sampleBuyerFit(), personaInferred: false } });
+    expect(renderToString(h(Report, { report: given, request }))).not.toContain('oa-persona__pill');
     expect(html).toContain('<span class="oa-weight oa-weight--high">Critical</span>');
     expect(COPY.buyerFit.weight).toEqual({ high: 'Critical', medium: 'Important', low: 'Supporting' });
-    expect(css).toMatch(/\.oa-weight--high \{\s*background: var\(--oa-dark\);\s*border-color: var\(--oa-dark\);\s*color: var\(--oa-white\);/);
+    expect(css).toMatch(/\.oa-weight--high \{\s*background: var\(--oa-white\);\s*border-color: var\(--oa-error\);\s*color: var\(--oa-error-text\);/);
     expect(COPY.buyerFit.intro).toBe(
       'Each criterion is scored out of 10 from what your pages actually say. The overall score is an average in which the criteria that matter most to this customer count more: critical three times, important twice and supporting once, so it can differ slightly from a simple average.',
     );
@@ -438,8 +442,7 @@ describe('§8 general', () => {
     expect(html.split('class="oa-spinner')).toHaveLength(2);
   });
 
-  it('"Optional" in sentence case everywhere; 44px tap targets on touch screens', () => {
-    expect(css).toMatch(/\.oa-expander__optional \{(?![^}]*uppercase)[^}]*\}/);
+  it('44px tap targets on touch screens', () => {
     expect(css).toMatch(/@media \(pointer: coarse\) \{\s*\.oa-button,\s*\.oa-link-button,\s*\.oa-feedback__button \{\s*min-height: 44px;/);
   });
 
@@ -452,6 +455,6 @@ describe('§8 general', () => {
     const placeholder = /\.oa-input::placeholder \{\s*color: (#[0-9a-f]{6})/.exec(css)?.[1] ?? '';
     const stage = /\.oa-stage \{[^}]*color: (#[0-9a-f]{6})/.exec(css)?.[1] ?? '';
     expect(ratio(placeholder, '#f7f7fa')).toBeGreaterThanOrEqual(4.5); // input fill
-    expect(ratio(stage, '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(stage, '#1c1c22')).toBeGreaterThanOrEqual(4.5);
   });
 });

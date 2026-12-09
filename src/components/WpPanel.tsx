@@ -2,7 +2,7 @@ import { displayName } from '../../shared/displayName.js';
 import type { WordPressInfo, WpComponent } from '../../shared/types.js';
 import { COPY } from '../content/copy.js';
 import { PassedToggle } from './CheckList.js';
-import { ExternalLink } from './ui.js';
+import { ExternalLink, Icon } from './ui.js';
 
 const W = COPY.wordpress;
 
@@ -116,6 +116,7 @@ export const WpPanel = ({ wp }: { wp: WordPressInfo }) => {
   const open = wp.components.filter((c) => !componentPassed(c));
   const passed = wp.components.filter(componentPassed);
   const passedCount = passed.length + (corePassed ? 1 : 0);
+  const issues = wp.knownIssues && wp.knownIssues.count > 0 ? wp.knownIssues : null;
   return (
     <div class="oa-wp">
       <h4 class="oa-wp__heading">{W.heading}</h4>
@@ -136,16 +137,33 @@ export const WpPanel = ({ wp }: { wp: WordPressInfo }) => {
         </PassedToggle>
       )}
 
-      {wp.knownIssues && wp.knownIssues.count > 0 && (
-        <p class="oa-wp__issues">{W.knownIssues(wp.knownIssues.count, wp.knownIssues.highest.replace(/^./, (s) => s.toUpperCase()))}</p>
-      )}
-      <p class="oa-wp__note">
-        {W.updatesNote} {W.shareDetails}
-      </p>
-      {wp.vulnSource === 'wordfence' && (
-        <p class="oa-attribution">
-          <ExternalLink href={W.wordfenceUrl}>{W.wordfenceAttribution}</ExternalLink>
-        </p>
+      {issues ? (
+        <div class={`oa-wp__issues oa-wp__issues--${issues.highest === 'low' || issues.highest === 'medium' ? 'medium' : 'high'}`}>
+          <Icon name="shieldAlert" size={28} />
+          <p class="oa-wp__issues-title">
+            {W.knownIssues(issues.count)}{' '}
+            <span class="oa-wp__issues-pill">{W.highest(issues.highest.replace(/^./, (s) => s.toUpperCase()))}</span>
+          </p>
+          <p class="oa-wp__issues-body">{W.knownIssuesBody}</p>
+          {wp.vulnSource === 'wordfence' && (
+            <p class="oa-wp__issues-src">
+              <ExternalLink class="oa-source-link" href={W.wordfenceUrl}>
+                {W.wordfenceSource}
+              </ExternalLink>
+            </p>
+          )}
+        </div>
+      ) : (
+        <>
+          <p class="oa-wp__note">
+            {W.updatesNote} {W.shareDetails}
+          </p>
+          {wp.vulnSource === 'wordfence' && (
+            <p class="oa-attribution">
+              <ExternalLink href={W.wordfenceUrl}>{W.wordfenceAttribution}</ExternalLink>
+            </p>
+          )}
+        </>
       )}
     </div>
   );

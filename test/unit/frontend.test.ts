@@ -6,7 +6,7 @@ import { buildRequest, checkEmailInput, EMPTY_FORM, normaliseUrlInput } from '..
 import { ERROR_COPY } from '../../src/content/copy.js';
 import { bookingUrl, CTA } from '../../shared/services.js';
 import { Cta } from '../../src/components/Cta.js';
-import { EmailUsedAlert } from '../../src/components/Form.js';
+import { EmailUsedAlert } from '../../src/components/EmailUsedAlert.js';
 import {
   markUnavailable,
   mergeAi,
@@ -225,7 +225,7 @@ describe('check ordering and summaries', () => {
     expect(sectionSummary([{ id: 'sec-https', status: 'pass', detail: '' }])).toEqual({ fix: 0, improve: 0, startWith: null });
   });
   it('sorts criteria critical first and finds the weakest', () => {
-    expect(sortCriteria(bf.criteria).map((c) => c.name)).toEqual(['High A', 'High B', 'Med', 'Low']);
+    expect(sortCriteria(bf.criteria).map((c) => c.name)).toEqual(['High B', 'High A', 'Med', 'Low']);
     expect(weakestCriterion(bf.criteria)?.name).toBe('High B');
     expect(weakestCriterion([])).toBeNull();
   });
