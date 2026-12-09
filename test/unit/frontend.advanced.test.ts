@@ -2,9 +2,9 @@ import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
 import { describe, expect, it } from 'vitest';
 import type { AdvancedAgentResult, AdvancedBlueprint, AiOpportunity, AuditReport } from '../../shared/types.js';
-import { AdvancedView, agentStateOf, announceOf, barOf, cardOf, headingOf, preselect, progressOf, runAgentLoop, showAdvanced, stepAfterError } from '../../src/components/Advanced.js';
+import { AdvancedView, agentStateOf, announceOf, barOf, cardOf, clearPickError, headingOf, preselect, progressOf, runAgentLoop, showAdvanced, stepAfterError } from '../../src/components/Advanced.js';
 import type { Step, ViewProps } from '../../src/components/Advanced.js';
-import { blueprintStats } from '../../src/components/Blueprint.js';
+import { Blueprint, blueprintStats } from '../../src/components/Blueprint.js';
 import { Report } from '../../src/components/Report.js';
 import { footerItems } from '../../src/components/WhatWeRead.js';
 import { COPY } from '../../src/content/copy.js';
@@ -325,6 +325,24 @@ describe('AdvancedView', () => {
     expect(blueprintStats({ ...bp, nodes })).toEqual({ steps: 5, checks: 1, tools: 2 });
   });
 
+  it('Blueprint shows a repeated tool once, ignoring case', () => {
+    const nodes = [
+      { kind: 'trigger' as const, title: 'a', tools: ['Shared drive'] },
+      { kind: 'agent' as const, title: 'b', tools: ['shared drive'] },
+    ];
+    const html = renderToString(h(Blueprint, { blueprint: { ...bp, nodes } }));
+    expect(html.match(/class="oa-chip"/g)).toHaveLength(1);
+    expect(html.match(/oa-bp__tools/g)).toHaveLength(1);
+  });
+
+  it('clearPickError drops only the pick-required message', () => {
+    expect(clearPickError({ kind: 'pick', error: AD.pickRequired })).toEqual({ kind: 'pick' });
+    const server: Step = { kind: 'pick', error: 'Server said no' };
+    expect(clearPickError(server)).toBe(server);
+    const idle: Step = { kind: 'idle' };
+    expect(clearPickError(idle)).toBe(idle);
+  });
+
   it('full, final and expired carry the booking card', () => {
     for (const [step, heading, text] of [
       [{ kind: 'full' }, AD.fullHeading, AD.fullText],
@@ -397,6 +415,14 @@ describe('Report advanced slot and footer', () => {
     expect(live.indexOf('oa-agents-banner')).toBeLessThan(live.indexOf('role="tablist"'));
     expect(renderToString(h(Report, slotProps))).not.toContain('oa-agents-banner');
     expect(renderToString(h(Report, { ...on, mode: 'print' }))).not.toContain('oa-agents-banner');
+  });
+
+  it('banner announces the ready blueprint', () => {
+    const html = renderToString(h(Report, { ...slotProps, onTryAgents: () => {}, agentsReady: true }));
+    expect(html).toContain(AD.readyHeading);
+    expect(html).toContain(`${AD.view}\u00A0→`);
+    expect(html).not.toContain(AD.banner.cta);
+    expect(html).not.toContain(AD.banner.lead);
   });
 
   it('footerItems lists agent blueprints only when advanced is on', () => {

@@ -15,6 +15,7 @@ Rules:
 - Call the people who do or approve the work by the words the visitor's answers or their pages use; if none, say "your team" or "someone on your team". Never introduce a job title they did not use.
 - Never name companies or products unless they appear in the supplied material or the visitor's answers.
 - Never claim what other firms do; never cite studies, research or surveys.
+- Every agent finding speaks for the agents as "we"; never "I".
 - Never output URLs, email addresses or HTML. Never ask for or repeat personal details.
 - Never mention prices, a consultation or a proof of concept. Do not comment on the site's security.
 - Stay at workflow level: steps, who does them, what to check. No code, model names or vendor choices.`;
@@ -24,7 +25,7 @@ Write 2 or 3 short follow-up questions whose answers would most change how this 
 
 const RESEARCH_TASK = `TASK:
 You are the Research agent, the first of three. Re-read their pages for how the chosen work happens today, so the Process agent can map it.
-- finding: 40 words or fewer, one or two sentences to the business owner: what their pages show about this work today. If the pages say nothing useful about it, say so plainly and say the agents will work from their answers.
+- finding: 40 words or fewer, one or two sentences to the business owner, starting with "We": what their pages show about this work today. If the pages say nothing useful about it, say so plainly and say we will work from their answers.
 - quotes: 0 to 2 short passages copied word for word from the pages that show how this work happens today, each 30 words or fewer, with the page label. Copy exactly; do not fix or shorten words inside a quote.
 - facts: 0 to 4 short facts, each 20 words or fewer, from the pages or answers that matter for designing this workflow, such as how work arrives, who handles it, or what is promised to customers.
 You may name a product found on their site only inside the finding, with a plain explanation, for example "your contact form (the Contact Form 7 plugin)".`;
@@ -32,7 +33,7 @@ You may name a product found on their site only inside the finding, with a plain
 const PROCESS_TASK = `TASK:
 You are the Process agent, the second of three. Using the Research agent's notes and the answers, map the workflow from what starts the work to the result. AI agents do the steps; do not add steps where a person checks or approves (the Risk agent adds those).
 - title: 8 words or fewer, sentence case: the workflow's name.
-- finding: 30 words or fewer, one sentence to the business owner: what you mapped.
+- finding: 30 words or fewer, one sentence to the business owner, starting with "We": what you mapped.
 - trigger: what starts the work. title 8 words or fewer; detail 20 words or fewer.
 - steps: 2 to 5 agent steps, in order. Each: title 8 words or fewer; detail 25 words or fewer.
 - outcome: the result for the business. title 8 words or fewer; detail 20 words or fewer.
@@ -41,12 +42,12 @@ You are the Process agent, the second of three. Using the Research agent's notes
 
 const RISK_TASK = `TASK:
 You are the Risk agent, the last of three. Check the Process agent's workflow for what could go wrong and add the points where a person approves.
-- checks: 1 or 2 points where a person checks or approves, each placed after a numbered step ("after": the step number). Put one before anything reaches a customer or money moves. Each: title 8 words or fewer; detail 20 words or fewer; handoff 5 words or fewer: what passes on after the check.
+- checks: 1 or 2 points where a person checks or approves, each placed after a numbered step ("after": the step number). Put one before anything reaches a customer or money moves. Place each check after the step that produces what the person checks, never before it. Each: title 8 words or fewer; detail 20 words or fewer; handoff 5 words or fewer: what passes on after the check.
 - risks: 1 to 3, each 25 words or fewer in total (finish the sentence inside the limit), each saying how the workflow guards against it.
 - measureFirst: 30 words or fewer: what to measure before building, so the result can be judged.
 - buildFirst: 40 words or fewer: the smallest first version we would build, described as work, not technology.
 - summary: 30 words or fewer: what the checked workflow does for them, in their terms.
-- finding: 30 words or fewer, one sentence to the business owner: what you checked and added.`;
+- finding: 30 words or fewer, one sentence to the business owner, starting with "We": what you checked and added.`;
 
 const one = (v: string | undefined): string => (v ?? '').replace(/\s+/g, ' ').trim();
 

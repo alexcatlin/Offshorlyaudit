@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CheckId, CheckResult } from '../../shared/types.js';
 import { buildSection, scoreChecks } from '../../server/checks/score.js';
-import { securityChecks, checkCookies, checkCsp, checkDisclosure, checkFrame, findMixedContent } from '../../server/checks/security.js';
-import { healthChecks, blockedAiBots, checkBlockingScripts, checkTtfb, jsonLdTypes } from '../../server/checks/health.js';
+import { securityChecks, checkCookies, checkCsp, checkDisclosure, checkFrame, checkMixed, findMixedContent } from '../../server/checks/security.js';
+import { healthChecks, blockedAiBots, checkBlockingScripts, checkQuestions, checkTtfb, jsonLdTypes } from '../../server/checks/health.js';
 import { checkDmarc, checkSpf, domainCandidates, emailChecks } from '../../server/checks/dns.js';
 import type { ResolveTxt } from '../../server/checks/dns.js';
 import { pageSpeedChecks, runPageSpeed, withPageSpeed } from '../../server/checks/pagespeed.js';
@@ -323,6 +323,26 @@ describe('health checks', () => {
     expect(
       checkBlockingScripts('<head><script src="a.js"></script><script async src="b.js"></script><script defer src="c.js"></script><script type="module" src="d.js"></script></head>'),
     ).toMatchObject({ status: 'pass', detail: expect.stringMatching(/^1 script/) });
+  });
+
+  it('blocking scripts wording by count', () => {
+    const scripts = (n: number) => `<head>${'<script src="a.js"></script>'.repeat(n)}</head>`;
+    expect(checkBlockingScripts(scripts(0)).detail).toBe('No script files in the page head hold up the page.');
+    expect(checkBlockingScripts(scripts(1)).detail).toMatch(/^1 script file in the page head loads before/);
+    expect(checkBlockingScripts(scripts(2)).detail).toMatch(/^2 script files in the page head load before/);
+    expect(checkBlockingScripts(scripts(2)).detail).not.toMatch(/block rendering/);
+    expect(checkBlockingScripts(scripts(3)).detail).toMatch(/^3 script files in the page head block rendering/);
+  });
+
+  it('singular and plural wording for cookies, mixed content and questions', () => {
+    expect(checkCookies(['a=1; Secure; SameSite=Lax']).detail).toBe('The 1 cookie set by the homepage is Secure and SameSite.');
+    expect(checkCookies(['a=1; Secure; SameSite=Lax', 'b=2; Secure; SameSite=Lax']).detail).toMatch(/^All 2 cookies set .* are Secure/);
+    expect(checkCookies(['a=1']).detail).toBe('1 of 1 cookie set by the homepage lacks the Secure or SameSite flag.');
+    expect(checkCookies(['a=1', 'b=2; Secure; SameSite=Lax']).detail).toBe('1 of 2 cookies set by the homepage lacks the Secure or SameSite flag.');
+    expect(checkMixed('<img src="http://a/x.png">', true).detail).toMatch(/^1 file on the homepage .* loads over plain http/);
+    expect(checkMixed('<img src="http://a/x.png"><script src="http://a/x.js"></script>', true).detail).toMatch(/^2 files on the homepage .* load over/);
+    expect(checkQuestions([], ['What do we do?']).detail).toMatch(/^1 question-style line across/);
+    expect(checkQuestions([], ['What do we do?', 'Who are we?']).detail).toMatch(/^2 question-style lines across/);
   });
 });
 

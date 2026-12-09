@@ -121,12 +121,16 @@ export const checkCookies = (setCookies: string[]): CheckResult => {
   if (!setCookies.length) return { id: 'sec-cookies', status: 'pass', detail: 'The homepage sets no cookies.' };
   const weak = setCookies.filter((c) => !/;\s*secure\b/i.test(c) || !/;\s*samesite\s*=/i.test(c));
   if (!weak.length) {
-    return { id: 'sec-cookies', status: 'pass', detail: `All ${setCookies.length} cookie(s) set by the homepage are Secure and SameSite.` };
+    const detail =
+      setCookies.length === 1
+        ? 'The 1 cookie set by the homepage is Secure and SameSite.'
+        : `All ${setCookies.length} cookies set by the homepage are Secure and SameSite.`;
+    return { id: 'sec-cookies', status: 'pass', detail };
   }
   return {
     id: 'sec-cookies',
     status: 'warn',
-    detail: `${weak.length} of ${setCookies.length} cookie(s) set by the homepage lack the Secure or SameSite flag.`,
+    detail: `${weak.length} of ${setCookies.length} ${setCookies.length === 1 ? 'cookie' : 'cookies'} set by the homepage ${weak.length === 1 ? 'lacks' : 'lack'} the Secure or SameSite flag.`,
   };
 };
 
@@ -174,7 +178,7 @@ export const checkMixed = (html: string, https: boolean): CheckResult => {
   if (!https) return { id: 'sec-mixed', status: 'info', detail: 'Not applicable: the page itself is not served over HTTPS.' };
   const found = findMixedContent(html);
   return found.length
-    ? { id: 'sec-mixed', status: 'fail', detail: `${found.length} image(s), script(s) or file(s) on the homepage load over plain http://.` }
+    ? { id: 'sec-mixed', status: 'fail', detail: `${found.length} ${found.length === 1 ? 'file' : 'files'} on the homepage (images, scripts or stylesheets) ${found.length === 1 ? 'loads' : 'load'} over plain http://.` }
     : { id: 'sec-mixed', status: 'pass', detail: 'Everything on the homepage loads over HTTPS.' };
 };
 

@@ -218,7 +218,7 @@ const ADVANCED = {
     lead: 'New:',
     text: ' watch 3 AI agents build a workflow for one of your ideas, live.',
     cta: 'Try it live →',
-    short: 'New: watch AI agents build one of your ideas →',
+    short: 'New: watch AI agents build one of your ideas →',
   },
   start: 'Try it on one of your ideas',
   resume: 'Carry on',
@@ -494,7 +494,7 @@ export const COPY = {
     likelyBenefit: 'Likely benefit',
     measureFirst: 'Measure first',
     firstStep: 'Where to start',
-    inYourIndustry: 'In your industry',
+    inYourIndustry: 'How others do it',
     industryBadgeInferred: 'inferred from your site',
     siteGroupHeading: 'From what we read on your site',
     /** With no label (the generic fallback industry), a heading that names no industry. */

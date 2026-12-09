@@ -11,6 +11,7 @@ import {
   markUnavailable,
   mergeAi,
   mergeBuyerFit,
+  personaLine,
   resolveFixFirst,
   sectionSummary,
   sortCriteria,
@@ -20,6 +21,7 @@ import {
   hasOmittedChecks,
 } from '../../src/lib/report.js';
 import { COPY } from '../../src/content/copy.js';
+import { CHECK_TEXT } from '../../src/content/checkText.js';
 import { displayName } from '../../shared/displayName.js';
 import { nextTabIndex } from '../../src/lib/tabs.js';
 
@@ -178,6 +180,10 @@ describe('merging late results', () => {
     const rows = resolveFixFirst(r);
     expect(rows.map((x) => x.title)).toEqual(['Add a case study', expect.stringContaining('DMARC')]);
     expect(rows[1]?.detail).toBe('No DMARC');
+    const titled = { ...bf, actions: [{ ...bf.actions[0]!, title: 'Case study' }] };
+    const t = resolveFixFirst(mergeBuyerFit(baseReport(), { ...res, buyerFit: titled }))[0];
+    expect([t?.title, t?.detail]).toEqual(['Case study', 'Add a case study']);
+    expect(rows[0]?.detail).toBeNull();
     expect(r.aiStatus).toBe('pending');
   });
   it('treats ok-without-data as unavailable and ignores other audits', () => {
@@ -223,6 +229,18 @@ describe('check ordering and summaries', () => {
     expect(s.improve).toBe(1);
     expect(s.startWith).toBeTruthy();
     expect(sectionSummary([{ id: 'sec-https', status: 'pass', detail: '' }])).toEqual({ fix: 0, improve: 0, startWith: null });
+  });
+  it('never starts with an unranked check', () => {
+    const c = (id: 'spd-google-score' | 'spd-lcp' | 'spd-tbt', status: 'warn' | 'fail') => ({ id, status, detail: '' });
+    const label = sectionSummary([c('spd-google-score', 'warn'), c('spd-lcp', 'warn'), c('spd-tbt', 'fail')]).startWith;
+    expect(label).toBe(CHECK_TEXT['spd-tbt'].label);
+    expect(sectionSummary([c('spd-google-score', 'warn')]).startWith).toBeNull();
+  });
+  it('joins persona parts without repeating word pairs', () => {
+    expect(personaLine({ role: 'Owner-manager or sole trader', size: 'Sole trader or small limited company', sector: 'Small UK businesses', trigger: '' })).toBe(
+      'Owner-manager or sole trader · Small UK businesses',
+    );
+    expect(personaLine({ role: 'Owner', size: '10-person firm', sector: 'Hospitality', trigger: '' })).toBe('Owner · 10-person firm · Hospitality');
   });
   it('sorts criteria critical first and finds the weakest', () => {
     expect(sortCriteria(bf.criteria).map((c) => c.name)).toEqual(['High B', 'High A', 'Med', 'Low']);

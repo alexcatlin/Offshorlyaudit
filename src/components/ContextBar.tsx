@@ -1,6 +1,6 @@
 import type { AuditReport } from '../../shared/types.js';
 import { COPY } from '../content/copy.js';
-import { formatDate, hasBuyerFit } from '../lib/report.js';
+import { formatDate, hasBuyerFit, personaLine } from '../lib/report.js';
 import { Icon } from './ui.js';
 
 /** While customer fit is pending the score card says what is coming, so this bar stays quiet. */
@@ -18,7 +18,7 @@ export const ContextBar = ({ report }: { report: AuditReport }) => {
           <div class="oa-persona__text">
             <p class="oa-persona__who">
               <span class="oa-visually-hidden">{COPY.context.eyesOf} </span>
-              {[p.role, p.size, p.sector].filter(Boolean).join(' · ')}
+              {personaLine(p)}
             </p>
             {p.trigger && <p class="oa-persona__why">{p.trigger}</p>}
           </div>

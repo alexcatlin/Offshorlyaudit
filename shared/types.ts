@@ -309,6 +309,7 @@ export interface ScoredCriterion {
 }
 
 export interface ActionItem {
+  title?: string;
   text: string;
   horizon: 'now' | 'later';
   impact: Lvl;

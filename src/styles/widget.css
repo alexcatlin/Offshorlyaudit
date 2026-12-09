@@ -813,11 +813,13 @@ p + .oa-skeleton {
   font-family: var(--oa-font-heading);
   font-weight: 600;
   font-size: 15px;
+  line-height: 1.35;
   color: var(--oa-dark);
 }
 
 .oa-persona__why {
   font-size: 14px;
+  line-height: 1.35;
   color: var(--oa-muted-strong);
 }
 
@@ -843,6 +845,14 @@ p + .oa-skeleton {
   .oa-persona__pill {
     margin-left: 48px;
     white-space: normal;
+  }
+
+  .oa-persona__why {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
 }
 
@@ -892,7 +902,7 @@ p + .oa-skeleton {
 
 .oa-tab__label {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px 8px;
   font-size: 16px;
@@ -962,6 +972,7 @@ p + .oa-skeleton {
 }
 
 .oa-tab__badge {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2983,6 +2994,7 @@ p + .oa-skeleton {
 .oa-bp__tools .oa-chips { margin-top: 0; }
 .oa-bp__uses { font-size: 13px; color: var(--oa-muted-strong); }
 .oa-bp__handoff { grid-column: 2; }
+.oa-advanced__found .oa-run__agent p { font-size: 14px; }
 .oa-bp__handoff, .oa-run__handoff { display: inline-flex; align-items: center; gap: 6px; justify-self: start; max-width: 100%; margin-top: 8px; padding: 3px 10px; border: 1px solid var(--oa-card-border); border-radius: var(--oa-radius-pill); background: var(--oa-tint); font-size: 13px; line-height: 1.4; color: var(--oa-dark); overflow-wrap: anywhere; }
 .oa-bp__handoff-label { flex: none; font-family: var(--oa-font-heading); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.36px; color: var(--oa-purple-text); }
 .oa-advanced__note { padding-top: 12px; border-top: 1px solid var(--oa-card-border); font-size: 14px; line-height: 1.6; }

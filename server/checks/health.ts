@@ -242,7 +242,7 @@ export const checkQuestions = (types: string[], texts: string[]): CheckResult =>
   }
   const count = qs.size;
   if (count >= 3) return { id: 'geo-questions', status: 'pass', detail: `${count} question-style headings or lines across the pages read.` };
-  if (count >= 1) return { id: 'geo-questions', status: 'warn', detail: `${count} question-style line(s) across the pages read.` };
+  if (count >= 1) return { id: 'geo-questions', status: 'warn', detail: `${count} question-style ${count === 1 ? 'line' : 'lines'} across the pages read.` };
   return { id: 'geo-questions', status: 'fail', detail: 'No question-and-answer content found on the pages read.' };
 };
 
@@ -285,7 +285,10 @@ export const countBlockingScripts = (html: string): number =>
 
 export const checkBlockingScripts = (html: string): CheckResult => {
   const count = countBlockingScripts(html);
-  const detail = `${count} script file(s) in the page head block rendering (no async or defer).`;
+  const one = count === 1;
+  let detail = `${count} script files in the page head block rendering (no async or defer).`;
+  if (count === 0) detail = 'No script files in the page head hold up the page.';
+  else if (count <= 2) detail = `${count} script ${one ? 'file' : 'files'} in the page head ${one ? 'loads' : 'load'} before the page shows (up to 2 is fine).`;
   if (count <= 2) return { id: 'spd-blocking-scripts', status: 'pass', detail };
   if (count <= 5) return { id: 'spd-blocking-scripts', status: 'warn', detail };
   return { id: 'spd-blocking-scripts', status: 'fail', detail };

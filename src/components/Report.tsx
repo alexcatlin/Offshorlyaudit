@@ -47,6 +47,7 @@ interface Props {
   features?: FooterFeatures | null;
   advanced?: ComponentChildren;
   onTryAgents?: () => void;
+  agentsReady?: boolean;
 }
 
 const WebsitePanel = ({ report }: { report: AuditReport }) => {
@@ -79,7 +80,7 @@ const WebsitePanel = ({ report }: { report: AuditReport }) => {
   );
 };
 
-export const Report = ({ report, request, mode = 'live', initialTab = 'website', actions, banner, onVote, votes, features, advanced, onTryAgents }: Props) => {
+export const Report = ({ report, request, mode = 'live', initialTab = 'website', actions, banner, onVote, votes, features, advanced, onTryAgents, agentsReady }: Props) => {
   const [tab, setTab] = useState<Tab>(initialTab);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -155,14 +156,20 @@ export const Report = ({ report, request, mode = 'live', initialTab = 'website',
                   ✦
                 </span>
                 <span class="oa-agents-banner__long">
-                  <b>{COPY.advanced.banner.lead}</b>
-                  {COPY.advanced.banner.text}
+                  {agentsReady ? (
+                    COPY.advanced.readyHeading
+                  ) : (
+                    <>
+                      <b>{COPY.advanced.banner.lead}</b>
+                      {COPY.advanced.banner.text}
+                    </>
+                  )}
                 </span>
                 <span class="oa-agents-banner__short">
-                  {COPY.advanced.banner.short}
+                  {agentsReady ? `${COPY.advanced.readyHeading}\u00A0→` : COPY.advanced.banner.short}
                 </span>
                 <span class="oa-agents-banner__pill">
-                  {COPY.advanced.banner.cta}
+                  {agentsReady ? `${COPY.advanced.view}\u00A0→` : COPY.advanced.banner.cta}
                 </span>
               </button>
             )}

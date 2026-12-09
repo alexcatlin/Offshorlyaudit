@@ -94,13 +94,13 @@ export const fixtureAdvanced = (): AdvancedAi => ({
     { text: '[Sample] Who checks it today?', choices: ['The owner', 'A team lead', 'Nobody', 'Not sure'] },
   ],
   research: async () => ({
-    finding: '[Sample] Your pages show requests arriving by email and a web form.',
+    finding: '[Sample] We see requests arriving by email and a web form.',
     evidence: [],
     facts: [],
   }),
   process: async () => ({
     title: '[Sample] Your workflow blueprint',
-    finding: '[Sample] Mapped three agent steps from the request to the reply.',
+    finding: '[Sample] We mapped three agent steps from the request to the reply.',
     trigger: { kind: 'trigger', title: 'A request comes in', detail: 'A customer emails or fills in your form.', tools: ['your shared inbox'], handoff: 'the request text' },
     steps: [
       { kind: 'agent', title: 'Read the request', detail: 'The agent reads and sorts it.', handoff: 'the sorted request' },
@@ -109,7 +109,7 @@ export const fixtureAdvanced = (): AdvancedAi => ({
     outcome: { kind: 'outcome', title: 'The customer gets a reply', detail: 'An approved answer goes out.' },
   }),
   risk: async (_input, _research, process) => ({
-    finding: '[Sample] Added a point where a person approves the draft.',
+    finding: '[Sample] We added a point where a person approves the draft.',
     summary: '[Sample] An AI agent drafts the routine work and your team approves it.',
     checks: [{ after: process.steps.length, node: { kind: 'check', title: 'Approve the reply', detail: 'A person reads it before it goes out.' } }],
     risks: ['[Sample] The agent may misread unusual cases.'],

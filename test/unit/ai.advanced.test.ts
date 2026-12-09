@@ -130,7 +130,7 @@ describe('validateProcess', () => {
     expect(out.trigger).toEqual({ kind: 'trigger', title: 'The work comes in' });
     expect(out.outcome).toEqual({ kind: 'outcome', title: 'The work is done, checked by your team' });
     expect(out.title).toBe('Your workflow blueprint');
-    expect(out.finding).toBe('Mapped 5 agent steps, from what starts the work to the result.');
+    expect(out.finding).toBe('We mapped 5 agent steps, from what starts the work to the result.');
   });
 
   it('keeps plain, visitor- or page-named tools', () => {
@@ -194,7 +194,7 @@ describe('validateRisk', () => {
 
     const none = validateRisk({ checks: [check(7, 'x')] }, sources(), 3);
     expect(none.checks).toEqual([{ after: 3, node: CHECK_FALLBACK }]);
-    expect(none.finding).toBe('Added 1 point where a person approves before anything leaves your team.');
+    expect(none.finding).toBe('We added 1 point where a person approves before anything leaves your team.');
     expect(none.risks).toHaveLength(1);
     expect(validateRisk({ checks: 'x', risks: [7] }, sources(), 2).checks[0]!.after).toBe(2);
   });

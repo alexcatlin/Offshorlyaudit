@@ -90,7 +90,7 @@ export interface RiskOut {
   buildFirst: string;
 }
 
-export const RESEARCH_FALLBACK = "Your pages don't say much about this work, so the other agents worked from your answers.";
+export const RESEARCH_FALLBACK = 'We found little about this work on your pages, so we worked from your answers.';
 const BLUEPRINT_TITLE_FALLBACK = 'Your workflow blueprint';
 const TRIGGER_FALLBACK: BlueprintNode = { kind: 'trigger', title: 'The work comes in' };
 const OUTCOME_FALLBACK: BlueprintNode = { kind: 'outcome', title: 'The work is done, checked by your team' };
@@ -192,7 +192,7 @@ export const validateProcess = (data: Record<string, unknown>, ctx: RunContext):
       : { ...OUTCOME_FALLBACK };
   return {
     title: ok(data.title) ? cleanText(data.title, { words: 8, chars: 60 }) : BLUEPRINT_TITLE_FALLBACK,
-    finding: capped(ok, data.finding, 40, 280, `Mapped ${steps.length} agent steps, from what starts the work to the result.`),
+    finding: capped(ok, data.finding, 40, 280, `We mapped ${steps.length} agent steps, from what starts the work to the result.`),
     trigger: nodeOf(data.trigger, 'trigger', ctx, ok) ?? { ...TRIGGER_FALLBACK },
     steps,
     outcome,
@@ -218,7 +218,7 @@ export const validateRisk = (data: Record<string, unknown>, ctx: RunContext, ste
     .slice(0, 3);
   const n = checks.length;
   return {
-    finding: capped(ok, data.finding, 40, 280, `Added ${n} ${n === 1 ? 'point' : 'points'} where a person approves before anything leaves your team.`),
+    finding: capped(ok, data.finding, 40, 280, `We added ${n} ${n === 1 ? 'point' : 'points'} where a person approves before anything leaves your team.`),
     summary: capped(ok, data.summary, 30, 220, SUMMARY_FALLBACK),
     checks,
     risks: risks.length ? risks : [RISK_FALLBACK],

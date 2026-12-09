@@ -105,12 +105,12 @@ export const CHECK_TEXT: Record<CheckId, CheckText> = {
   'seo-title': {
     label: 'Page title',
     fix: 'The page title is the blue link people see in Google. Aim for roughly 25 to 65 characters that say what you do and for whom.',
-    action: 'Write a clear page title that says what you do',
+    action: 'Make your page title say what you do',
   },
   'seo-description': {
     label: 'Search result description',
     fix: 'The description is the short text under your link in search results. A clear one of 70 to 165 characters gets more of the right people to click.',
-    action: 'Write a search result description',
+    action: 'Fix your search result description',
   },
   'seo-h1': {
     label: 'Main heading',

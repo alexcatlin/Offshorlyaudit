@@ -28,6 +28,8 @@ export type Step =
   | { kind: 'final' }
   | { kind: 'expired' };
 
+export const clearPickError = (s: Step): Step => (s.kind === 'pick' && s.error === AD.pickRequired ? { kind: 'pick' } : s);
+
 type Retryable = Extract<Step, { kind: 'pick' | 'questions' | 'running' }>;
 type Chosen = number | 'other' | null;
 
@@ -528,9 +530,10 @@ interface Props {
   votes: Readonly<Record<number, Vote>>;
   salesAlert: boolean;
   openRequest?: number;
+  onReady?: () => void;
 }
 
-export const Advanced = ({ session, report, votes, salesAlert, openRequest = 0 }: Props) => {
+export const Advanced = ({ session, report, votes, salesAlert, openRequest = 0, onReady }: Props) => {
   const id = useId();
   const ideas = (report.ai?.opportunities ?? []).map((o) => o.title);
   const [step, setStep] = useState<Step>({ kind: 'idle' });
@@ -645,7 +648,10 @@ export const Advanced = ({ session, report, votes, salesAlert, openRequest = 0 }
         },
       );
       await new Promise((resolve) => setTimeout(resolve, READY_BEAT_MS));
-      if (alive.current) setStep({ kind: 'blueprint', done: r.done, blueprint: r.blueprint });
+      if (alive.current) {
+        setStep({ kind: 'blueprint', done: r.done, blueprint: r.blueprint });
+        onReady?.();
+      }
     } catch (e) {
       setStep(stepAfterError(e, { kind: 'running', questions, done }));
     }
@@ -677,8 +683,14 @@ export const Advanced = ({ session, report, votes, salesAlert, openRequest = 0 }
       cardHeadingRef={cardHeadingRef}
       onOpen={onOpen}
       onClosed={onClosed}
-      onPick={setPick}
-      onOther={setOther}
+      onPick={(v) => {
+        setPick(v);
+        setStep(clearPickError);
+      }}
+      onOther={(v) => {
+        setOther(v);
+        setStep(clearPickError);
+      }}
       onNext={onNext}
       onChoice={(q, c) => setPicks((a) => a.map((v, i) => (i === q ? c : v)))}
       onNote={(q, v) => setNotes((a) => a.map((x, i) => (i === q ? v : x)))}

@@ -14,6 +14,7 @@ import type {
   FixSection,
   Lvl,
   Owner,
+  Persona,
   ScoredCriterion,
 } from '../../shared/types.js';
 import { CHECK_TEXT } from '../content/checkText.js';
@@ -95,9 +96,30 @@ export const sectionSummary = (checks: readonly CheckResult[]): SectionSummary =
   const { toAddress } = splitChecks(checks);
   const fix = toAddress.filter((c) => c.status === 'fail').length;
   const improve = toAddress.length - fix;
-  const ranked = [...toAddress].sort((a, b) => checkRank(b) - checkRank(a));
-  const first = ranked[0];
+  const first = toAddress.find((c) => CHECKS[c.id].rankable);
   return { fix, improve, startWith: first ? CHECK_TEXT[first.id].label : null };
+};
+
+const STOPWORDS = new Set(['or', 'and', 'of', 'the', 'a', 'an', 'in', 'for', 'to', 'with']);
+
+const bigrams = (s: string): string[] => {
+  const w = s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return w.flatMap((a, i) => {
+    const b = w[i + 1];
+    return b === undefined || STOPWORDS.has(a) || STOPWORDS.has(b) ? [] : [`${a} ${b}`];
+  });
+};
+
+export const personaLine = (p: Persona): string => {
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const part of [p.role, p.size, p.sector].filter(Boolean)) {
+    const b = bigrams(part);
+    if (b.some((x) => seen.has(x))) continue;
+    b.forEach((x) => seen.add(x));
+    kept.push(part);
+  }
+  return kept.join(' · ');
 };
 
 export interface FixRow {
@@ -136,8 +158,8 @@ export const resolveFixFirst = (report: AuditReport): FixRow[] => {
       rows.push({
         key: `a-${item.actionIndex}-${i}`,
         section: 'buyer-fit',
-        title: a.text,
-        detail: null,
+        title: a.title || a.text,
+        detail: a.title ? a.text : null,
         impact: a.impact,
         effort: a.effort,
         owner: a.owner,

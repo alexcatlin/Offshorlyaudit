@@ -42,11 +42,14 @@ const prose = (value: unknown, caps: { words: number; chars: number }, allowed: 
   return cleanText(value, caps);
 };
 
+const BUT_NOTE = /\b(but|however|although|though|yet)\b/i;
+
 const cleanEvidence = (raw: unknown, pages: readonly FetchedPage[], allowed: readonly string[]) =>
   verifyQuotes(raw, pages).map((q) => {
     // The quote is verified page text and stays as is; the note is model prose.
     const note = q.note ? prose(q.note, { words: 14, chars: 140 }, allowed) : '';
     const { note: _drop, ...rest } = q;
+    if (rest.effect === 'for' && BUT_NOTE.test(q.note ?? '')) rest.effect = 'against';
     return note ? { ...rest, note } : rest;
   });
 
@@ -77,13 +80,17 @@ export const postprocessCriteria = (
 export const postprocessActions = (raw: unknown, allowed: readonly string[] = []): ActionItem[] =>
   asArray(raw)
     .filter(isRecord)
-    .map((a) => ({
-      text: prose(a.text, { words: 45, chars: 300 }, allowed),
-      horizon: coerceEnum<'now' | 'later'>(a.horizon, ['now', 'later'], 'now'),
-      impact: coerceEnum<Lvl>(a.impact, LVLS, 'medium'),
-      effort: coerceEnum<Lvl>(a.effort, LVLS, 'medium'),
-      owner: coerceEnum<Owner>(a.owner, OWNERS, 'marketing'),
-    }))
+    .map((a) => {
+      const title = prose(a.title, { words: 8, chars: 70 }, allowed);
+      return {
+        text: prose(a.text, { words: 45, chars: 300 }, allowed),
+        ...(title ? { title } : {}),
+        horizon: coerceEnum<'now' | 'later'>(a.horizon, ['now', 'later'], 'now'),
+        impact: coerceEnum<Lvl>(a.impact, LVLS, 'medium'),
+        effort: coerceEnum<Lvl>(a.effort, LVLS, 'medium'),
+        owner: coerceEnum<Owner>(a.owner, OWNERS, 'marketing'),
+      };
+    })
     .filter((a) => a.text)
     .slice(0, MAX_ACTIONS);
 

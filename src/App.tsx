@@ -58,6 +58,7 @@ export const App = ({ embedded, devAutorun }: { embedded: boolean; devAutorun?: 
    */
   const [votes, setVotes] = useState<Record<number, Vote>>({});
   const [agentsRequest, setAgentsRequest] = useState(0);
+  const [agentsReady, setAgentsReady] = useState(false);
 
   useLayoutEffect(() => {
     if (restoreScroll.current) {
@@ -101,6 +102,7 @@ export const App = ({ embedded, devAutorun }: { embedded: boolean; devAutorun?: 
       expiredShown.current = false;
       setVotes({});
       setAgentsRequest(0);
+      setAgentsReady(false);
       setState({ phase: 'report', report, request, session: sessionRef.current, features: features ?? null });
       scrollToTop();
       followUp(gen, report);
@@ -188,10 +190,11 @@ export const App = ({ embedded, devAutorun }: { embedded: boolean; devAutorun?: 
               features={state.features}
               advanced={
                 canTry && state.session ? (
-                  <Advanced key={state.session} session={state.session} report={state.report} votes={votes} salesAlert={!!state.features?.salesAlert} openRequest={agentsRequest} />
+                  <Advanced key={state.session} session={state.session} report={state.report} votes={votes} salesAlert={!!state.features?.salesAlert} openRequest={agentsRequest} onReady={() => setAgentsReady(true)} />
                 ) : undefined
               }
               onTryAgents={canTry ? () => setAgentsRequest((n) => n + 1) : undefined}
+              agentsReady={agentsReady}
               actions={
                 <ReportActions
                   report={state.report}

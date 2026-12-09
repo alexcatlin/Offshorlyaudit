@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BRUTAL_TRUTH_FALLBACK, clampScore, postprocessBuyerFit, VERDICT_SUMMARY_FALLBACK } from '../../server/ai/buyerFit/postprocess.js';
+import {
+  BRUTAL_TRUTH_FALLBACK,
+  clampScore,
+  postprocessActions,
+  postprocessBuyerFit,
+  postprocessCriteria,
+  VERDICT_SUMMARY_FALLBACK,
+} from '../../server/ai/buyerFit/postprocess.js';
 import { runBuyerFit } from '../../server/ai/buyerFit/run.js';
 import { BUSINESS_TYPE_FALLBACK, parseStep1, PERSONA_FALLBACKS, type Step1Result } from '../../server/ai/buyerFit/step1.js';
 import type { FetchedPage } from '../../server/site/types.js';
@@ -124,6 +131,39 @@ describe('postprocessBuyerFit', () => {
   it('coerces out-of-range enums to defaults', () => {
     const r = postprocessBuyerFit(step2Data(), { step1, pages: PAGES });
     expect(r.actions[0]).toEqual({ text: 'Action 1', horizon: 'now', impact: 'medium', effort: 'medium', owner: 'marketing' });
+  });
+
+  it('flips a "for" quote to "against" when its note says "but"', () => {
+    const quote = 'We manage over 400 rental properties across Leeds and Bradford';
+    const [c] = postprocessCriteria(
+      [
+        {
+          name: 'Proof',
+          score: 5,
+          weight: 'high',
+          evidence: [
+            { quote, effect: 'for', note: 'Promises a named person, but none is profiled' },
+            { quote: 'Book a free valuation with our friendly lettings team', effect: 'for', note: 'Shows scale' },
+          ],
+        },
+      ],
+      [],
+      PAGES,
+    );
+    expect(c?.evidence?.map((e) => e.effect)).toEqual(['against', 'for']);
+  });
+
+  it('keeps a short action title and drops a junk or too-long one', () => {
+    const long = 'Add a named case study for every service you sell to landlords across the whole region today';
+    const out = postprocessActions([
+      { text: 'Do one thing', title: 'Add a named case study' },
+      { text: 'Do another', title: 'Fix the vulnerable site' },
+      { text: 'Do a third', title: long },
+    ]);
+    expect(out[0]?.title).toBe('Add a named case study');
+    expect(out[1]).not.toHaveProperty('title');
+    expect(out[2]?.title?.split(' ').length).toBeLessThanOrEqual(8);
+    expect(out[2]?.title?.length).toBeLessThanOrEqual(70);
   });
 
   it('computes the score server-side from the processed criteria', () => {

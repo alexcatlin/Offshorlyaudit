@@ -44,7 +44,7 @@ const IDEA_ITEM: JsonSchema = {
       anyOf: [{ type: 'string' }, { type: 'null' }],
       description: 'A patternId from INDUSTRY PLAYBOOK for this industry. Required for industry ideas; optional for site ideas.',
     },
-    process: { type: 'string', description: '35 words or fewer: the work as it is done today, as you infer it.' },
+    process: { type: 'string', description: "35 words or fewer, one or two short plain sentences: who does this work today and how, as you infer it. Describe the team's work, not the offer or pricing plans; one idea per sentence." },
     quotes: {
       type: 'array',
       items: { type: 'string' },

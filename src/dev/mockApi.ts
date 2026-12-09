@@ -102,7 +102,7 @@ const securityChecks = (wp: boolean): CheckResult[] => [
 
 const healthChecks = (): CheckResult[] => [
   { id: 'seo-title', status: 'warn', detail: '[Sample] "Home - Example" (14 characters; 25 to 65 is ideal).' },
-  { id: 'seo-description', status: 'pass', detail: '[Sample] 148 characters.' },
+  { id: 'seo-description', status: 'warn', detail: '[Sample] Meta description is 175 characters (long; 70 to 165 works best).' },
   { id: 'seo-h1', status: 'pass', detail: '[Sample] One H1: "Software that ships on time".' },
   { id: 'seo-indexable', status: 'pass', detail: '[Sample] No noindex found.' },
   { id: 'seo-content', status: 'pass', detail: '[Sample] About 820 words of readable text.' },
@@ -145,10 +145,10 @@ const persona = (req: AuditRequest): { persona: Persona; inferred: boolean } => 
   const inferred = !p.role || !p.size || !p.sector || !p.trigger;
   return {
     persona: {
-      role: p.role || '[Sample] Operations Director',
+      role: p.role || '[Sample] Operations Director at a logistics firm',
       size: p.size || '[Sample] 50–200 person logistics firm',
       sector: p.sector || '[Sample] Freight and logistics',
-      trigger: p.trigger || '[Sample] Wants to cut manual admin without new hires',
+      trigger: p.trigger || '[Sample] Wants to cut manual admin across depots and the office without hiring more back-office staff',
     },
     inferred,
   };
@@ -222,11 +222,11 @@ const buyerFit = (req: AuditRequest, domain: string): BuyerFit => {
       { point: '[Sample] Senior team, junior proof', explanation: '[Sample] Founders are presented as veterans, yet the work shown is two small brochure sites.' },
     ],
     actions: [
-      { text: '[Sample] Add one named logistics case study with the problem, what you built and the result', horizon: 'now', impact: 'high', effort: 'medium', owner: 'marketing' },
-      { text: '[Sample] Replace the technology list with three outcomes customers care about', horizon: 'now', impact: 'medium', effort: 'low', owner: 'marketing' },
-      { text: '[Sample] Say who runs projects day to day, with a photo and a line on their background', horizon: 'now', impact: 'medium', effort: 'low', owner: 'leadership' },
-      { text: '[Sample] Publish a typical engagement model and budget range', horizon: 'later', impact: 'high', effort: 'medium', owner: 'leadership' },
-      { text: '[Sample] Build a logistics landing page with sector-specific proof', horizon: 'later', impact: 'medium', effort: 'high', owner: 'developer' },
+      { title: 'Add a named logistics case study', text: '[Sample] Add one named logistics case study with the problem, what you built and the result', horizon: 'now', impact: 'high', effort: 'medium', owner: 'marketing' },
+      { title: 'Swap the tech list for outcomes', text: '[Sample] Replace the technology list with three outcomes customers care about', horizon: 'now', impact: 'medium', effort: 'low', owner: 'marketing' },
+      { title: 'Show who runs projects', text: '[Sample] Say who runs projects day to day, with a photo and a line on their background', horizon: 'now', impact: 'medium', effort: 'low', owner: 'leadership' },
+      { title: 'Publish an engagement model', text: '[Sample] Publish a typical engagement model and budget range', horizon: 'later', impact: 'high', effort: 'medium', owner: 'leadership' },
+      { title: 'Build a logistics landing page', text: '[Sample] Build a logistics landing page with sector-specific proof', horizon: 'later', impact: 'medium', effort: 'high', owner: 'developer' },
     ],
   };
 };
@@ -379,7 +379,7 @@ const MOCK_RUNS: MockRun[] = [
       { text: '[Sample] Who decides which enquiries get a call?', choices: ['A founder', 'A sales lead', 'Whoever sees it first', 'Not sure'] },
       { text: '[Sample] What makes an enquiry worth a call?', choices: ['Budget', 'Project type', 'Timeline', 'Not sure'] },
     ],
-    research: '[Sample] Your Contact page promises a reply within one working day, and enquiries arrive through your contact form (the Contact Form 7 plugin).',
+    research: '[Sample] We read that your Contact page promises a reply within one working day, and enquiries arrive through your contact form (the Contact Form 7 plugin).',
     evidence: { quote: 'Tell us about your project and we will reply within one working day', label: 'Contact', path: '/contact/' },
     blueprint: {
       title: '[Sample] Enquiry triage with a founder check',
@@ -406,7 +406,7 @@ const MOCK_RUNS: MockRun[] = [
       { text: '[Sample] Where do your discovery notes live?', choices: ['A shared document', 'Call recordings', "Someone's notebook", 'Not sure'] },
       { text: '[Sample] Who prices a proposal?', choices: ['A founder', 'The project lead', 'It varies', 'Not sure'] },
     ],
-    research: '[Sample] Your Services page says every project starts with a two-week discovery sprint, so each proposal begins with a lot of notes.',
+    research: '[Sample] We read that your Services page says every project starts with a two-week discovery sprint, so each proposal begins with a lot of notes.',
     evidence: { quote: 'Every project starts with a two-week discovery sprint', label: 'Services', path: '/services/' },
     blueprint: {
       title: '[Sample] Proposal drafts from discovery notes',
@@ -420,10 +420,10 @@ const MOCK_RUNS: MockRun[] = [
     },
     nodes: [
       ['trigger', 'A discovery sprint ends', 'The notes and call recordings are ready.', ['Your shared drive'], 'notes and recordings'],
-      ['agent', 'Gather what was agreed', 'Goals, must-haves and open questions from the notes.', [], 'a scope outline'],
+      ['agent', 'Gather what was agreed', 'Goals, must-haves and open questions from the notes.', ['Your proposal template'], 'a scope outline'],
       ['agent', 'Draft the proposal', 'Fills your proposal template and leaves the price blank.', ['Your proposal template'], 'a draft proposal'],
       ['check', 'The project lead sets scope and price', 'Edits the draft and adds the numbers.', [], 'a priced draft'],
-      ['agent', 'Check it reads well', 'Flags gaps, repeats and anything promised twice.', [], 'a final draft'],
+      ['agent', 'Check it reads well', 'Flags gaps, repeats and anything promised twice.', ['Your proposal template'], 'a final draft'],
       ['check', 'A founder signs it off', 'Nothing goes to the client without sign-off.'],
       ['outcome', 'Proposal ready to send', 'Your team spends its time on scope and price, not typing.'],
     ],
@@ -433,7 +433,7 @@ const MOCK_RUNS: MockRun[] = [
       { text: '[Sample] How many applications does a role usually get?', choices: ['Under 20', '20 to 100', 'Over 100', 'Not sure'] },
       { text: '[Sample] Who builds the shortlist?', choices: ['The hiring manager', 'A founder', 'An outside recruiter', 'Not sure'] },
     ],
-    research: '[Sample] Your Careers page lists open roles, and applications come in through your careers page (the Workable hiring tool).',
+    research: '[Sample] We read that your Careers page lists open roles, and applications come in through your careers page (the Workable hiring tool).',
     blueprint: {
       title: '[Sample] Application screening with a hiring manager check',
       summary: '[Sample] Agents compare each application with the role brief and summarise it; a person makes every decision.',
@@ -457,7 +457,7 @@ const MOCK_RUNS: MockRun[] = [
       { text: '[Sample] Where do the report figures come from?', choices: ['Google Analytics', 'Ad platforms', 'Social media tools', 'A mix of these'] },
       { text: '[Sample] Who writes the commentary today?', choices: ['The account lead', 'A junior team member', 'A founder', 'Not sure'] },
     ],
-    research: "[Sample] Your pages don't describe client reporting, so the agents worked from your answers and how agencies like yours usually do it.",
+    research: '[Sample] We found nothing on client reporting on your pages, so we worked from your answers and how agencies like yours usually do it.',
     blueprint: {
       title: '[Sample] Monthly client reports, checked by the account lead',
       summary: '[Sample] Agents gather the figures and draft the commentary; the account lead reviews before the client sees it.',
@@ -483,7 +483,7 @@ const otherRun = (text: string): MockRun => ({
     { text: '[Sample] How does this work reach your team?', choices: ['Email', 'Phone calls', 'A web form', 'Not sure'] },
     { text: '[Sample] Who checks it today?', choices: ['The owner', 'A team lead', 'Nobody', 'Not sure'] },
   ],
-  research: `[Sample] We found nothing about "${text}" on your pages, so the agents worked from your answers.`,
+  research: `[Sample] We found nothing about "${text}" on your pages, so we worked from your answers.`,
   blueprint: {
     title: `[Sample] ${text}`,
     summary: '[Sample] Agents take on the routine part of this work; a person approves anything that leaves your team.',
@@ -516,11 +516,11 @@ const agentResults = (run: MockRun, domain: string): AdvancedAgentResult[] => {
     },
     {
       agent: 'process',
-      finding: `[Sample] Mapped ${agentSteps} agent steps, from "${first?.[1]}" to "${last?.[1]}", and the tools each one needs.`,
+      finding: `[Sample] We mapped ${agentSteps} agent steps, from "${first?.[1]}" to "${last?.[1]}", and the tools each one needs.`,
     },
     {
       agent: 'risk',
-      finding: `[Sample] Added ${checks} ${checks === 1 ? 'point' : 'points'} where a person approves before anything leaves your team.`,
+      finding: `[Sample] We added ${checks} ${checks === 1 ? 'point' : 'points'} where a person approves before anything leaves your team.`,
     },
   ];
 };
