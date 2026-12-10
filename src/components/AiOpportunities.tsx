@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useContext, useEffect, useState } from 'preact/hooks';
 import { industryPhrase, OTHER_INDUSTRY_FALLBACK_LABEL } from '../../shared/industries.js';
 import type { AiOpportunity, AiSection, AuditReport, AuditRequest, Basis, ExampleSource, IndustryExample } from '../../shared/types.js';
 import {
@@ -12,6 +12,7 @@ import {
   TEAM_SIZE_OPTIONS,
 } from '../content/copy.js';
 import { Cta } from './Cta.js';
+import { ForceOpenContext } from './Collapsible.js';
 import { formatDate } from '../lib/report.js';
 import { FeedbackButtons, type Vote, type VoteHandler } from './FeedbackButtons.js';
 import { ExternalLink, Skeleton } from './ui.js';
@@ -97,89 +98,96 @@ interface Indexed {
 const Opportunity = ({
   o,
   index,
+  n,
   request,
   onVote,
   vote,
 }: {
   o: AiOpportunity;
   index: number;
+  n: number;
   request: AuditRequest;
   onVote?: VoteHandler;
   vote?: Vote;
 }) => {
+  const forceOpen = useContext(ForceOpenContext);
   return (
     <li class={o.source === 'industry' ? 'oa-opp oa-opp--industry' : 'oa-opp'}>
-      <div class="oa-opp__head">
-        <h5 class="oa-opp__title">{o.title}</h5>
-        <span class={`oa-pill oa-pill--confidence-${o.confidence}`}>
-          <span class="oa-visually-hidden">{A.confidenceLabel}: </span>
-          {CONFIDENCE_LABELS[o.confidence]}
-        </span>
-      </div>
-      <dl class="oa-opp__grid">
-        <div class="oa-opp__row">
-          <dt>{A.howAiCouldHelp}</dt>
-          <dd>{o.aiApproach}</dd>
-        </div>
-        {o.firstStep && (
-          <div class="oa-opp__row">
-            <dt>{A.firstStep}</dt>
-            <dd>{o.firstStep}</dd>
-          </div>
-        )}
-      </dl>
-      <div class="oa-opp__detail">
+      <details class="oa-opp__fold" open={forceOpen || n === 1}>
+        <summary class="oa-opp__head">
+          <h5 class="oa-opp__title">
+            <span class="oa-opp__num">{n}.</span> {o.title}
+          </h5>
+          <span class={`oa-pill oa-pill--confidence-${o.confidence}`}>
+            <span class="oa-visually-hidden">{A.confidenceLabel}: </span>
+            {CONFIDENCE_LABELS[o.confidence]}
+          </span>
+        </summary>
         <dl class="oa-opp__grid">
           <div class="oa-opp__row">
-            <dt>{A.processLabel}</dt>
-            <dd>{o.process}</dd>
+            <dt>{A.howAiCouldHelp}</dt>
+            <dd>{o.aiApproach}</dd>
           </div>
-          <div class="oa-opp__row">
-            <dt>{A.whyWeThinkSo}</dt>
-            <dd>
-              <p class="oa-muted oa-small oa-confidence-note">{CONFIDENCE_MEANINGS[o.confidence]}</p>
-              <ul class="oa-basis-list">
-                {o.basis.map((b) => (
-                  <BasisItem key={JSON.stringify(b)} b={b} request={request} />
-                ))}
-              </ul>
-            </dd>
-          </div>
-          {o.industryContext && (
+          {o.firstStep && (
             <div class="oa-opp__row">
-              <dt>{A.inYourIndustry}</dt>
-              <dd>{o.industryContext}</dd>
+              <dt>{A.firstStep}</dt>
+              <dd>{o.firstStep}</dd>
             </div>
           )}
-          <div class="oa-opp__row oa-opp__row--split">
-            <div>
-              <dt>{A.likelyBenefit}</dt>
+        </dl>
+        <div class="oa-opp__detail">
+          <dl class="oa-opp__grid">
+            <div class="oa-opp__row">
+              <dt>{A.processLabel}</dt>
+              <dd>{o.process}</dd>
+            </div>
+            <div class="oa-opp__row">
+              <dt>{A.whyWeThinkSo}</dt>
               <dd>
-                <span class="oa-benefit">{EFFICIENCY_LABELS[o.efficiency]}</span>
+                <p class="oa-muted oa-small oa-confidence-note">{CONFIDENCE_MEANINGS[o.confidence]}</p>
+                <ul class="oa-basis-list">
+                  {o.basis.map((b) => (
+                    <BasisItem key={JSON.stringify(b)} b={b} request={request} />
+                  ))}
+                </ul>
               </dd>
             </div>
-            <div>
-              <dt>{A.measureFirst}</dt>
-              <dd>{o.measureFirst}</dd>
+            {o.industryContext && (
+              <div class="oa-opp__row">
+                <dt>{A.inYourIndustry}</dt>
+                <dd>{o.industryContext}</dd>
+              </div>
+            )}
+            <div class="oa-opp__row oa-opp__row--split">
+              <div>
+                <dt>{A.likelyBenefit}</dt>
+                <dd>
+                  <span class="oa-benefit">{EFFICIENCY_LABELS[o.efficiency]}</span>
+                </dd>
+              </div>
+              <div>
+                <dt>{A.measureFirst}</dt>
+                <dd>{o.measureFirst}</dd>
+              </div>
             </div>
-          </div>
-        </dl>
-        {o.proof && (
-          <div class="oa-proof">
-            <p class="oa-proof__label">{A.proofLabel}</p>
-            <p class="oa-proof__text">{o.proof.text}</p>
-            <ExternalLink class="oa-proof__link" href={o.proof.url}>
-              {A.proofLink}
-            </ExternalLink>
-          </div>
-        )}
-      </div>
-      <p class="oa-opp__service">
-        <img src="/offshorly-icon.png" width="16" height="16" alt="" class="oa-opp__service-logo" />
-        <span class="oa-opp__service-label">{A.suggestedService}:</span>{' '}
-        <ExternalLink href={o.service.url}>{A.serviceLink(o.service.name)} →</ExternalLink>
-      </p>
-      {onVote && <FeedbackButtons index={index} onVote={onVote} initialVote={vote ?? null} />}
+          </dl>
+          {o.proof && (
+            <div class="oa-proof">
+              <p class="oa-proof__label">{A.proofLabel}</p>
+              <p class="oa-proof__text">{o.proof.text}</p>
+              <ExternalLink class="oa-proof__link" href={o.proof.url}>
+                {A.proofLink}
+              </ExternalLink>
+            </div>
+          )}
+        </div>
+        <p class="oa-opp__service">
+          <img src="/offshorly-icon.png" width="16" height="16" alt="" class="oa-opp__service-logo" />
+          <span class="oa-opp__service-label">{A.suggestedService}:</span>{' '}
+          <ExternalLink href={o.service.url}>{A.serviceLink(o.service.name)} →</ExternalLink>
+        </p>
+        {onVote && <FeedbackButtons index={index} onVote={onVote} initialVote={vote ?? null} />}
+      </details>
     </li>
   );
 };
@@ -188,6 +196,7 @@ const Group = ({
   heading,
   intro,
   items,
+  start,
   request,
   modifier,
   onVote,
@@ -196,6 +205,7 @@ const Group = ({
   heading: string;
   intro?: string;
   items: Indexed[];
+  start: number;
   request: AuditRequest;
   modifier: 'site' | 'industry';
   onVote?: VoteHandler;
@@ -205,9 +215,9 @@ const Group = ({
     <section class={`oa-opp-group oa-opp-group--${modifier}`}>
       <h4 class="oa-opp-group__heading">{heading}</h4>
       {intro && <p class="oa-opp-group__intro">{intro}</p>}
-      <ol class="oa-opps">
-        {items.map(({ o, index }) => (
-          <Opportunity key={index} o={o} index={index} request={request} onVote={onVote} vote={votes?.[index]} />
+      <ol class="oa-opps" start={start}>
+        {items.map(({ o, index }, i) => (
+          <Opportunity key={index} o={o} index={index} n={start + i} request={request} onVote={onVote} vote={votes?.[index]} />
         ))}
       </ol>
     </section>
@@ -340,11 +350,12 @@ export const AiOpportunities = ({
       </section>
 
       <h3 class="oa-ai__heading">{A.ideasHeading(ai.opportunities.length)}</h3>
-      <Group heading={A.siteGroupHeading} items={siteIdeas} request={request} modifier="site" onVote={onVote} votes={votes} />
+      <Group heading={A.siteGroupHeading} items={siteIdeas} start={1} request={request} modifier="site" onVote={onVote} votes={votes} />
       <Group
         heading={A.industryGroupHeading(industryLabel || undefined)}
         intro={A.industryGroupIntro}
         items={industryIdeas}
+        start={siteIdeas.length + 1}
         request={request}
         modifier="industry"
         onVote={onVote}

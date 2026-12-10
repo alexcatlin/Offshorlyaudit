@@ -2145,11 +2145,13 @@ p + .oa-skeleton {
   color: var(--oa-dark);
 }
 
-.oa-report-foot__more > summary::-webkit-details-marker {
+.oa-report-foot__more > summary::-webkit-details-marker,
+.oa-opp__fold > summary::-webkit-details-marker {
   display: none;
 }
 
-.oa-report-foot__more > summary::before {
+.oa-report-foot__more > summary::before,
+.oa-opp__fold > summary::before {
   content: '+';
   flex: none;
   width: 24px;
@@ -2164,7 +2166,8 @@ p + .oa-skeleton {
   line-height: 1;
 }
 
-.oa-report-foot__more[open] > summary::before {
+.oa-report-foot__more[open] > summary::before,
+.oa-opp__fold[open] > summary::before {
   content: '−';
 }
 
@@ -2271,11 +2274,26 @@ p + .oa-skeleton {
   align-items: flex-start;
   gap: 8px 12px;
   margin-bottom: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.oa-opp__fold:not([open]) > .oa-opp__head {
+  margin-bottom: 0;
+}
+
+.oa-opp__head:focus-visible {
+  outline: 2px solid var(--oa-purple);
+  outline-offset: 2px;
 }
 
 .oa-opp__title {
   font-size: 18px;
   flex: 1 1 200px;
+}
+
+.oa-opp__num {
+  color: var(--oa-purple-text);
 }
 
 /* "Rated likely fit: …" above the evidence in "Why we think so". */
@@ -3309,7 +3327,8 @@ html.oa-embedded .oa-sheet__body {
   }
 
   /* The data panel prints open; its +/− icon means nothing on paper. */
-  .oa-report-foot__more > summary::before {
+  .oa-report-foot__more > summary::before,
+  .oa-opp__fold > summary::before {
     display: none;
   }
 
@@ -3667,7 +3686,7 @@ html.oa-embedded .oa-sheet__body {
   border-radius: var(--oa-radius-input);
   background: var(--oa-input-bg);
   font: 500 16px var(--oa-font-body);
-  padding: 22px 16px 6px;
+  padding: 0 16px;
   color: var(--oa-text);
 }
 
@@ -3675,45 +3694,8 @@ html.oa-embedded .oa-sheet__body {
   box-shadow: inset 0 0 0 2px var(--oa-error);
 }
 
-.oa-float__label {
-  position: absolute;
-  left: 16px;
-  top: 26px;
-  transform: translateY(-50%);
-  max-width: calc(100% - 32px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 500 16px var(--oa-font-body);
+.oa-quiz__input::placeholder {
   color: var(--oa-muted-strong);
-  pointer-events: none;
-  transition: top 0.15s, font-size 0.15s;
-}
-
-.oa-float__input:focus + .oa-float__label,
-.oa-float__input:not(:placeholder-shown) + .oa-float__label,
-.oa-float__input:autofill + .oa-float__label {
-  top: 13px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--oa-purple-text);
-}
-
-.oa-float__input:-webkit-autofill + .oa-float__label {
-  top: 13px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--oa-purple-text);
-}
-
-.oa-float__input.has-error + .oa-float__label {
-  color: var(--oa-error-text);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .oa-float__label {
-    transition: none;
-  }
 }
 
 .oa-quiz__go {
@@ -3743,22 +3725,6 @@ html.oa-embedded .oa-sheet__body {
   color: inherit;
   text-decoration: underline;
   white-space: nowrap;
-}
-
-.oa-quiz__start .oa-optin {
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: -6px;
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.oa-quiz__start .oa-optin__box {
-  width: 14px;
-  height: 14px;
-  margin: 0;
 }
 
 .oa-quiz__fine--step {
@@ -4001,7 +3967,7 @@ html.oa-embedded .oa-sheet__body {
   margin-top: 2px;
 }
 
-.oa-quiz__name + .oa-quiz__nav {
+.oa-optin + .oa-quiz__nav {
   margin-top: 2px;
 }
 

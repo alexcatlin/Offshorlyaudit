@@ -43,7 +43,7 @@ const lead = (over: Partial<CrmLead> = {}): CrmLead => ({
   name: NAME,
   marketingOptIn: false,
   consentAt: '2026-11-20T10:00:00.000Z',
-  noticeVersion: 'v2',
+  noticeVersion: 'v3',
   emailHash: HASH,
   test: false,
   ...over,

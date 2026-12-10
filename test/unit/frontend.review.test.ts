@@ -222,7 +222,7 @@ describe('AI idea cards', () => {
     });
     const html = renderToString(h(AiOpportunities, { report: report(), request }));
     expect(html).toContain(
-      `<span class="oa-pill oa-pill--confidence-likely"><span class="oa-visually-hidden">${COPY.ai.confidenceLabel}: </span>Likely fit</span></div>`,
+      `<span class="oa-pill oa-pill--confidence-likely"><span class="oa-visually-hidden">${COPY.ai.confidenceLabel}: </span>Likely fit</span></summary>`,
     );
     expect(html).toContain(
       `<dt>${COPY.ai.whyWeThinkSo}</dt><dd><p class="oa-muted oa-small oa-confidence-note">${CONFIDENCE_MEANINGS.likely}</p><ul class="oa-basis-list">`,
@@ -382,11 +382,11 @@ describe('§6 footer', () => {
 
   it('the data panel: bounded tint box, +/− icon on the summary, focus ring, label column from 600px, icon hidden in print', () => {
     expect(css).toMatch(/\.oa-report-foot__more \{[^}]*background: var\(--oa-tint\);[^}]*border: 1px solid var\(--oa-card-border\);[^}]*border-radius: 12px;/);
-    expect(css).toMatch(/\.oa-report-foot__more > summary::before \{\s*content: '\+';/);
-    expect(css).toMatch(/\.oa-report-foot__more\[open\] > summary::before \{\s*content: '−';/);
+    expect(css).toMatch(/\.oa-report-foot__more > summary::before,\s*\.oa-opp__fold > summary::before \{\s*content: '\+';/);
+    expect(css).toMatch(/\.oa-report-foot__more\[open\] > summary::before,\s*\.oa-opp__fold\[open\] > summary::before \{\s*content: '−';/);
     expect(css).toMatch(/\.oa-report-foot__more > summary:focus-visible \{\s*outline: 2px solid var\(--oa-purple\);/);
     expect(css).toMatch(/@media \(min-width: 600px\) \{\s*\.oa-report-foot__list > div \{\s*grid-template-columns: 160px 1fr;/);
-    expect(css).toMatch(/@media print[\s\S]*\.oa-report-foot__more > summary::before \{\s*display: none;/);
+    expect(css).toMatch(/@media print[\s\S]*\.oa-report-foot__more > summary::before,\s*\.oa-opp__fold > summary::before \{\s*display: none;/);
     expect(css).not.toMatch(/\.oa-opp__toggle|\.oa-opp__detail\[hidden\]/);
     expect(css).toMatch(/\.oa-opp__service \+ \.oa-feedback \{[^}]*border-top: 0;/);
   });

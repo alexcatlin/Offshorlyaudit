@@ -60,7 +60,7 @@ const lead = (over: Partial<CrmLead> = {}): CrmLead => ({
   name: 'Jo Anne Bloggs',
   marketingOptIn: false,
   consentAt: '2026-11-20T10:00:00.000Z',
-  noticeVersion: 'v2',
+  noticeVersion: 'v3',
   emailHash: HASH,
   test: false,
   ...over,
@@ -682,7 +682,7 @@ describe('Note summary', () => {
     expect(markdown).toContain('- No HSTS header.');
     expect(markdown).toContain('- Faster invoice processing (AI Automation) \\[site\\]');
     expect(markdown).toContain('Email not verified');
-    expect(markdown).toContain('Marketing opt-in: yes (notice v2, 2026-11-20T10:00:00.000Z)');
+    expect(markdown).toContain('Marketing opt-in: yes (notice v3, 2026-11-20T10:00:00.000Z)');
     expect(markdown).toContain('Source: audit widget');
     expect(markdown).toContain(`Booking link shown: ${CTA.consultation.url}`);
     expect(markdown).not.toContain(EMAIL);

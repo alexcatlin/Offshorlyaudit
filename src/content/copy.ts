@@ -330,10 +330,10 @@ export const COPY = {
     emailRequired: 'Please enter your email address.',
     emailInvalid: "That doesn't look like an email address. Please check it and try again.",
     leadNotice:
-      "We'll add your email, the site you audit, your answers and its results to Offshorly's CRM and sales team so we can follow up about this audit. One free audit per email.",
+      "We'll add your email, site, answers and results to Offshorly's CRM and sales team so we can follow up. One free audit per email.",
     marketingOptIn: 'Email me occasional ideas and offers from Offshorly. You can unsubscribe at any time.',
     privacyNotice:
-      "We read the public pages of the site you enter and use Anthropic's Claude to analyse them, with any answers you add. Your email is never sent to Anthropic.",
+      "Anthropic's Claude analyses your site and answers, never your email.",
     privacyLinkLabel: 'Privacy policy',
     emailUsedContact: "Or tell us what you're building",
   },

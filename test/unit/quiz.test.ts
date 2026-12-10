@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
-import { BuyerPicker, IndustryPicker, RegionPicker, TeamPicker, ToolsPicker } from '../../src/components/QuizPickers.js';
+import { BuyerPicker, IndustryPicker, OptIn, RegionPicker, TeamPicker, ToolsPicker } from '../../src/components/QuizPickers.js';
 import { NameField, Quiz, startError, StepPrivacy, stepLabel } from '../../src/components/Quiz.js';
 import { CTA } from '../../shared/services.js';
 import { BUYER_ROLES, COPY, QUIZ_INDUSTRIES, REGION_OPTIONS } from '../../src/content/copy.js';
@@ -136,8 +136,9 @@ describe('quiz name field', () => {
 });
 
 describe('StepPrivacy (last quiz step)', () => {
-  it('carries the Anthropic privacy notice and the privacy-policy link', () => {
+  it('carries the CRM lead notice, the Anthropic privacy notice and the privacy-policy link', () => {
     const html = renderToString(h(StepPrivacy, {}));
+    expect(html).toContain(COPY.form.leadNotice);
     expect(html).toContain(COPY.form.privacyNotice);
     expect(html).toContain(`href="${CTA.privacy.url}"`);
   });
@@ -147,17 +148,26 @@ describe('Quiz landing page (step 0)', () => {
   const page = (props: Partial<Parameters<typeof Quiz>[0]> = {}) =>
     renderToString(h(Quiz, { initial: EMPTY_FORM, error: null, onSubmit: () => {}, ...props }));
 
-  it('renders one h1, url and email inputs, the lead notice with privacy link, and the opt-in', () => {
+  it('renders one h1, url and email inputs with placeholders and hidden labels, and no notice or opt-in', () => {
     const html = page();
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain('type="text"');
     expect(html).toContain('type="email"');
-    expect(html).toContain('type="checkbox"');
+    expect(html).toContain(`placeholder="${COPY.quiz.emailLabel}"`);
+    expect(html).toContain(`placeholder="${COPY.quiz.urlLabel}"`);
+    expect(html).not.toContain('oa-float__label');
+    expect(html).not.toContain('type="checkbox"');
+    expect(html).not.toContain('oa-quiz__fine');
+    expect(html).not.toContain('aria-describedby');
     expect(html).not.toContain('oa-quiz__nav');
-    const notice = html.match(/<p class="oa-quiz__fine" id="([^"]+)">(.*?)<\/p>/);
-    expect(notice?.[2]).toContain(COPY.form.leadNotice);
-    expect(notice?.[2]).toContain(`href="${CTA.privacy.url}"`);
-    expect(html).toMatch(new RegExp(`<input[^>]*type="email"[^>]*aria-describedby="${notice?.[1]}"`));
+  });
+
+  it('the email error is the only description on the email input', () => {
+    expect(page({ error: 'bad', errorCode: 'email_invalid' })).toMatch(/<input[^>]*type="email"[^>]*aria-describedby="oa-email-error-/);
+  });
+
+  it('the opt-in checkbox is its own component, rendered on the last step', () => {
+    expect(renderToString(h(OptIn, { v: EMPTY_FORM, setV: () => {} }))).toContain('type="checkbox"');
   });
 
   it('email_used error shows the info alert; other errors show a plain alert', () => {

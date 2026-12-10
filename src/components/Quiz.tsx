@@ -89,7 +89,7 @@ const ExamplePreview = () => (
 
 export const StepPrivacy = () => (
   <p class="oa-quiz__fine oa-quiz__fine--step">
-    {F.privacyNotice} <ExternalLink href={CTA.privacy.url}>{F.privacyLinkLabel}</ExternalLink>
+    {F.leadNotice} {F.privacyNotice} <ExternalLink href={CTA.privacy.url}>{F.privacyLinkLabel}</ExternalLink>
   </p>
 );
 
@@ -172,7 +172,6 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
     else setStep(0);
   };
 
-  const leadNoticeId = fid('lead-notice');
   const formErrId = fid('form-error');
 
   if (step === 0) {
@@ -193,7 +192,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
                 <input
                   ref={urlRef}
                   id={fid('url')}
-                  class={urlError ? 'oa-quiz__input oa-float__input has-error' : 'oa-quiz__input oa-float__input'}
+                  class={urlError ? 'oa-quiz__input has-error' : 'oa-quiz__input'}
                   type="text"
                   inputMode="url"
                   autoComplete="url"
@@ -201,7 +200,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
                   spellcheck={false}
                   required
                   maxLength={LIMITS.url}
-                  placeholder=" "
+                  placeholder={Q.urlLabel}
                   value={v.url}
                   onInput={(e) => {
                     const url = (e.currentTarget as HTMLInputElement).value;
@@ -211,7 +210,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
                   aria-invalid={urlError ? true : undefined}
                   aria-describedby={urlError ? fid('url-error') : undefined}
                 />
-                <label for={fid('url')} class="oa-float__label">
+                <label for={fid('url')} class="oa-visually-hidden">
                   {Q.urlLabel}
                 </label>
               </div>
@@ -219,7 +218,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
                 <input
                   ref={emailRef}
                   id={fid('email')}
-                  class={emailError ? 'oa-quiz__input oa-float__input has-error' : 'oa-quiz__input oa-float__input'}
+                  class={emailError ? 'oa-quiz__input has-error' : 'oa-quiz__input'}
                   type="email"
                   inputMode="email"
                   autoComplete="email"
@@ -227,7 +226,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
                   spellcheck={false}
                   required
                   maxLength={LIMITS.email}
-                  placeholder=" "
+                  placeholder={Q.emailLabel}
                   value={v.email}
                   onInput={(e) => {
                     const email = (e.currentTarget as HTMLInputElement).value;
@@ -235,9 +234,9 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
                     setEmailError(null);
                   }}
                   aria-invalid={emailError ? true : undefined}
-                  aria-describedby={emailError ? `${fid('email-error')} ${leadNoticeId}` : leadNoticeId}
+                  aria-describedby={emailError ? fid('email-error') : undefined}
                 />
-                <label for={fid('email')} class="oa-float__label">
+                <label for={fid('email')} class="oa-visually-hidden">
                   {Q.emailLabel}
                 </label>
               </div>
@@ -255,10 +254,6 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
                 {emailError}
               </p>
             )}
-            <p class="oa-quiz__fine" id={leadNoticeId}>
-              {F.leadNotice} <ExternalLink href={CTA.privacy.url}>{F.privacyLinkLabel}</ExternalLink>
-            </p>
-            <OptIn v={v} setV={setV} />
           </form>
 
           <ExamplePreview />
@@ -282,7 +277,12 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
             {Q.steps[step - 1]?.question}
           </h2>
           <Picker v={v} setV={setV} />
-          {step === LAST && <NameField id={fid('name')} v={v} setV={setV} onEnter={advance} />}
+          {step === LAST && (
+            <>
+              <NameField id={fid('name')} v={v} setV={setV} onEnter={advance} />
+              <OptIn v={v} setV={setV} />
+            </>
+          )}
           <div class="oa-quiz__nav">
             <button type="button" class="oa-quiz__link" onClick={() => setStep(step - 1)}>
               {Q.back}

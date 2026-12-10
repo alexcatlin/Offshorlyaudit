@@ -6,6 +6,7 @@ import { OTHER_INDUSTRY_FALLBACK_LABEL } from '../../shared/industries.js';
 import { CTA } from '../../shared/services.js';
 import type { AiOpportunity, AiSection, AuditReport } from '../../shared/types.js';
 import { AiOpportunities, industryBadge } from '../../src/components/AiOpportunities.js';
+import { ForceOpenContext } from '../../src/components/Collapsible.js';
 import { AI_LOADING_STAGES, COPY } from '../../src/content/copy.js';
 import { buildRequest, EMPTY_FORM } from '../../src/lib/form.js';
 
@@ -154,9 +155,9 @@ describe('AiOpportunities (Amendment 4)', () => {
 describe('consent copy (Amendment 4)', () => {
   it('lead and privacy notices carry every CRM, Anthropic and privacy-policy statement', () => {
     const notice = `${COPY.form.leadNotice} ${COPY.form.privacyNotice}`;
-    expect(notice).toContain('your answers');
+    expect(notice).toContain("email, site, answers and results to Offshorly's CRM and sales team");
     expect(notice).toContain('One free audit per email.');
-    expect(notice).toContain('Your email is never sent to Anthropic.');
+    expect(notice).toContain("Anthropic's Claude analyses your site and answers, never your email.");
     expect(CTA.privacy.url).toMatch(/^https:/);
   });
 });
@@ -213,10 +214,10 @@ describe('idea card detail (OR3-T374)', () => {
     return i;
   };
 
-  it('essentials first, no toggle, detail always rendered', () => {
+  it('essentials first, one native details per card, detail always in the markup', () => {
     const html = render(section([proofIdea, industryIdea]));
+    expect(html.match(/<details class="oa-opp__fold"/g)).toHaveLength(2);
     expect(html).not.toContain('aria-expanded');
-    expect(html).not.toContain('aria-controls');
     expect(html).not.toContain('oa-chevron');
     expect(html).not.toMatch(/class="oa-opp__detail"[^>]*hidden/);
     expect(html.match(/class="oa-opp__detail"/g)).toHaveLength(2);
@@ -237,6 +238,22 @@ describe('idea card detail (OR3-T374)', () => {
     ].map((n) => at(c, n));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(c).not.toContain('<button');
+  });
+
+  it('numbers continue across the site and industry groups', () => {
+    const html = render(section([proofIdea, industryIdea]));
+    expect(html).toContain('<span class="oa-opp__num">1.</span>');
+    expect(html).toContain('<span class="oa-opp__num">2.</span>');
+    expect(html).toContain('<ol class="oa-opps" start="1">');
+    expect(html).toContain('<ol class="oa-opps" start="2">');
+  });
+
+  it('only the first card starts open; print forces every card open', () => {
+    const html = render(section([proofIdea, industryIdea]));
+    expect(html.match(/<details class="oa-opp__fold" open>/g)).toHaveLength(1);
+    expect(html.indexOf('<details class="oa-opp__fold" open>')).toBeLessThan(html.indexOf(industryIdea.title));
+    const printed = renderToString(h(ForceOpenContext.Provider, { value: true }, h(AiOpportunities, { report: report(section([proofIdea, industryIdea])), request: { url: 'https://a.com/' } })));
+    expect(printed.match(/<details class="oa-opp__fold" open>/g)).toHaveLength(2);
   });
 
   const stillOpen = (s: string) => {
