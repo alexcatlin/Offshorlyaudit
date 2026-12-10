@@ -111,9 +111,14 @@ const Opportunity = ({
   vote?: Vote;
 }) => {
   const forceOpen = useContext(ForceOpenContext);
+  const [isOpen, setOpen] = useState(n === 1);
   return (
     <li class={o.source === 'industry' ? 'oa-opp oa-opp--industry' : 'oa-opp'}>
-      <details class="oa-opp__fold" open={forceOpen || n === 1}>
+      <details
+        class="oa-opp__fold"
+        open={forceOpen || isOpen}
+        onToggle={(e) => !forceOpen && setOpen((e.currentTarget as HTMLDetailsElement).open)}
+      >
         <summary class="oa-opp__head">
           <h5 class="oa-opp__title">
             <span class="oa-opp__num">{n}.</span> {o.title}
