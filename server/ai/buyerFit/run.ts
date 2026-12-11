@@ -1,3 +1,4 @@
+// Buyer fit: step 1 (criteria) then step 2 (scored audit), then post-processing.
 // Throws (AiCallError or Error) on failure; the orchestrator maps that to 'unavailable'.
 import { INDUSTRIES } from '../../../shared/industries.js';
 import type { BuyerFit, IndustryId } from '../../../shared/types.js';

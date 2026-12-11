@@ -157,6 +157,7 @@ export const buildStep2Prompt = ({ pages, framework }: Step2Input, boundary: Bou
     )
     .join('\n');
 
+  // Step 1's framework is model output partly inferred from the site: all of it goes inside a fence, with the instructions outside.
   const framing = [
     `CONTEXT: ${s(framework.businessContext) || '(none)'}`,
     `BUSINESS TYPE: ${bt}`,
