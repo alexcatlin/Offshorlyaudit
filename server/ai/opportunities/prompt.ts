@@ -5,7 +5,7 @@
 // sees the server's pattern text, never the model's.
 import { GENERIC_PATTERNS, INDUSTRIES, INDUSTRY_IDS, OTHER_INDUSTRY } from '../../../shared/industries.js';
 import { OPPORTUNITY_SERVICE_IDS, PROOFS, SERVICES } from '../../../shared/services.js';
-import { REGIONS, type ProofId } from '../../../shared/types.js';
+import { regionLabels, type ProofId } from '../../../shared/types.js';
 import { dataRule, fence, fencePages, sanitiseData, type Boundary } from '../prompt.js';
 import { redactEmails } from '../text.js';
 import type { OpportunitiesInput } from '../types.js';
@@ -98,7 +98,7 @@ const answersBlock = (input: OpportunitiesInput, boundary: Boundary): string => 
   if (input.industry) lines.push(`Industry (chosen by the visitor): ${INDUSTRIES[input.industry].label} (industryId ${input.industry})`);
   if (input.teamSize) lines.push(`Team size: ${input.teamSize}`);
   if (input.region) {
-    lines.push(`Based in (context only; say nothing about local markets, competitors or rules from it): ${REGIONS[input.region]}`);
+    lines.push(`Does business in (context only; say nothing about local markets, competitors or rules from it): ${regionLabels(input.region)}`);
   }
   const tools = visitorLine(input.tools);
   if (tools) lines.push(`Tools the team uses day to day: ${tools}`);

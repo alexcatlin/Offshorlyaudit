@@ -31,7 +31,7 @@ export const startError = (v: FormValues) => {
 
 export const stepLabel = (step: number, v: FormValues) => {
   if (step === LAST) return Q.last;
-  const picked = [v.industry || v.businessType, v.teamSize, v.region, v.tools, v.role][step - 1];
+  const picked = [v.industry || v.businessType, v.teamSize, v.region.length, v.tools, v.role][step - 1];
   return picked ? Q.next : Q.skipStep;
 };
 
@@ -268,7 +268,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
       <div class="oa-quiz__inner oa-quiz__inner--step">
         <div class="oa-quiz__segs" aria-hidden="true">
           {Q.steps.map((s, i) => (
-            <i key={s.question} class={i < step ? 'oa-seg is-on' : 'oa-seg'} />
+            <i key={s.question} class={i < step ? 'oa-seg is-on' : 'oa-seg'} style={`--i:${i}`} />
           ))}
         </div>
         <div class="oa-quiz__panel">

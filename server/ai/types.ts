@@ -11,7 +11,7 @@ export interface AdvancedInput {
   industry?: string;
   customers: Customers;
   teamSize?: TeamSize;
-  region?: Region;
+  region?: Region[];
   tools?: string;
   idea: { title: string; process: string; aiApproach: string; measureFirst: string } | { other: string };
   ideaQuotes: string[];
@@ -38,7 +38,7 @@ export interface OpportunitiesInput {
   saasCount: number;
   teamSize?: TeamSize;
   /** Visitor's region: prompt context only. */
-  region?: Region;
+  region?: Region[];
   timeSink?: string;
   /** Visitor's own words for their business (sanitised, emails redacted). */
   businessType?: string;

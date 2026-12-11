@@ -83,9 +83,9 @@ describe('opportunities prompt', () => {
   });
 
   it('gives the region as context only, and only when answered', () => {
-    const p = buildOpportunitiesPrompt({ ...input, region: 'latin-america' }, b);
-    expect(p.user).toContain('Based in (context only; say nothing about local markets, competitors or rules from it): Latin America');
-    expect(user).not.toContain('Based in');
+    const p = buildOpportunitiesPrompt({ ...input, region: ['latin-america', 'europe'] }, b);
+    expect(p.user).toContain('Does business in (context only; say nothing about local markets, competitors or rules from it): Latin America, Europe');
+    expect(user).not.toContain('Does business in');
   });
 
   it('aiApproach describes what the AI does, not a test; form builders are never techIds', () => {

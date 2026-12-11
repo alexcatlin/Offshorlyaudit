@@ -233,21 +233,13 @@ export const TeamPicker = ({ v, setV }: PickerProps) => {
 
 export const RegionPicker = ({ v, setV }: PickerProps) => {
   const name = `oa-pick-${useId()}`;
-  const pick = (region: Region | '') => setV((p) => ({ ...p, region }));
+  const toggle = (r: Region) =>
+    setV((p) => ({ ...p, region: p.region.includes(r) ? p.region.filter((x) => x !== r) : [...p.region, r] }));
   return (
     <Group step={STEPS[2]}>
       <div class="oa-pick-chips oa-pick-chips--fill">
         {REGION_OPTIONS.map((o) => (
-          <Tile
-            key={o.value}
-            cls="oa-pick-chip"
-            type="radio"
-            name={name}
-            checked={v.region === o.value}
-            onChange={() => pick(o.value)}
-            onClick={() => v.region === o.value && pick('')}
-            label={o.label}
-          />
+          <Tile key={o.value} cls="oa-pick-chip" type="checkbox" name={name} checked={v.region.includes(o.value)} onChange={() => toggle(o.value)} label={o.label} />
         ))}
       </div>
     </Group>

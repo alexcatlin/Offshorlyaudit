@@ -164,7 +164,7 @@ export const cacheKey = (req: AuditRequest, url: URL): string => {
     req.timeSink ?? '',
     req.industry ?? '',
     req.tools ?? '',
-    req.region ?? '',
+    (req.region ?? []).join(','),
   ]);
   const hash = createHash('sha256').update(answers).digest('hex').slice(0, 16);
   return `${url.protocol}//${url.host}${trimTrailingSlashes(url.pathname) || '/'}${url.search}#${hash}`;
