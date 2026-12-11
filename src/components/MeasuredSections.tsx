@@ -1,7 +1,7 @@
 import { serviceUrl } from '../../shared/services.js';
 import type { AuditReport } from '../../shared/types.js';
 import { COPY } from '../content/copy.js';
-import { hasOmittedChecks, sectionSummary } from '../lib/report.js';
+import { hasOmittedChecks, healthGroups, sectionSummary } from '../lib/report.js';
 import { CheckList } from './CheckList.js';
 import { Collapsible } from './Collapsible.js';
 import { WpPanel } from './WpPanel.js';
@@ -38,7 +38,15 @@ export const HealthSection = ({ report }: { report: AuditReport }) => (
     <p class="oa-section-intro">
       {COPY.health.intro} {report.health.measuredByGoogle ? COPY.health.googleSpeedNote : COPY.health.noGoogleSpeedNote}
     </p>
-    <CheckList checks={report.health.checks} />
+    {healthGroups(report.health.checks).map((g) => (
+      <div class="oa-health-group" key={g.label}>
+        <h4 class="oa-health-group__heading">
+          {g.label}
+          <span class="oa-pill oa-pill--warn">{g.score} / 100</span>
+        </h4>
+        <CheckList checks={g.checks} />
+      </div>
+    ))}
     {hasOmittedChecks(report, 'health') && <p class="oa-muted oa-omitted">{COPY.omittedChecks}</p>}
     <HelpLink path={serviceUrl('website-redesign')} />
   </Collapsible>

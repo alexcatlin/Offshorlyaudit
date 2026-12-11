@@ -131,9 +131,9 @@ Master agent: claude-opus-5-5 - high
       - `wp-theme` (1, medium/low/developer)
       - `wp-xmlrpc` (1, low/low/developer)
       - `wp-version-exposed` (0.5, low/low/developer)
-    - Health ids: `seo-title, seo-description, seo-h1, seo-indexable, seo-content, seo-sitemap, seo-canonical, seo-og, seo-alt, geo-bots, geo-nojs, geo-structured, geo-questions, spd-ttfb, spd-viewport, spd-compression, spd-html-size, spd-blocking-scripts`.
+    - Health ids: `seo-title, seo-description, seo-h1, seo-indexable, seo-content, seo-sitemap, seo-canonical, seo-robots, seo-page-titles, seo-og, seo-alt, geo-bots, geo-nojs, geo-structured, geo-questions, spd-ttfb, spd-viewport, spd-compression, spd-html-size, spd-blocking-scripts`.
     - PageSpeed ids: `spd-google-score` (3, not rankable), `spd-lcp` (2), `spd-cls` (1), `spd-tbt` (1).
-    - Dropped from the guide: seo-robots, seo-lang, seo-inner-titles, geo-llms, spd-lazy-images, sec-permissions.
+    - Dropped from the guide: seo-lang, seo-inner-titles, geo-llms, spd-lazy-images, sec-permissions.
   - `shared/services.ts`:
     - `SERVICES`: id, name, path, kind `'ai'|'web'`, `fitsWhen`, copied from the brand doc's table. AI ids: `free-ai-consultation, ai-automation, ai-agent-development, ai-development-services, dedicated-ai-teams, ai-product-development, ai-saas-enhancer`. Web ids: `websites, wordpress, website-redesign`.
     - `PROOFS`: id, serviceIds, text, path.

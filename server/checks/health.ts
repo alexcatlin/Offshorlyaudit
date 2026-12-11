@@ -16,8 +16,9 @@ export interface HealthInput {
     ttfbMs: number;
     bytes: number;
     truncated?: boolean;
+    finalUrl?: string;
   };
-  pages: { text: string }[];
+  pages: { text: string; title?: string }[];
   fetches: Pick<CheckFetches, 'robots' | 'sitemap'>;
 }
 
@@ -87,10 +88,41 @@ export const checkSitemap = (fetches: Pick<CheckFetches, 'robots' | 'sitemap'>):
   return { id: 'seo-sitemap', status: 'fail', detail: 'No sitemap listed in robots.txt or found at /sitemap.xml.' };
 };
 
-export const checkCanonical = (html: string): CheckResult =>
-  findTags(headOf(html), 'link').some((a) => /(^|\s)canonical(\s|$)/i.test(a.rel ?? '') && a.href)
-    ? { id: 'seo-canonical', status: 'pass', detail: 'The homepage declares a canonical address.' }
-    : { id: 'seo-canonical', status: 'warn', detail: 'No canonical tag on the homepage.' };
+const bareHost = (url: string, base?: string): string | null => {
+  try {
+    return new URL(url, base).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+};
+
+export const checkCanonical = (html: string, pageUrl?: string): CheckResult => {
+  const href = findTags(headOf(html), 'link').find((a) => /(^|\s)canonical(\s|$)/i.test(a.rel ?? '') && a.href)?.href;
+  if (!href) return { id: 'seo-canonical', status: 'warn', detail: 'No canonical tag on the homepage.' };
+  const own = pageUrl ? bareHost(pageUrl) : null;
+  const target = bareHost(href, pageUrl);
+  if (own && target && own !== target) {
+    return { id: 'seo-canonical', status: 'warn', detail: `The homepage's canonical address points to a different site (${target}).` };
+  }
+  return { id: 'seo-canonical', status: 'pass', detail: 'The homepage declares a canonical address.' };
+};
+
+export const checkRobotsOpen = (robots: CheckFetches['robots']): CheckResult => {
+  const blocked = robots?.usable ? blockedBots(robots.body, SEARCH_BOTS) : [];
+  return blocked.length
+    ? { id: 'seo-robots', status: 'fail', detail: `robots.txt closes the whole site to ${blocked.join(' and ')}.` }
+    : { id: 'seo-robots', status: 'pass', detail: 'robots.txt does not block Google or Bing.' };
+};
+
+export const checkPageTitles = (titles: string[]): CheckResult | null => {
+  if (titles.length < 2) return null;
+  const seen = new Set<string>();
+  const dupes = titles.filter((t) => t && seen.size === seen.add(t.toLowerCase()).size).length;
+  const missing = titles.filter((t) => !t).length;
+  if (!dupes && !missing) return { id: 'seo-page-titles', status: 'pass', detail: `All ${titles.length} pages we read have their own title.` };
+  const parts = [missing && `${missing} without a title`, dupes && `${dupes} ${dupes === 1 ? 'repeats' : 'repeat'} another page's title`].filter(Boolean);
+  return { id: 'seo-page-titles', status: 'warn', detail: `Of ${titles.length} pages we read, ${parts.join(' and ')}.` };
+};
 
 export const checkOg = (html: string): CheckResult => {
   const title = !!metaContent(html, 'og:title')?.trim();
@@ -116,6 +148,7 @@ export const checkAlt = (html: string): CheckResult => {
 // ---------- AI readiness ----------
 
 export const AI_BOTS = ['GPTBot', 'OAI-SearchBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended'] as const;
+const SEARCH_BOTS = ['Googlebot', 'Bingbot'] as const;
 
 interface RobotsGroup {
   agents: string[];
@@ -154,9 +187,9 @@ const closesWholeSite = (rules: RobotsGroup['rules']): boolean =>
   !rules.some((r) => r.allow && (r.path === '/' || r.path === '/*'));
 
 /** Bots that robots.txt closes the whole site to (specific group, else `*`). */
-export const blockedAiBots = (robotsBody: string): string[] => {
+export const blockedBots = (robotsBody: string, bots: readonly string[]): string[] => {
   const groups = parseRobots(robotsBody);
-  return AI_BOTS.filter((bot) => {
+  return bots.filter((bot) => {
     const specific = groups.filter((g) => g.agents.includes(bot.toLowerCase()));
     const use = specific.length ? specific : groups.filter((g) => g.agents.includes('*'));
     return closesWholeSite(use.flatMap((g) => g.rules));
@@ -165,7 +198,7 @@ export const blockedAiBots = (robotsBody: string): string[] => {
 
 export const checkBots = (robots: CheckFetches['robots']): CheckResult => {
   if (!robots?.usable) return { id: 'geo-bots', status: 'pass', detail: 'No robots.txt rules block AI tools.' };
-  const blocked = blockedAiBots(robots.body);
+  const blocked = blockedBots(robots.body, AI_BOTS);
   if (!blocked.length) return { id: 'geo-bots', status: 'pass', detail: 'robots.txt does not block the main AI tools.' };
   if (blocked.length === AI_BOTS.length) {
     return { id: 'geo-bots', status: 'fail', detail: `robots.txt blocks all ${AI_BOTS.length} AI tools we check (${blocked.join(', ')}).` };
@@ -299,6 +332,7 @@ export const checkBlockingScripts = (html: string): CheckResult => {
 export const healthChecks = (input: HealthInput): CheckResult[] => {
   const { home, pages, fetches } = input;
   const types = jsonLdTypes(home.html);
+  const pageTitles = checkPageTitles([home.title, ...pages.map((p) => p.title ?? '')].map((t) => t.trim()));
   return [
     checkTitle(home.title),
     checkDescription(home.html),
@@ -306,9 +340,11 @@ export const healthChecks = (input: HealthInput): CheckResult[] => {
     checkIndexable(home.html, home.headers),
     checkContent(home.wordCount),
     checkSitemap(fetches),
-    checkCanonical(home.html),
+    checkCanonical(home.html, home.finalUrl),
     checkOg(home.html),
     checkAlt(home.html),
+    ...(pageTitles ? [pageTitles] : []),
+    checkRobotsOpen(fetches.robots),
     checkBots(fetches.robots),
     checkNoJs(home.wordCount),
     checkStructured(types),
