@@ -7,7 +7,7 @@ import { healthChecks, blockedBots, AI_BOTS, checkBlockingScripts, checkCanonica
 import { checkDmarc, checkSpf, domainCandidates, emailChecks } from '../../server/checks/dns.js';
 import type { ResolveTxt } from '../../server/checks/dns.js';
 import { pageSpeedChecks, runPageSpeed, withPageSpeed } from '../../server/checks/pagespeed.js';
-import { fetchCheckInputs } from '../../server/checks/extras.js';
+import { fetchCheckInputs, robotsListsSitemap } from '../../server/checks/extras.js';
 import { createFetchSafe } from '../../server/site/fetchSafe.js';
 import { fixture, mockFetch, mockResolve } from './_siteMock.js';
 
@@ -309,6 +309,19 @@ describe('health checks', () => {
     expect(blockedAiBots('User-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /*')).toEqual(['GPTBot', 'ClaudeBot']);
     expect(blockedAiBots('User-agent: *\nDisallow: /private/')).toEqual([]);
     expect(blockedAiBots('User-agent: *\nDisallow: /\nAllow: /')).toEqual([]);
+  });
+
+  it('robots.txt parsing stays linear on 500 KB hostile bodies (ReDoS regression)', () => {
+    const bodies = ['#'.repeat(500_000) + '\rx', 'a:' + ' '.repeat(500_000) + 'x\r', '\n'.repeat(500_000) + 'x', 'User-agent: *\r\nDisallow: /\r\n# ' + 'x'.repeat(500_000)];
+    const start = performance.now();
+    for (const b of bodies) {
+      blockedBots(b, AI_BOTS);
+      robotsListsSitemap(b);
+    }
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(blockedBots(bodies[3]!, AI_BOTS)).toEqual([...AI_BOTS]);
+    expect(robotsListsSitemap('User-agent: *\n  Sitemap : https://a.b/s.xml')).toBe(true);
+    expect(robotsListsSitemap('Sitemap:\n# sitemap: x')).toBe(false);
   });
 
   it('blockedBots generalises to search bots; seo-robots passes without robots.txt', () => {

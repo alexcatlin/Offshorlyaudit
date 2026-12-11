@@ -155,16 +155,23 @@ interface RobotsGroup {
   rules: { allow: boolean; path: string }[];
 }
 
+const robotsDirective = (raw: string): [key: string, value: string] | null => {
+  const hash = raw.indexOf('#');
+  const line = hash >= 0 ? raw.slice(0, hash) : raw;
+  const colon = line.indexOf(':');
+  if (colon < 0) return null;
+  const key = line.slice(0, colon).trim().toLowerCase();
+  return /^[a-z-]+$/.test(key) ? [key, line.slice(colon + 1).trim()] : null;
+};
+
 export const parseRobots = (body: string): RobotsGroup[] => {
   const groups: RobotsGroup[] = [];
   let cur: RobotsGroup | null = null;
   let lastWasAgent = false;
-  for (const raw of body.split(/\r?\n/)) {
-    const line = raw.replace(/#.*$/, '').trim();
-    const m = line.match(/^([a-z-]+)\s*:\s*(.*)$/i);
-    if (!m) continue;
-    const key = m[1]!.toLowerCase();
-    const value = m[2]!.trim();
+  for (const raw of body.split('\n')) {
+    const directive = robotsDirective(raw);
+    if (!directive) continue;
+    const [key, value] = directive;
     if (key === 'user-agent') {
       if (!cur || !lastWasAgent) {
         cur = { agents: [], rules: [] };
