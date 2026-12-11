@@ -3,6 +3,7 @@ import type { AiEngine } from '../../server/audit/aiEngine.js';
 import { AI_SLOT_HOLD_MS, AiSlotTimeoutError, limitAiConcurrency } from '../../server/audit/aiEngine.js';
 import { Semaphore } from '../../server/http/limits.js';
 import { runAudit, validateAuditRequest } from '../../server/audit/runAudit.js';
+import type { Region } from '../../shared/types.js';
 import { SiteReadError } from '../../server/site/errors.js';
 import { auditDeps, controlledEngine, sampleAi, sampleBuyerFit, siteRoutes, thinRoutes } from './_appMock.js';
 
@@ -28,6 +29,8 @@ describe('validateAuditRequest', () => {
     expect(validateAuditRequest({ url: 'a.example', teamSize: '7' }).ok).toBe(false);
     expect(validateAuditRequest({ url: 'a.example', region: 'mars' }).ok).toBe(false);
     expect(validateAuditRequest({ url: 'a.example', region: 42 }).ok).toBe(false);
+    expect(validateAuditRequest({ url: 'a.example', region: ['europe', 'mars'] }).ok).toBe(false);
+    expect(validateAuditRequest({ url: 'a.example', region: [42] }).ok).toBe(false);
     expect(validateAuditRequest({ url: 'a.example', timeSink: 'x'.repeat(201) }).ok).toBe(false);
     expect(validateAuditRequest({ url: 'a.example', persona: 'founder' }).ok).toBe(false);
     expect(validateAuditRequest({ url: 'a.example', persona: { trigger: 'x'.repeat(301) } }).ok).toBe(false);
@@ -344,14 +347,27 @@ describe('Amendment 4: cache key', async () => {
     expect(key('https://acme.example/a/b/?q=1')).toContain('/a/b?q=1#');
   });
 
-  it('region: valid values kept, blank omitted, and it changes the key', () => {
+  it('region: legacy string and arrays normalised, blank omitted, and it changes the key', () => {
     const base = cacheKey({ url: 'x' }, u);
-    const r = validateAuditRequest({ url: 'x', region: 'europe' });
-    expect(r.ok && r.value.region).toBe('europe');
-    const none = validateAuditRequest({ url: 'x', region: '' });
-    expect(none.ok && 'region' in none.value).toBe(false);
-    expect(cacheKey({ url: 'x', region: 'europe' }, u)).not.toBe(base);
-    expect(cacheKey({ url: 'x', region: 'europe' }, u)).not.toBe(cacheKey({ url: 'x', region: 'asia-pacific' }, u));
+    const region = (v: unknown) => {
+      const r = validateAuditRequest({ url: 'x', region: v });
+      return r.ok ? r.value.region : 'invalid';
+    };
+    expect(region('europe')).toEqual(['europe']);
+    expect(region(['europe'])).toEqual(['europe']);
+    expect(region(['asia-pacific', 'europe', 'asia-pacific', 'uk-ireland'])).toEqual(['uk-ireland', 'europe', 'asia-pacific']);
+    expect(region('')).toBeUndefined();
+    expect(region([])).toBeUndefined();
+    const key = (r: Region[]) => cacheKey({ url: 'x', region: r }, u);
+    expect(key(['europe'])).not.toBe(base);
+    expect(key(['europe'])).not.toBe(key(['asia-pacific']));
+    expect(key(['uk-ireland', 'europe'])).not.toBe(key(['europe']));
+    const keyOf = (v: unknown) => {
+      const r = validateAuditRequest({ url: 'x', region: v });
+      return r.ok ? cacheKey(r.value, u) : '';
+    };
+    expect(keyOf(['europe', 'uk-ireland'])).toBe(keyOf(['uk-ireland', 'europe']));
+    expect(keyOf('europe')).toBe(keyOf(['europe']));
   });
 });
 

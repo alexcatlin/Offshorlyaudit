@@ -3915,6 +3915,8 @@ html.oa-embedded .oa-sheet__body {
 
 .oa-seg.is-on {
   background: var(--oa-gradient);
+  background-size: 500% 100%;
+  background-position: calc(var(--i) * 25%) 0;
 }
 
 .oa-quiz__panel {

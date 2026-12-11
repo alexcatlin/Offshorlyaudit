@@ -62,7 +62,7 @@ const build = (over: Partial<Parameters<typeof buildSalesAlert>[0]> = {}) =>
 const preheaderOf = (html: string): string => html.slice(html.indexOf('opacity:0'), html.indexOf('</div>', html.indexOf('opacity:0')));
 
 describe('buildSalesAlert', () => {
-  const REQ = { url: 'acme.example', businessType: 'Bookkeeping', teamSize: '11-50' as const, region: 'uk-ireland' as const, tools: 'Xero, HubSpot; Slack', timeSink: 'Invoices' };
+  const REQ = { url: 'acme.example', businessType: 'Bookkeeping', teamSize: '11-50' as const, region: ['uk-ireland' as const], tools: 'Xero, HubSpot; Slack', timeSink: 'Invoices' };
   const OPT = () => lead({ marketingOptIn: true });
 
   it('subject: [Opt-in]/[No offers] + domain + fit; [Test] prefix; no name', () => {
@@ -150,6 +150,8 @@ describe('buildSalesAlert', () => {
   it('chips: business type, team size with people, region; each only if present', () => {
     const html = build({ request: REQ }).html;
     for (const c of ['Bookkeeping', '11-50 people', 'UK and Ireland']) expect(html).toContain(`color:#2f3037">${c}</span>`);
+    const multi = build({ request: { ...REQ, region: ['uk-ireland', 'asia-pacific'] } }).html;
+    for (const c of ['UK and Ireland', 'Asia-Pacific']) expect(multi).toContain(`color:#2f3037">${c}</span>`);
     const partial = build({ request: { url: 'x', businessType: 'Bookkeeping' } }).html;
     expect(partial).toContain('>Bookkeeping</span>');
     expect(partial).not.toMatch(/people<\/span>|UK and Ireland/);

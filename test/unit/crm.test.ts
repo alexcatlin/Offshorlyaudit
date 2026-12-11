@@ -796,13 +796,13 @@ describe('Note summary (Amendment 4)', () => {
       report: report(),
       buyerFit: null,
       ai: aiWithIndustry(),
-      request: { url: 'acme.example', businessType: 'Bookkeeping firm', teamSize: '11-50', region: 'uk-ireland', tools: 'Xero, spreadsheets', timeSink: 'Receipts' },
+      request: { url: 'acme.example', businessType: 'Bookkeeping firm', teamSize: '11-50', region: ['uk-ireland', 'europe'], tools: 'Xero, spreadsheets', timeSink: 'Receipts' },
       costUsd: 0.0421,
     });
     expect(markdown).toContain('**Industry:** Accounting (inferred)');
     expect(markdown).toContain('**Business type:** Bookkeeping firm');
     expect(markdown).toContain('**Team size:** 11-50');
-    expect(markdown).toContain('**Based in:** UK and Ireland');
+    expect(markdown).toContain('**Does business in:** UK and Ireland, Europe');
     expect(markdown).toContain('**Tools:** Xero, spreadsheets');
     expect(markdown).toContain('**What eats the week:** Receipts');
     expect(markdown).toContain('- Faster invoice processing (AI Automation) \\[site\\]');
@@ -815,7 +815,7 @@ describe('Note summary (Amendment 4)', () => {
     expect(markdown).toContain('**Industry:** Legal (given)');
     expect(markdown).not.toContain('AI cost');
     expect(markdown).not.toContain('**Tools:**');
-    expect(markdown).not.toContain('**Based in:**');
+    expect(markdown).not.toContain('**Does business in:**');
   });
 
   it('visitor answers are markdown-escaped and capped', () => {

@@ -1,7 +1,7 @@
 // The CRM Note for one audit (Amendment 3 §4): title and markdown body. Pure.
 import { INDUSTRIES } from '../../shared/industries.js';
 import { CTA } from '../../shared/services.js';
-import { REGIONS, type AdvancedAgentId, type AdvancedAgentResult, type AdvancedBlueprint, type AiOpportunity, type BlueprintNodeKind, type AiResult, type AuditReport, type AuditRequest, type BuyerFitResult, type CheckResult, type FixItem } from '../../shared/types.js';
+import { regionLabels, type AdvancedAgentId, type AdvancedAgentResult, type AdvancedBlueprint, type AiOpportunity, type BlueprintNodeKind, type AiResult, type AuditReport, type AuditRequest, type BuyerFitResult, type CheckResult, type FixItem } from '../../shared/types.js';
 
 export interface CrmLead {
   /** Lowercased as typed (not the canonical gate form). */
@@ -87,7 +87,7 @@ const aboutLines = (ai: AiResult | null, request: AuditRequest | undefined): str
   if (industry) about.push(`**Industry:** ${industry}`);
   if (request?.businessType) about.push(`**Business type:** ${line(request.businessType, 100)}`);
   if (request?.teamSize) about.push(`**Team size:** ${line(request.teamSize, 20)}`);
-  if (request?.region) about.push(`**Based in:** ${line(REGIONS[request.region], 40)}`);
+  if (request?.region) about.push(`**Does business in:** ${line(regionLabels(request.region), 160)}`);
   if (request?.tools) about.push(`**Tools:** ${line(request.tools, 150)}`);
   if (request?.timeSink) about.push(`**What eats the week:** ${line(request.timeSink, 200)}`);
   return about;

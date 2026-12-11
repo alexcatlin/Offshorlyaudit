@@ -1,4 +1,4 @@
-import { REGIONS } from '../../../shared/types.js';
+import { regionLabels } from '../../../shared/types.js';
 import type { BlueprintNode } from '../../../shared/types.js';
 import { createBoundary, dataRule, fence, fencePages } from '../prompt.js';
 import type { Boundary } from '../prompt.js';
@@ -56,7 +56,7 @@ const sections = (input: AdvancedInput, b: Boundary): string[] => {
   if (input.industry) business.push(`Industry: ${one(input.industry)}`);
   business.push(`Customers: ${input.customers}`);
   if (input.teamSize) business.push(`Team size: ${input.teamSize}`);
-  if (input.region) business.push(`Based in (context only): ${REGIONS[input.region]}`);
+  if (input.region) business.push(`Does business in (context only): ${regionLabels(input.region)}`);
   if (input.tools) business.push(`Tools the team uses: ${one(input.tools)}`);
   const idea =
     'other' in input.idea
