@@ -42,7 +42,7 @@ export const HealthSection = ({ report }: { report: AuditReport }) => (
       <div class="oa-health-group" key={g.label}>
         <h4 class="oa-health-group__heading">
           {g.label}
-          <span class="oa-pill oa-pill--warn">{g.score} / 100</span>
+          <span class="oa-pill oa-pill--warn">{g.score === null ? COPY.health.notScored : `${g.score} / 100`}</span>
         </h4>
         <CheckList checks={g.checks} />
       </div>

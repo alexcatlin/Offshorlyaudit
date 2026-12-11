@@ -23,7 +23,11 @@ export const ROBOTS_MAX_BYTES = 512_000;
 export const SITEMAP_MAX_BYTES = 256_000;
 export const PROBE_MAX_BYTES = 16_000;
 
-export const robotsListsSitemap = (robots: string): boolean => /^\s*sitemap\s*:\s*\S+/im.test(robots);
+export const robotsListsSitemap = (robots: string): boolean =>
+  robots.split('\n').some((l) => {
+    const colon = l.indexOf(':');
+    return colon > 0 && l.slice(0, colon).trim().toLowerCase() === 'sitemap' && l.slice(colon + 1).trim() !== '';
+  });
 
 const looksHtml = (body: string, contentType: string | undefined): boolean =>
   /html/i.test(contentType ?? '') || /^\s*(<!doctype html|<html)/i.test(body);
