@@ -1,3 +1,4 @@
+// Buyer fit step 1 (BUILD_GUIDE §5.4): evaluation criteria and, if blank, the business type, from the homepage text.
 import type { CriterionWeight, EvaluationCriterion } from '../../../shared/types.js';
 import type { FetchedPage } from '../../site/types.js';
 import type { CallJson, JsonSchema, UsageSink } from '../client.js';
