@@ -34,7 +34,6 @@ import type {
   CheckResult,
   CmsInfo,
   Features,
-  Persona,
   SharedReport,
 } from '../../shared/types.js';
 import { INDUSTRIES } from '../../shared/industries.js';
@@ -140,22 +139,7 @@ const wordpressCms = (): CmsInfo => ({
   },
 });
 
-const persona = (req: AuditRequest): { persona: Persona; inferred: boolean } => {
-  const p = req.persona ?? {};
-  const inferred = !p.role || !p.size || !p.sector || !p.trigger;
-  return {
-    persona: {
-      role: p.role || '[Sample] Operations Director at a logistics firm',
-      size: p.size || '[Sample] 50–200 person logistics firm',
-      sector: p.sector || '[Sample] Freight and logistics',
-      trigger: p.trigger || '[Sample] Wants to cut manual admin across depots and the office without hiring more back-office staff',
-    },
-    inferred,
-  };
-};
-
 const buyerFit = (req: AuditRequest, domain: string): BuyerFit => {
-  const { persona: buyer, inferred } = persona(req);
   const page = `https://${domain}/`;
   const services = `https://${domain}/services/`;
   const criteria: BuyerFit['criteria'] = [
@@ -204,12 +188,10 @@ const buyerFit = (req: AuditRequest, domain: string): BuyerFit => {
   return {
     businessType: req.businessType || '[Sample] Software development agency',
     businessTypeInferred: !req.businessType,
-    persona: buyer,
-    personaInferred: inferred,
     score: 58,
     verdict: {
       summary: '[Sample] A capable-sounding agency that asks the customer to trust claims it never backs up.',
-      brutalTruth: '[Sample] Without one named client result, an operations director will shortlist a competitor who shows theirs.',
+      brutalTruth: '[Sample] Without one named client result, a customer will shortlist a competitor who shows theirs.',
     },
     strengths: [
       '[Sample] A clear first step: the two-week discovery sprint is explained in plain terms.',
@@ -643,7 +625,7 @@ export const createMockTransport = (search: string): Transport => {
       const shareId = randomId();
       const now = Date.now();
       const { auditId: _id, ...report } = audit.report;
-      const { url: _url, persona: _p, ...answers } = audit.req;
+      const { url: _url, ...answers } = audit.req;
       const snap: SharedReport = {
         v: 1,
         shareId,

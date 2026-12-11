@@ -2,7 +2,7 @@
 // same parsers and validators as live output. Callers set `fixture: true` on the report so
 // the UI shows "Sample AI output for development, not an analysis of this site".
 import { INDUSTRIES, OTHER_INDUSTRY, patternsFor } from '../../shared/industries.js';
-import type { BuyerFit, Persona } from '../../shared/types.js';
+import type { BuyerFit } from '../../shared/types.js';
 import type { FetchedPage } from '../site/types.js';
 import { postprocessBuyerFit } from './buyerFit/postprocess.js';
 import { parseStep1 } from './buyerFit/step1.js';
@@ -27,7 +27,6 @@ export const sampleSentences = (pages: readonly FetchedPage[], limit = 6): strin
 export interface FixtureBuyerFitInput {
   pages: readonly FetchedPage[];
   businessType?: string;
-  persona?: Partial<Persona>;
 }
 
 export const fixtureBuyerFit = (input: FixtureBuyerFitInput): { buyerFit: BuyerFit; fixture: true } => {
@@ -37,16 +36,9 @@ export const fixtureBuyerFit = (input: FixtureBuyerFitInput): { buyerFit: BuyerF
     return s ? [{ quote: s, effect, note }] : [];
   };
 
-  // Step 1 as the model would answer it; resolved with the real buyer rules.
   const step1Raw = {
     businessType: '[Sample] Business',
     businessContext: '[Sample] A business evaluated by a prospective client from its public pages.',
-    buyer: {
-      role: '[Sample] Operations lead',
-      size: '[Sample] Growing company',
-      sector: '[Sample] Mixed sectors',
-      trigger: '[Sample] Wants a dependable new supplier',
-    },
     criteria: [
       { name: 'Clarity of Offer', description: 'States plainly what is offered and to whom.', redFlags: ['Vague service list', 'Jargon'], weight: 'high' },
       { name: 'Proof of Results', description: 'Shows named clients, case studies or outcomes.', redFlags: ['No case studies', 'Anonymous testimonials'], weight: 'high' },

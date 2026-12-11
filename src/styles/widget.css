@@ -782,80 +782,6 @@ p + .oa-skeleton {
   font-size: 14px;
 }
 
-.oa-persona {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 8px;
-  padding: 12px 14px;
-  background: var(--oa-white);
-  border: 1px solid var(--oa-card-border);
-  border-radius: 12px;
-}
-
-.oa-persona__avatar {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--oa-gradient);
-  color: var(--oa-white);
-}
-
-.oa-persona__text {
-  min-width: 0;
-}
-
-.oa-persona__who {
-  font-family: var(--oa-font-heading);
-  font-weight: 600;
-  font-size: 15px;
-  line-height: 1.35;
-  color: var(--oa-dark);
-}
-
-.oa-persona__why {
-  font-size: 14px;
-  line-height: 1.35;
-  color: var(--oa-muted-strong);
-}
-
-.oa-persona__pill {
-  margin-left: auto;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: #f1f1f5;
-  color: var(--oa-muted-strong);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-@media (max-width: 519px) {
-  .oa-persona {
-    flex-wrap: wrap;
-  }
-
-  .oa-persona__text {
-    flex: 1 1 calc(100% - 48px);
-  }
-
-  .oa-persona__pill {
-    margin-left: 48px;
-    white-space: normal;
-  }
-
-  .oa-persona__why {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-  }
-}
-
 .oa-context__note {
   color: var(--oa-muted-strong);
   font-size: 14px;
@@ -3997,9 +3923,6 @@ html.oa-embedded .oa-sheet__body {
 }
 
 @media (min-width: 600px) {
-  .oa-pick-tiles--three {
-    grid-template-columns: repeat(3, 1fr);
-  }
   .oa-quiz__bar {
     flex-direction: row;
     align-items: center;

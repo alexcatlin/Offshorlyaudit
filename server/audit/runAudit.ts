@@ -20,7 +20,6 @@ import type {
   CheckResult,
   CmsInfo,
   MeasuredPart,
-  Persona,
   TeamSize,
 } from '../../shared/types.js';
 import { isRegion } from '../../shared/types.js';
@@ -110,10 +109,6 @@ export interface AuditRun {
 export const LIMITS = {
   url: 500,
   businessType: 100,
-  role: 200,
-  size: 200,
-  sector: 200,
-  trigger: 300,
   timeSink: 200,
   tools: 150,
 } as const;
@@ -157,18 +152,6 @@ export const validateAuditRequest = (body: unknown): Validated => {
   if (b.industry !== undefined && b.industry !== null && b.industry !== '') {
     if (!isIndustryId(b.industry)) return { ok: false, error: 'industry is not a valid option.' };
     out.industry = b.industry;
-  }
-
-  if (b.persona !== undefined && b.persona !== null) {
-    if (typeof b.persona !== 'object' || Array.isArray(b.persona)) return { ok: false, error: 'persona must be an object.' };
-    const p = b.persona as Record<string, unknown>;
-    const persona: Partial<Persona> = {};
-    for (const key of ['role', 'size', 'sector', 'trigger'] as const) {
-      const r = optFreeText(p[key], LIMITS[key], `persona.${key}`);
-      if (!r.ok) return r;
-      if (r.value) persona[key] = r.value;
-    }
-    if (Object.keys(persona).length) out.persona = persona;
   }
 
   if (b.teamSize !== undefined && b.teamSize !== null && b.teamSize !== '') {
@@ -297,7 +280,6 @@ export const runAudit = async (request: AuditRequest, deps: AuditDeps): Promise<
           {
             pages,
             ...(request.businessType ? { businessType: request.businessType } : {}),
-            ...(request.persona ? { persona: request.persona } : {}),
             ...(request.industry ? { industry: request.industry } : {}),
           },
           logMeta,

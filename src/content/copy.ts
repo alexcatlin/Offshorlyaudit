@@ -103,14 +103,6 @@ export const TOOL_OPTIONS: readonly string[] = [
   'Microsoft 365',
 ];
 
-export const BUYER_ROLES: readonly { label: string; icon: string }[] = [
-  { label: 'Software founder', icon: '🚀' },
-  { label: 'Finance director', icon: '💼' },
-  { label: 'Operations manager', icon: '⚙️' },
-  { label: 'Small business owner', icon: '🏪' },
-  { label: 'Marketing lead', icon: '📣' },
-];
-
 export const EFFICIENCY_LABELS: Record<Efficiency, string> = {
   'time-per-task': 'Less time per task',
   turnaround: 'Faster turnaround',
@@ -365,7 +357,7 @@ export const COPY = {
         eyebrow: 'Customer fit',
         title: 'Does your site speak to them?',
         score: 62,
-        quote: '“We help businesses grow” — too vague for a finance director',
+        quote: '“We help businesses grow” — says nothing a customer can check',
       },
       fix: {
         eyebrow: 'Fix first',
@@ -388,11 +380,7 @@ export const COPY = {
       { question: 'How big is your team?', help: 'Helps us size the ideas to how your team works.' },
       { question: 'Where are you based?', help: 'So the ideas fit how businesses work where you are.' },
       { question: 'Which tools does your team use day to day?', help: 'Pick any that apply, or add your own.' },
-      { question: 'Who is the customer you want to win?', help: "We'll show you what they see on your site." },
     ],
-    otherRole: 'Someone else',
-    describeLabel: 'Describe them',
-    describePlaceholder: 'For example: heads of HR at 200-person firms',
     otherBusiness: 'Other',
     describeBusinessLabel: 'Describe your business',
     describeBusinessPlaceholder: 'For example: dental practice',
@@ -426,8 +414,6 @@ export const COPY = {
   },
 
   context: {
-    eyesOf: 'Assessed through the eyes of:',
-    inferredBuyer: 'Some details guessed from your site',
     buyerFitUnavailable:
       "We couldn't assess customer fit this time, so the measured checks below stand alone.",
     buyerFitThin:
@@ -439,7 +425,7 @@ export const COPY = {
     outOf: 'out of 100',
     oneSentence: 'In one sentence',
     brutalTruth: 'The brutal truth',
-    pending: 'Reading your pages to score how well your site speaks to the customer you want.',
+    pending: 'Reading your pages to score how well your site speaks to your likely customers.',
   },
 
   tiles: {

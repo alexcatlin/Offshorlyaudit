@@ -234,7 +234,6 @@ describe('buildSnapshot', () => {
       region: 'europe',
       industry: 'legal',
       businessType: 'Law firm',
-      persona: { role: 'Founder' },
     },
     ...over,
   });

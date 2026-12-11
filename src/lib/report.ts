@@ -14,7 +14,6 @@ import type {
   FixSection,
   Lvl,
   Owner,
-  Persona,
   ScoredCriterion,
 } from '../../shared/types.js';
 import { CHECK_TEXT } from '../content/checkText.js';
@@ -97,28 +96,6 @@ export const sectionSummary = (checks: readonly CheckResult[]): SectionSummary =
   const improve = toAddress.length - fix;
   const first = toAddress.find((c) => CHECKS[c.id].rankable);
   return { fix, improve, startWith: first ? CHECK_TEXT[first.id].label : null };
-};
-
-const STOPWORDS = new Set(['or', 'and', 'of', 'the', 'a', 'an', 'in', 'for', 'to', 'with']);
-
-const bigrams = (s: string): string[] => {
-  const w = s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  return w.flatMap((a, i) => {
-    const b = w[i + 1];
-    return b === undefined || STOPWORDS.has(a) || STOPWORDS.has(b) ? [] : [`${a} ${b}`];
-  });
-};
-
-export const personaLine = (p: Persona): string => {
-  const seen = new Set<string>();
-  const kept: string[] = [];
-  for (const part of [p.role, p.size, p.sector].filter(Boolean)) {
-    const b = bigrams(part);
-    if (b.some((x) => seen.has(x))) continue;
-    b.forEach((x) => seen.add(x));
-    kept.push(part);
-  }
-  return kept.join(' · ');
 };
 
 export interface FixRow {

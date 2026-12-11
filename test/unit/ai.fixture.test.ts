@@ -91,17 +91,10 @@ describe('fixture buyer fit', () => {
     expect(buyerFit.verdict.summary.startsWith('[Sample]')).toBe(true);
   });
 
-  it('blank persona is inferred and flagged; given fields kept', () => {
+  it('blank business type is inferred and flagged; a given one is kept', () => {
     const blank = fixtureBuyerFit({ pages: PAGES }).buyerFit;
-    expect(blank.personaInferred).toBe(true);
     expect(blank.businessTypeInferred).toBe(true);
-    const given = fixtureBuyerFit({
-      pages: PAGES,
-      businessType: 'Letting agent',
-      persona: { role: 'Landlord', size: 'Small', sector: 'Property', trigger: 'Slow agent' },
-    }).buyerFit;
-    expect(given.persona).toEqual({ role: 'Landlord', size: 'Small', sector: 'Property', trigger: 'Slow agent' });
-    expect(given.personaInferred).toBe(false);
+    const given = fixtureBuyerFit({ pages: PAGES, businessType: 'Letting agent' }).buyerFit;
     expect(given.businessType).toBe('Letting agent');
   });
 
@@ -114,8 +107,6 @@ describe('fixture buyer fit', () => {
           businessType: buyerFit.businessType,
           businessTypeInferred: buyerFit.businessTypeInferred,
           businessContext: '',
-          persona: buyerFit.persona,
-          personaInferred: buyerFit.personaInferred,
           criteria: buyerFit.criteria.map((c) => ({ name: c.name, description: '', redFlags: [], weight: c.weight })),
         },
         pages: PAGES,
