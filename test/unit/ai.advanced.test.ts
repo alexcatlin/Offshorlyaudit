@@ -333,6 +333,12 @@ describe('agent prompts', () => {
     expect(user).toContain('- WooCommerce');
     expect(user).toContain('Their pages say: "We quote every job by hand"');
   });
+
+  it('gives the region as context only, and only when answered', () => {
+    const { user } = buildQuestionsPrompt({ ...input, region: ['latin-america', 'europe'] }, b);
+    expect(user).toContain('Does business in (context only): Latin America, Europe');
+    expect(buildQuestionsPrompt(input, b).user).not.toContain('Does business in');
+  });
 });
 
 describe('liveAdvanced agents', () => {

@@ -149,6 +149,65 @@ const normalizeRegion = (value: unknown): Region[] | null => {
   return (Object.keys(REGIONS) as Region[]).filter((r) => picked.includes(r));
 };
 
+const absent = (v: unknown): boolean => v === undefined || v === null || v === '';
+
+type FieldParser = (b: Record<string, unknown>, out: AuditRequest) => string | undefined;
+
+const freeTextParser =
+  (key: 'businessType' | 'timeSink' | 'tools'): FieldParser =>
+  (b, out) => {
+    const r = optFreeText(b[key], LIMITS[key], key);
+    if (!r.ok) return r.error;
+    if (r.value) out[key] = r.value;
+    return undefined;
+  };
+
+const parseIndustry: FieldParser = (b, out) => {
+  if (absent(b.industry)) return undefined;
+  if (!isIndustryId(b.industry)) return 'industry is not a valid option.';
+  out.industry = b.industry;
+  return undefined;
+};
+
+const parsePersona: FieldParser = (b, out) => {
+  if (b.persona === undefined || b.persona === null) return undefined;
+  if (typeof b.persona !== 'object' || Array.isArray(b.persona)) return 'persona must be an object.';
+  const p = b.persona as Record<string, unknown>;
+  const persona: Partial<Persona> = {};
+  for (const key of ['role', 'size', 'sector', 'trigger'] as const) {
+    const r = optFreeText(p[key], LIMITS[key], `persona.${key}`);
+    if (!r.ok) return r.error;
+    if (r.value) persona[key] = r.value;
+  }
+  if (Object.keys(persona).length) out.persona = persona;
+  return undefined;
+};
+
+const parseTeamSize: FieldParser = (b, out) => {
+  if (absent(b.teamSize)) return undefined;
+  if (!TEAM_SIZES.has(b.teamSize as TeamSize)) return 'teamSize is not a valid option.';
+  out.teamSize = b.teamSize as TeamSize;
+  return undefined;
+};
+
+const parseRegion: FieldParser = (b, out) => {
+  if (absent(b.region)) return undefined;
+  const regions = normalizeRegion(b.region);
+  if (!regions) return 'region is not a valid option.';
+  if (regions.length) out.region = regions;
+  return undefined;
+};
+
+const FIELD_PARSERS: ReadonlyArray<FieldParser> = [
+  freeTextParser('businessType'),
+  parseIndustry,
+  parsePersona,
+  parseTeamSize,
+  parseRegion,
+  freeTextParser('timeSink'),
+  freeTextParser('tools'),
+];
+
 /** Validates and normalises a POST /api/audit body. Unknown fields are ignored. */
 export const validateAuditRequest = (body: unknown): Validated => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, error: 'Expected a JSON object.' };
@@ -157,44 +216,11 @@ export const validateAuditRequest = (body: unknown): Validated => {
   if (!url.ok) return url;
   if (!url.value) return { ok: false, error: 'url is required.' };
   const out: AuditRequest = { url: url.value };
-
-  const bt = optFreeText(b.businessType, LIMITS.businessType, 'businessType');
-  if (!bt.ok) return bt;
-  if (bt.value) out.businessType = bt.value;
-
-  if (b.industry !== undefined && b.industry !== null && b.industry !== '') {
-    if (!isIndustryId(b.industry)) return { ok: false, error: 'industry is not a valid option.' };
-    out.industry = b.industry;
+  for (const parse of FIELD_PARSERS) {
+    const error = parse(b, out);
+    if (error) return { ok: false, error };
   }
-
-  if (b.persona !== undefined && b.persona !== null) {
-    if (typeof b.persona !== 'object' || Array.isArray(b.persona)) return { ok: false, error: 'persona must be an object.' };
-    const p = b.persona as Record<string, unknown>;
-    const persona: Partial<Persona> = {};
-    for (const key of ['role', 'size', 'sector', 'trigger'] as const) {
-      const r = optFreeText(p[key], LIMITS[key], `persona.${key}`);
-      if (!r.ok) return r;
-      if (r.value) persona[key] = r.value;
-    }
-    if (Object.keys(persona).length) out.persona = persona;
-  }
-
-  if (b.teamSize !== undefined && b.teamSize !== null && b.teamSize !== '') {
-    if (!TEAM_SIZES.has(b.teamSize as TeamSize)) return { ok: false, error: 'teamSize is not a valid option.' };
-    out.teamSize = b.teamSize as TeamSize;
-  }
-  if (b.region !== undefined && b.region !== null && b.region !== '') {
-    const regions = normalizeRegion(b.region);
-    if (!regions) return { ok: false, error: 'region is not a valid option.' };
-    if (regions.length) out.region = regions;
-  }
-  const ts = optFreeText(b.timeSink, LIMITS.timeSink, 'timeSink');
-  if (!ts.ok) return ts;
-  if (ts.value) out.timeSink = ts.value;
-  const tools = optFreeText(b.tools, LIMITS.tools, 'tools');
-  if (!tools.ok) return tools;
-  if (tools.value) out.tools = tools.value;
-  return out.url ? { ok: true, value: out } : { ok: false, error: 'url is required.' };
+  return { ok: true, value: out };
 };
 
 // ---------- Helpers ----------
