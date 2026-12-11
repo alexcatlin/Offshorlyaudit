@@ -79,8 +79,6 @@ export const deferred = <T>(): Deferred<T> => {
 export const sampleBuyerFit = (actions: BuyerFit['actions'] = []): BuyerFit => ({
   businessType: 'Bookkeeping firm',
   businessTypeInferred: true,
-  persona: { role: 'Owner', size: '10-person firm', sector: 'Hospitality', trigger: 'Accounts are a mess' },
-  personaInferred: true,
   score: 62,
   verdict: { summary: 'Clear offer, light on proof.', brutalTruth: 'No named clients.' },
   strengths: ['Says what it does'],

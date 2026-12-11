@@ -11,7 +11,6 @@ import {
   markUnavailable,
   mergeAi,
   mergeBuyerFit,
-  personaLine,
   resolveFixFirst,
   sectionSummary,
   sortCriteria,
@@ -83,16 +82,9 @@ describe('normaliseUrlInput / buildRequest', () => {
   });
   it('leaves blank optional fields out instead of defaulting them', () => {
     expect(buildRequest(EMPTY_FORM, 'https://a.com/')).toEqual({ url: 'https://a.com/', email: '' });
-    const req = buildRequest(
-      { ...EMPTY_FORM, role: 'Founder', sector: '  ', teamSize: '11-50' },
-      'https://a.com/',
-    );
-    expect(req).toEqual({
-      url: 'https://a.com/',
-      email: '',
-      persona: { role: 'Founder' },
-      teamSize: '11-50',
-    });
+    const req = buildRequest({ ...EMPTY_FORM, teamSize: '11-50' }, 'https://a.com/');
+    expect(req).toEqual({ url: 'https://a.com/', email: '', teamSize: '11-50' });
+    expect(req).not.toHaveProperty('persona');
   });
   it('sends a trimmed email, name only when non-blank and opt-in only when ticked', () => {
     const base = { ...EMPTY_FORM, email: '  Sam@Example.co.uk ' };
@@ -148,8 +140,6 @@ const baseReport = (): AuditReport => ({
 const bf: BuyerFit = {
   businessType: 'Agency',
   businessTypeInferred: true,
-  persona: { role: 'Founder', size: 'Small', sector: 'SaaS', trigger: 'Growth' },
-  personaInferred: true,
   score: 60,
   verdict: { summary: 's', brutalTruth: 'b' },
   strengths: [],
@@ -235,12 +225,6 @@ describe('check ordering and summaries', () => {
     const label = sectionSummary([c('spd-google-score', 'warn'), c('spd-lcp', 'warn'), c('spd-tbt', 'fail')]).startWith;
     expect(label).toBe(CHECK_TEXT['spd-tbt'].label);
     expect(sectionSummary([c('spd-google-score', 'warn')]).startWith).toBeNull();
-  });
-  it('joins persona parts without repeating word pairs', () => {
-    expect(personaLine({ role: 'Owner-manager or sole trader', size: 'Sole trader or small limited company', sector: 'Small UK businesses', trigger: '' })).toBe(
-      'Owner-manager or sole trader · Small UK businesses',
-    );
-    expect(personaLine({ role: 'Owner', size: '10-person firm', sector: 'Hospitality', trigger: '' })).toBe('Owner · 10-person firm · Hospitality');
   });
   it('sorts criteria critical first and finds the weakest', () => {
     expect(sortCriteria(bf.criteria).map((c) => c.name)).toEqual(['High B', 'High A', 'Med', 'Low']);

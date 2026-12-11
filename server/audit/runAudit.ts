@@ -22,7 +22,6 @@ import {
   type CheckResult,
   type CmsInfo,
   type MeasuredPart,
-  type Persona,
   type Region,
   type TeamSize,
 } from '../../shared/types.js';
@@ -112,10 +111,6 @@ export interface AuditRun {
 export const LIMITS = {
   url: 500,
   businessType: 100,
-  role: 200,
-  size: 200,
-  sector: 200,
-  trigger: 300,
   timeSink: 200,
   tools: 150,
 } as const;
@@ -169,20 +164,6 @@ const parseIndustry: FieldParser = (b, out) => {
   return undefined;
 };
 
-const parsePersona: FieldParser = (b, out) => {
-  if (b.persona === undefined || b.persona === null) return undefined;
-  if (typeof b.persona !== 'object' || Array.isArray(b.persona)) return 'persona must be an object.';
-  const p = b.persona as Record<string, unknown>;
-  const persona: Partial<Persona> = {};
-  for (const key of ['role', 'size', 'sector', 'trigger'] as const) {
-    const r = optFreeText(p[key], LIMITS[key], `persona.${key}`);
-    if (!r.ok) return r.error;
-    if (r.value) persona[key] = r.value;
-  }
-  if (Object.keys(persona).length) out.persona = persona;
-  return undefined;
-};
-
 const parseTeamSize: FieldParser = (b, out) => {
   if (absent(b.teamSize)) return undefined;
   if (!TEAM_SIZES.has(b.teamSize as TeamSize)) return 'teamSize is not a valid option.';
@@ -201,7 +182,6 @@ const parseRegion: FieldParser = (b, out) => {
 const FIELD_PARSERS: ReadonlyArray<FieldParser> = [
   freeTextParser('businessType'),
   parseIndustry,
-  parsePersona,
   parseTeamSize,
   parseRegion,
   freeTextParser('timeSink'),
@@ -332,7 +312,6 @@ export const runAudit = async (request: AuditRequest, deps: AuditDeps): Promise<
           {
             pages,
             ...(request.businessType ? { businessType: request.businessType } : {}),
-            ...(request.persona ? { persona: request.persona } : {}),
             ...(request.industry ? { industry: request.industry } : {}),
           },
           logMeta,

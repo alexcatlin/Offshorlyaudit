@@ -9,7 +9,7 @@
 // On a hit: a strength, action or mismatch item is dropped; a criterion's reasoning is blanked;
 // an evidence note is dropped (the quote stays); a verdict field gets a static fallback.
 import { buyerFitScore } from '../../../shared/reportLogic.js';
-import type { ActionItem, BuyerFit, CriterionWeight, Lvl, Owner, Persona, ScoredCriterion } from '../../../shared/types.js';
+import type { ActionItem, BuyerFit, CriterionWeight, Lvl, Owner, ScoredCriterion } from '../../../shared/types.js';
 import type { FetchedPage } from '../../site/types.js';
 import { verifyQuotes } from '../quotes.js';
 import { asArray, cleanText, cleanUncapped, coerceEnum, hasBannedWords, isRecord, proseAllowed } from '../text.js';
@@ -98,14 +98,13 @@ export interface PostprocessContext {
   step1: Step1Result;
   pages: readonly FetchedPage[];
   /** What the visitor typed; figures in it may be repeated. */
-  given?: { businessType?: string; persona?: Partial<Persona> };
+  given?: { businessType?: string };
 }
 
 /** Where a figure may come from: every page we read, plus the visitor's own words. */
 export const figureSources = (pages: readonly FetchedPage[], given: PostprocessContext['given']): string[] => [
   ...pages.flatMap((p) => [p.title, p.description, p.text]),
   given?.businessType ?? '',
-  ...Object.values(given?.persona ?? {}).map((v) => v ?? ''),
 ].filter(Boolean);
 
 export const postprocessBuyerFit = (data: Record<string, unknown>, { step1, pages, given }: PostprocessContext): BuyerFit => {
@@ -115,8 +114,6 @@ export const postprocessBuyerFit = (data: Record<string, unknown>, { step1, page
   return {
     businessType: step1.businessType,
     businessTypeInferred: step1.businessTypeInferred,
-    persona: { ...step1.persona },
-    personaInferred: step1.personaInferred,
     score: buyerFitScore(criteria),
     verdict: {
       summary: prose(verdict.summary, { words: 45, chars: 300 }, allowed) || VERDICT_SUMMARY_FALLBACK,

@@ -114,20 +114,19 @@ export interface Step2Input {
 export const buildStep2Prompt = ({ pages, framework }: Step2Input, boundary: Boundary): { system: string; user: string } => {
   const s = (v: string) => sanitiseData(v, boundary);
   const bt = s(framework.businessType);
-  const p = framework.persona;
   const url = pages[0]?.url ?? '';
 
   const system = [
     'ACT AS: A senior consultant and "Secret Shopper" with 20 years of experience evaluating businesses from the customer\'s perspective.',
-    "MISSION: Analyse a website through the eyes of the potential high-value client described in TARGET PERSONA. Be brutally honest. Ignore marketing fluff. Identify why a client would hire, or more importantly pass on, this business.",
+    "MISSION: Analyse a website through the eyes of a likely high-value customer of this business: the kind of customer its pages most evidently set out to win. Be brutally honest. Ignore marketing fluff. Identify why a client would hire, or more importantly pass on, this business.",
     [
       'CONSTRAINTS:',
       '- Use UK English spelling.',
       '- Avoid hype, "synergy", or generic AI praise.',
       '- Be direct. If the copy is vague, call it out.',
       '- Prioritise clarity and momentum over exhaustive detail.',
-      '- ADOPT THE PERSONA: frame the critique around what the customer in TARGET PERSONA, with their buying trigger, would actually value.',
-      '- Call the person in TARGET PERSONA "the customer" or "this customer" in everything you write, never "the buyer".',
+      '- Frame the critique around what that customer would actually value.',
+      '- Call them "the customer" or "this customer" in everything you write, never "the buyer". Never give the customer a job title, company size or sector.',
       '- Score what these pages actually show this customer, not the firm\'s reputation or what you know about it from elsewhere.',
       '- Write the strengths and actions for the owner of this website, not for the customer.',
       '- Never output URLs or HTML.',
@@ -158,25 +157,16 @@ export const buildStep2Prompt = ({ pages, framework }: Step2Input, boundary: Bou
     )
     .join('\n');
 
-  // Step 1's framework is model output partly inferred from the site, and the persona may be
-  // visitor-typed: all of it goes inside a fence, with the instructions outside.
   const framing = [
     `CONTEXT: ${s(framework.businessContext) || '(none)'}`,
     `BUSINESS TYPE: ${bt}`,
-    [
-      'TARGET PERSONA (the "Judge"):',
-      `- Role: ${s(p.role)}`,
-      `- Business Size: ${s(p.size)}`,
-      `- Sector: ${s(p.sector)}`,
-      `- Buying Trigger: ${s(p.trigger)}`,
-    ].join('\n'),
     `EVALUATION CRITERIA:\n${criteria}`,
   ].join('\n\n');
 
   const user = [
     `TARGET URL: ${url}`,
-    `FRAMEWORK (business type, target persona and evaluation criteria prepared earlier):\n${fence(boundary, framing)}`,
-    `Score each of the EVALUATION CRITERIA in the framework out of 10; return exactly ${framework.criteria.length}, in the order listed. Judge the site through the eyes of the TARGET PERSONA.`,
+    `FRAMEWORK (business type and evaluation criteria prepared earlier):\n${fence(boundary, framing)}`,
+    `Score each of the EVALUATION CRITERIA in the framework out of 10; return exactly ${framework.criteria.length}, in the order listed. Judge the site through the eyes of that customer.`,
     [
       'THE WEBSITE CONTENT',
       `Below is the actual text of ${pages.length} page(s) read from the website just now. Base the entire audit on this content and nothing else.`,

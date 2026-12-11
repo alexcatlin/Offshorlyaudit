@@ -126,26 +126,12 @@ export type Region = keyof typeof REGIONS;
 export const isRegion = (v: unknown): v is Region => typeof v === 'string' && Object.hasOwn(REGIONS, v);
 export const regionLabels = (r: readonly Region[]) => r.map((x) => REGIONS[x]).join(', ');
 
-/** The buyer the site is judged against (guide §4). */
-export interface Persona {
-  /** e.g. "Founder" */
-  role: string;
-  /** e.g. "25-person digital agency" */
-  size: string;
-  /** e.g. "B2B SaaS" */
-  sector: string;
-  /** Why they are looking now. */
-  trigger: string;
-}
-
 export interface AuditRequest {
   url: string;
   /** The visitor's own business, ≤100; blank → inferred by the AI. Used by buyer fit and opportunities. */
   businessType?: string;
   /** The visitor's industry from the playbook; blank / "not sure" → inferred by the AI. */
   industry?: IndustryId;
-  /** The BUYER the site is judged against. role/size/sector ≤200, trigger ≤300; blank fields → inferred. */
-  persona?: Partial<Persona>;
   teamSize?: TeamSize;
   /** Context only: never a basis, never a claim about local markets. */
   region?: Region[];
@@ -323,8 +309,6 @@ export interface ActionItem {
 export interface BuyerFit {
   businessType: string;
   businessTypeInferred: boolean;
-  persona: Persona;
-  personaInferred: boolean;
   /** 0–100, server-computed (critical ×3, important ×2, supporting ×1). */
   score: number | null;
   verdict: { summary: string; brutalTruth: string };
