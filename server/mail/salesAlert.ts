@@ -59,7 +59,7 @@ const chipsOf = (request: AuditRequest | undefined): string[] =>
   [
     request?.businessType ? oneLine(request.businessType, 100) : '',
     request?.teamSize ? `${oneLine(request.teamSize, 20)} people` : '',
-    request?.region ? REGIONS[request.region] : '',
+    ...(request?.region ?? []).map((r) => REGIONS[r]),
   ].filter(Boolean);
 
 const industryOf = (ai: AiResult | null, request: AuditRequest | undefined): AlertCtx['industry'] => {

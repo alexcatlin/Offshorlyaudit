@@ -231,7 +231,7 @@ describe('buildSnapshot', () => {
       timeSink: 'chasing invoices',
       tools: 'Xero',
       teamSize: '11-50',
-      region: 'europe',
+      region: ['europe'],
       industry: 'legal',
       businessType: 'Law firm',
       persona: { role: 'Founder' },

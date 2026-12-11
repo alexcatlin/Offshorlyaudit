@@ -12,8 +12,8 @@ export interface FormValues {
   sector: string;
   trigger: string;
   teamSize: TeamSize | '';
-  /** '' = "Not sure / prefer not to say". */
-  region: Region | '';
+  /** [] = "Not sure / prefer not to say". */
+  region: Region[];
   tools: string;
   email: string;
   name: string;
@@ -29,7 +29,7 @@ export const EMPTY_FORM: FormValues = {
   sector: '',
   trigger: '',
   teamSize: '',
-  region: '',
+  region: [],
   tools: '',
   email: '',
   name: '',
@@ -117,7 +117,8 @@ export const buildRequest = (values: FormValues, url: string): AuditStartBody =>
   if (Object.keys(persona).length) req.persona = persona;
 
   if (values.teamSize && TEAM_SIZES.has(values.teamSize)) req.teamSize = values.teamSize;
-  if (isRegion(values.region)) req.region = values.region;
+  const region = values.region.filter(isRegion);
+  if (region.length) req.region = region;
   const tools = clip(values.tools, LIMITS.tools);
   if (tools) req.tools = tools;
   return req;

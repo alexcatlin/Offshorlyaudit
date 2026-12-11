@@ -30,8 +30,8 @@ describe('quiz fields in buildRequest', () => {
   const build = (over: Partial<typeof EMPTY_FORM>) => buildRequest({ ...EMPTY_FORM, ...over }, 'https://a.com/');
 
   it('sends region and leaves businessType out when blank', () => {
-    const req = build({ region: 'europe' });
-    expect(req.region).toBe('europe');
+    const req = build({ region: ['europe', 'asia-pacific'] });
+    expect(req.region).toEqual(['europe', 'asia-pacific']);
     expect(req).not.toHaveProperty('businessType');
   });
 
@@ -77,8 +77,9 @@ describe('quiz pickers', () => {
   });
 
   it('region: one chip per region under its own step question', () => {
-    const html = render(RegionPicker, { region: 'europe' });
-    expect(html.match(/type="radio"/g)).toHaveLength(REGION_OPTIONS.length);
+    const html = render(RegionPicker, { region: ['europe', 'asia-pacific'] });
+    expect(html.match(/type="checkbox"/g)).toHaveLength(REGION_OPTIONS.length);
+    expect(html.match(/checked/g)).toHaveLength(2);
     expect(html).toContain(COPY.quiz.steps[2].question);
   });
 });
@@ -98,6 +99,8 @@ describe('quiz start and step label', () => {
   it('stepLabel: Skip when unanswered, Next when answered, last label on the final step', () => {
     expect(stepLabel(2, EMPTY_FORM)).toBe(COPY.quiz.skipStep);
     expect(stepLabel(2, { ...EMPTY_FORM, teamSize: '11-50' })).toBe(COPY.quiz.next);
+    expect(stepLabel(3, { ...EMPTY_FORM, region: [] })).toBe(COPY.quiz.skipStep);
+    expect(stepLabel(3, { ...EMPTY_FORM, region: ['europe'] })).toBe(COPY.quiz.next);
     expect(stepLabel(COPY.quiz.steps.length, EMPTY_FORM)).toBe(COPY.quiz.last);
   });
 });

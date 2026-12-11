@@ -386,7 +386,7 @@ export const COPY = {
     steps: [
       { question: 'What does your business do?', help: 'So we match AI ideas that work in businesses like yours.' },
       { question: 'How big is your team?', help: 'Helps us size the ideas to how your team works.' },
-      { question: 'Where are you based?', help: 'So the ideas fit how businesses work where you are.' },
+      { question: 'Where do you do business?', help: 'Pick any that apply. So the ideas fit how business works there.' },
       { question: 'Which tools does your team use day to day?', help: 'Pick any that apply, or add your own.' },
       { question: 'Who is the customer you want to win?', help: "We'll show you what they see on your site." },
     ],

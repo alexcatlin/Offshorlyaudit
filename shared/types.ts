@@ -110,7 +110,7 @@ export interface Proof {
 
 export type TeamSize = '1-10' | '11-50' | '51-200' | '200+';
 
-/** "Where are you based?": a broad region, AI context only. Labels here so the prompt and CRM note can use them. */
+/** "Where do you do business?": broad regions, AI context only. Labels here so the prompt and CRM note can use them. */
 export const REGIONS = {
   'uk-ireland': 'UK and Ireland',
   europe: 'Europe',
@@ -122,6 +122,7 @@ export const REGIONS = {
 } as const;
 export type Region = keyof typeof REGIONS;
 export const isRegion = (v: unknown): v is Region => typeof v === 'string' && Object.hasOwn(REGIONS, v);
+export const regionLabels = (r: readonly Region[]) => r.map((x) => REGIONS[x]).join(', ');
 
 /** The buyer the site is judged against (guide §4). */
 export interface Persona {
@@ -145,7 +146,7 @@ export interface AuditRequest {
   persona?: Partial<Persona>;
   teamSize?: TeamSize;
   /** Context only: never a basis, never a claim about local markets. */
-  region?: Region;
+  region?: Region[];
   /** ≤200 */
   timeSink?: string;
   /** ≤150: "Which tools does your team use day to day?" */

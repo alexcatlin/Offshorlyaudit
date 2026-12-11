@@ -9,21 +9,23 @@
 import { randomBytes } from 'node:crypto';
 import { isIndustryId } from '../../shared/industries.js';
 import { rankFixFirst } from '../../shared/reportLogic.js';
-import type {
-  AiResult,
-  AiStatus,
-  AuditReport,
-  AuditRequest,
-  BuyerFitResult,
-  BuyerFitStatus,
-  CheckId,
-  CheckResult,
-  CmsInfo,
-  MeasuredPart,
-  Persona,
-  TeamSize,
+import {
+  isRegion,
+  REGIONS,
+  type AiResult,
+  type AiStatus,
+  type AuditReport,
+  type AuditRequest,
+  type BuyerFitResult,
+  type BuyerFitStatus,
+  type CheckId,
+  type CheckResult,
+  type CmsInfo,
+  type MeasuredPart,
+  type Persona,
+  type Region,
+  type TeamSize,
 } from '../../shared/types.js';
-import { isRegion } from '../../shared/types.js';
 import { emailChecks } from '../checks/dns.js';
 import type { ResolveTxt } from '../checks/dns.js';
 import { fetchCheckInputs } from '../checks/extras.js';
@@ -141,6 +143,12 @@ export const optFreeText = (v: unknown, max: number, name: string): ReturnType<t
   return /[\p{L}\p{N}]/u.test(rest) ? { ok: true, value } : { ok: true };
 };
 
+const normalizeRegion = (value: unknown): Region[] | null => {
+  const picked: unknown[] = Array.isArray(value) ? value : [value];
+  if (!picked.every(isRegion)) return null;
+  return (Object.keys(REGIONS) as Region[]).filter((r) => picked.includes(r));
+};
+
 /** Validates and normalises a POST /api/audit body. Unknown fields are ignored. */
 export const validateAuditRequest = (body: unknown): Validated => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, error: 'Expected a JSON object.' };
@@ -176,8 +184,9 @@ export const validateAuditRequest = (body: unknown): Validated => {
     out.teamSize = b.teamSize as TeamSize;
   }
   if (b.region !== undefined && b.region !== null && b.region !== '') {
-    if (!isRegion(b.region)) return { ok: false, error: 'region is not a valid option.' };
-    out.region = b.region;
+    const regions = normalizeRegion(b.region);
+    if (!regions) return { ok: false, error: 'region is not a valid option.' };
+    if (regions.length) out.region = regions;
   }
   const ts = optFreeText(b.timeSink, LIMITS.timeSink, 'timeSink');
   if (!ts.ok) return ts;

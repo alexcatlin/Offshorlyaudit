@@ -49,9 +49,14 @@ describe('region field', () => {
     expect(REGION_OPTIONS.map((o) => o.value)).toEqual(Object.keys(REGIONS));
   });
 
-  it('buildRequest sends a known region and leaves out the blank one', () => {
-    expect(buildRequest({ ...EMPTY_FORM, region: 'europe' }, 'https://a.com/').region).toBe('europe');
+  it('buildRequest sends the known regions as an array and leaves out an empty one', () => {
+    expect(buildRequest({ ...EMPTY_FORM, region: ['europe'] }, 'https://a.com/').region).toEqual(['europe']);
     expect('region' in buildRequest(EMPTY_FORM, 'https://a.com/')).toBe(false);
+  });
+
+  it('progress bar: one gradient spans all segments, each reading its own slice', () => {
+    expect(css).toMatch(/\.oa-seg\.is-on \{[^}]*background-size: 500% 100%;\s*background-position: calc\(var\(--i\) \* 25%\) 0;/);
+    expect(readFileSync(join(ROOT, 'src/components/Quiz.tsx'), 'utf8')).toContain('style={`--i:${i}`}');
   });
 });
 
