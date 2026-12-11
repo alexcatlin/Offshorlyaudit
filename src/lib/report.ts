@@ -1,5 +1,5 @@
 // Report view helpers: merging late results, check ordering, summaries. Pure.
-import { CHECKS } from '../../shared/checks.js';
+import { CHECKS, scoreChecks } from '../../shared/checks.js';
 import { checkRank } from '../../shared/reportLogic.js';
 import type {
   ActionItem,
@@ -18,6 +18,7 @@ import type {
   ScoredCriterion,
 } from '../../shared/types.js';
 import { CHECK_TEXT } from '../content/checkText.js';
+import { COPY } from '../content/copy.js';
 
 /** Applies GET /buyer-fit to the report. Ignores results for a different audit. */
 export const mergeBuyerFit = (report: AuditReport, result: BuyerFitResult): AuditReport => {
@@ -84,6 +85,18 @@ export const splitChecks = (checks: readonly CheckResult[]): SplitChecks => {
     info: known.filter((c) => c.status === 'info'),
   };
 };
+
+const HEALTH_GROUPS = [
+  { prefix: 'seo-', label: COPY.health.groups.seo },
+  { prefix: 'geo-', label: COPY.health.groups.geo },
+  { prefix: 'spd-', label: COPY.health.groups.spd },
+] as const;
+
+export const healthGroups = (checks: readonly CheckResult[]) =>
+  HEALTH_GROUPS.map(({ prefix, label }) => {
+    const group = checks.filter((c) => c.id.startsWith(prefix));
+    return { label, checks: group, score: scoreChecks(group) };
+  }).filter((g) => g.checks.length > 0);
 
 export interface SectionSummary {
   fix: number;

@@ -108,6 +108,8 @@ const healthChecks = (): CheckResult[] => [
   { id: 'seo-content', status: 'pass', detail: '[Sample] About 820 words of readable text.' },
   { id: 'seo-sitemap', status: 'pass', detail: '[Sample] Sitemap listed in robots.txt.' },
   { id: 'seo-canonical', status: 'pass', detail: '[Sample] Canonical points to the homepage.' },
+  { id: 'seo-robots', status: 'pass', detail: '[Sample] robots.txt does not block Google or Bing.' },
+  { id: 'seo-page-titles', status: 'warn', detail: '[Sample] Of 4 pages we read, 2 repeat another page\'s title.' },
   { id: 'seo-og', status: 'warn', detail: '[Sample] og:image is missing, so shared links show no picture.' },
   { id: 'seo-alt', status: 'fail', detail: '[Sample] 9 of 14 images have no alt text.' },
   { id: 'geo-bots', status: 'pass', detail: '[Sample] robots.txt does not block AI crawlers.' },

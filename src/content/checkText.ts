@@ -137,6 +137,16 @@ export const CHECK_TEXT: Record<CheckId, CheckText> = {
     fix: 'A canonical tag tells search engines which address is the main one for a page, so similar copies do not compete with each other.',
     action: 'Add canonical tags to your pages',
   },
+  'seo-robots': {
+    label: 'Open to Google and Bing',
+    fix: 'Your robots.txt file tells Google or Bing to stay away from your whole site, so it cannot appear in their results. This is often a leftover from when the site was being built. Your developer can remove the block.',
+    action: 'Let Google and Bing read your site in robots.txt',
+  },
+  'seo-page-titles': {
+    label: 'Each page has its own title',
+    fix: 'Pages with no title, or the same title as another page, are harder for search engines to tell apart and look the same in search results. Give every page a short title that says what is on it.',
+    action: 'Give every page its own title',
+  },
   'seo-og': {
     label: 'Link previews',
     fix: 'When someone shares your site on LinkedIn, WhatsApp or Slack, these tags control the title and image shown. Without them the preview looks bare.',
