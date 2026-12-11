@@ -1,7 +1,7 @@
 // Check catalogue: section, weight and ranking metadata per CheckId.
 // Weights and impact/effort/owner follow BUILD_GUIDE §5.7, plus the WordPress and
 // PageSpeed values from docs/PLAN.md Phase 1.
-import type { CheckId, CheckMeta, Lvl, Owner } from './types.js';
+import type { CheckId, CheckMeta, CheckResult, Lvl, Owner, Status } from './types.js';
 
 const sec = (weight: number, impact: Lvl, effort: Lvl, owner: Owner = 'developer'): CheckMeta => ({
   section: 'security',
@@ -51,6 +51,8 @@ export const CHECKS: Record<CheckId, CheckMeta> = {
   'seo-content': health(2, 'medium', 'medium', 'marketing'),
   'seo-sitemap': health(2, 'medium', 'low'),
   'seo-canonical': health(1, 'low', 'low'),
+  'seo-robots': health(3, 'high', 'low'),
+  'seo-page-titles': health(2, 'medium', 'low', 'marketing'),
   'seo-og': health(1, 'medium', 'low', 'marketing'),
   'seo-alt': health(1, 'low', 'medium', 'marketing'),
 
@@ -73,6 +75,23 @@ export const CHECKS: Record<CheckId, CheckMeta> = {
   'spd-lcp': health(2, 'high', 'medium'),
   'spd-cls': health(1, 'medium', 'medium'),
   'spd-tbt': health(1, 'medium', 'medium'),
+};
+
+// Section score: weighted pass 1 / warn 0.5 / fail 0, `info` excluded, ×100, rounded.
+// null when nothing is scorable. Unlisted checks weigh 1.
+const VALUE: Record<Exclude<Status, 'info'>, number> = { pass: 1, warn: 0.5, fail: 0 };
+
+export const scoreChecks = (checks: readonly CheckResult[]): number | null => {
+  let total = 0;
+  let weights = 0;
+  for (const c of checks) {
+    if (c.status === 'info') continue;
+    const w = CHECKS[c.id]?.weight ?? 1;
+    if (w <= 0) continue;
+    total += w * VALUE[c.status];
+    weights += w;
+  }
+  return weights > 0 ? Math.round((total / weights) * 100) : null;
 };
 
 export const CHECK_IDS = Object.keys(CHECKS) as CheckId[];

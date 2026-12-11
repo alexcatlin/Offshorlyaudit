@@ -35,6 +35,8 @@ export type HealthCheckId =
   | 'seo-content'
   | 'seo-sitemap'
   | 'seo-canonical'
+  | 'seo-robots'
+  | 'seo-page-titles'
   | 'seo-og'
   | 'seo-alt'
   | 'geo-bots'

@@ -228,7 +228,7 @@ const errorCode = (e: unknown): string => {
 };
 
 // Checks that depend on the extra site-file fetches; dropped if those miss the deadline.
-const SITE_FILE_CHECKS: ReadonlySet<CheckId> = new Set<CheckId>(['sec-redirect', 'seo-sitemap', 'geo-bots']);
+const SITE_FILE_CHECKS: ReadonlySet<CheckId> = new Set<CheckId>(['sec-redirect', 'seo-sitemap', 'seo-robots', 'geo-bots']);
 
 // ---------- Orchestration ----------
 

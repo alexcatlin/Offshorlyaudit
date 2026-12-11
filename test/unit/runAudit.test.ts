@@ -124,6 +124,7 @@ describe('runAudit', () => {
     expect(ids).not.toContain('sec-redirect');
     expect(ids).not.toContain('seo-sitemap');
     expect(ids).not.toContain('geo-bots');
+    expect(ids).not.toContain('seo-robots');
     expect(ids).toContain('sec-https');
   });
 

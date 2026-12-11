@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CheckId, CheckResult } from '../../shared/types.js';
-import { buildSection, scoreChecks } from '../../server/checks/score.js';
+import { buildSection } from '../../server/checks/score.js';
+import { scoreChecks } from '../../shared/checks.js';
 import { securityChecks, checkCookies, checkCsp, checkDisclosure, checkFrame, checkMixed, findMixedContent } from '../../server/checks/security.js';
-import { healthChecks, blockedAiBots, checkBlockingScripts, checkQuestions, checkTtfb, jsonLdTypes } from '../../server/checks/health.js';
+import { healthChecks, blockedBots, AI_BOTS, checkBlockingScripts, checkCanonical, checkPageTitles, checkQuestions, checkRobotsOpen, checkTtfb, jsonLdTypes } from '../../server/checks/health.js';
 import { checkDmarc, checkSpf, domainCandidates, emailChecks } from '../../server/checks/dns.js';
 import type { ResolveTxt } from '../../server/checks/dns.js';
 import { pageSpeedChecks, runPageSpeed, withPageSpeed } from '../../server/checks/pagespeed.js';
@@ -10,6 +11,7 @@ import { fetchCheckInputs } from '../../server/checks/extras.js';
 import { createFetchSafe } from '../../server/site/fetchSafe.js';
 import { fixture, mockFetch, mockResolve } from './_siteMock.js';
 
+const blockedAiBots = (b: string) => blockedBots(b, AI_BOTS);
 const byId = (checks: CheckResult[]) => Object.fromEntries(checks.map((c) => [c.id, c])) as Record<CheckId, CheckResult>;
 
 describe('score', () => {
@@ -307,6 +309,41 @@ describe('health checks', () => {
     expect(blockedAiBots('User-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /*')).toEqual(['GPTBot', 'ClaudeBot']);
     expect(blockedAiBots('User-agent: *\nDisallow: /private/')).toEqual([]);
     expect(blockedAiBots('User-agent: *\nDisallow: /\nAllow: /')).toEqual([]);
+  });
+
+  it('blockedBots generalises to search bots; seo-robots passes without robots.txt', () => {
+    expect(blockedBots('User-agent: Googlebot\nDisallow: /', ['Googlebot', 'Bingbot'])).toEqual(['Googlebot']);
+    expect(blockedBots('User-agent: *\nDisallow: /', ['Googlebot', 'Bingbot'])).toEqual(['Googlebot', 'Bingbot']);
+    expect(checkRobotsOpen(null).status).toBe('pass');
+    expect(checkRobotsOpen({ status: 200, body: 'User-agent: *\nDisallow: /private/', usable: true }).status).toBe('pass');
+    expect(checkRobotsOpen({ status: 200, body: 'User-agent: *\nDisallow: /', usable: true })).toMatchObject({
+      status: 'fail',
+      detail: 'robots.txt closes the whole site to Googlebot and Bingbot.',
+    });
+    expect(checkRobotsOpen({ status: 200, body: 'User-agent: Bingbot\nDisallow: /', usable: true }).detail).toMatch(/to Bingbot\.$/);
+  });
+
+  it('seo-canonical warns on another host; same host and www variants pass', () => {
+    const tag = (href: string) => `<head><link rel="canonical" href="${href}"></head>`;
+    const url = 'https://example.com/';
+    expect(checkCanonical(tag('https://staging.dev.example/'), url)).toMatchObject({ status: 'warn', detail: expect.stringContaining('staging.dev.example') });
+    expect(checkCanonical(tag('https://example.com/'), url).status).toBe('pass');
+    expect(checkCanonical(tag('https://www.example.com/'), url).status).toBe('pass');
+    expect(checkCanonical(tag('https://example.com/'), 'https://www.example.com/').status).toBe('pass');
+    expect(checkCanonical(tag('/'), url).status).toBe('pass');
+    expect(checkCanonical('<head></head>', url).status).toBe('warn');
+  });
+
+  it('seo-page-titles: skipped with one page, warns on missing or shared titles', () => {
+    expect(checkPageTitles(['Home'])).toBeNull();
+    expect(checkPageTitles(['Home', 'About', 'Contact'])?.status).toBe('pass');
+    expect(checkPageTitles(['Home', 'Home'])).toMatchObject({ status: 'warn', detail: 'Of 2 pages we read, 1 repeats another page\'s title.' });
+    expect(checkPageTitles(['Home', ''])).toMatchObject({ status: 'warn', detail: 'Of 2 pages we read, 1 without a title.' });
+    const base = { html: '', headers: {}, title: 'Home', description: '', text: '', wordCount: 0, ttfbMs: 0, bytes: 0 };
+    const ids = (pages: { text: string; title?: string }[]) =>
+      healthChecks({ home: base, pages, fetches: { robots: null, sitemap: null } }).map((c) => c.id);
+    expect(ids([])).not.toContain('seo-page-titles');
+    expect(ids([{ text: '', title: 'About' }])).toContain('seo-page-titles');
   });
 
   it('geo-structured echoes only schema-like type names', () => {

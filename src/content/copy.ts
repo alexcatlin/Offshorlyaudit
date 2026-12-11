@@ -590,7 +590,8 @@ export const COPY = {
 
   health: {
     heading: 'Website health',
-    intro: 'Search basics, how readable your site is for AI tools, and speed.',
+    intro: 'How well search engines can find and read your site (SEO), how readable it is for AI tools, and how fast it loads.',
+    groups: { seo: 'Search (SEO)', geo: 'AI readiness', spd: 'Speed' },
     notScored: 'Not scored',
     googleSpeedNote: "Google's speed result varies a little between tests.",
     noGoogleSpeedNote: "A full loading-time score from Google's test isn't included.",

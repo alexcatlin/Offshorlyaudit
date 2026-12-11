@@ -1815,6 +1815,20 @@ p + .oa-skeleton {
   font-weight: 600;
 }
 
+.oa-health-group__heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 24px 0 12px;
+}
+
+.oa-health-group + .oa-health-group {
+  border-top: 1px solid var(--oa-card-border);
+  padding-top: 14px;
+}
+
 .oa-checklist {
   display: flex;
   flex-direction: column;
