@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
-import { BuyerPicker, IndustryPicker, OptIn, RegionPicker, TeamPicker, ToolsPicker } from '../../src/components/QuizPickers.js';
+import { IndustryPicker, OptIn, RegionPicker, TeamPicker, ToolsPicker } from '../../src/components/QuizPickers.js';
 import { NameField, Quiz, startError, StepPrivacy, stepLabel } from '../../src/components/Quiz.js';
 import { CTA } from '../../shared/services.js';
-import { BUYER_ROLES, COPY, QUIZ_INDUSTRIES, REGION_OPTIONS } from '../../src/content/copy.js';
+import { COPY, QUIZ_INDUSTRIES, REGION_OPTIONS } from '../../src/content/copy.js';
 import { buildRequest, EMPTY_FORM, LIMITS, toggleTool } from '../../src/lib/form.js';
 
 describe('toggleTool', () => {
@@ -71,11 +71,6 @@ describe('quiz pickers', () => {
     expect(html.match(/checked/g)).toHaveLength(2);
   });
 
-  it('buyer: a role outside the list opens the describe box, a listed one does not', () => {
-    expect(render(BuyerPicker, { role: 'Head of HR' })).toContain(COPY.quiz.describeLabel);
-    expect(render(BuyerPicker, { role: BUYER_ROLES[0]?.label })).not.toContain(COPY.quiz.describeLabel);
-  });
-
   it('region: one chip per region under its own step question', () => {
     const html = render(RegionPicker, { region: 'europe' });
     expect(html.match(/type="radio"/g)).toHaveLength(REGION_OPTIONS.length);
@@ -98,7 +93,8 @@ describe('quiz start and step label', () => {
   it('stepLabel: Skip when unanswered, Next when answered, last label on the final step', () => {
     expect(stepLabel(2, EMPTY_FORM)).toBe(COPY.quiz.skipStep);
     expect(stepLabel(2, { ...EMPTY_FORM, teamSize: '11-50' })).toBe(COPY.quiz.next);
-    expect(stepLabel(COPY.quiz.steps.length, EMPTY_FORM)).toBe(COPY.quiz.last);
+    expect(COPY.quiz.steps).toHaveLength(4);
+    expect(stepLabel(4, { ...EMPTY_FORM, tools: 'Xero' })).toBe(COPY.quiz.last);
   });
 });
 

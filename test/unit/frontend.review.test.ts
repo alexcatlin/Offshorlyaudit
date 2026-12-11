@@ -404,11 +404,18 @@ describe('§8 general', () => {
     const html = renderToString(h(Report, { report: report(), request }));
     expect(html).toContain('>Website audit for acme.example</h2>');
     expect(html).toMatch(
-      /<div class="oa-context"><p class="oa-context__meta">20 November 2026 · Bookkeeping firm<\/p><div class="oa-persona"><span class="oa-persona__avatar"><svg.*?<\/svg><\/span><div class="oa-persona__text"><p class="oa-persona__who"><span class="oa-visually-hidden">Assessed through the eyes of: <\/span>Owner · 10-person firm · Hospitality<\/p><p class="oa-persona__why">Accounts are a mess<\/p><\/div><span class="oa-persona__pill">Some details guessed from your site<\/span><\/div><\/div>/,
+      /<div class="oa-context"><p class="oa-context__meta">20 November 2026 · Bookkeeping firm<\/p><\/div>/,
     );
+    expect(html).not.toContain('oa-persona');
+    expect(html).not.toContain('10-person firm');
+    const oldSnapshot = {
+      ...sampleBuyerFit(),
+      persona: { role: 'Owner', size: '10-person firm', sector: 'Hospitality', trigger: 'Accounts are a mess' },
+      personaInferred: true,
+    } as BuyerFit;
+    const oldHtml = renderToString(h(Report, { report: report({ buyerFit: oldSnapshot }), request }));
+    expect(oldHtml).not.toContain('10-person firm');
     expect(html).not.toMatch(/Why this customer|<details class="oa-context/);
-    const given = report({ buyerFit: { ...sampleBuyerFit(), personaInferred: false } });
-    expect(renderToString(h(Report, { report: given, request }))).not.toContain('oa-persona__pill');
     expect(html).toContain('<span class="oa-weight oa-weight--high">Critical</span>');
     expect(COPY.buyerFit.weight).toEqual({ high: 'Critical', medium: 'Important', low: 'Supporting' });
     expect(css).toMatch(/\.oa-weight--high \{\s*background: var\(--oa-white\);\s*border-color: var\(--oa-error\);\s*color: var\(--oa-error-text\);/);

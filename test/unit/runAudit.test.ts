@@ -11,7 +11,7 @@ const ALLOWED_PATHS = new Set(['/', '/services/', '/about/', '/robots.txt', '/si
 describe('validateAuditRequest', () => {
   it('normalises and trims; blanks are dropped', () => {
     const r = validateAuditRequest({ url: ' acme.example ', businessType: '  ', persona: { role: 'Owner', size: '' }, teamSize: '', timeSink: ' quotes ' });
-    expect(r).toEqual({ ok: true, value: { url: 'acme.example', persona: { role: 'Owner' }, timeSink: 'quotes' } });
+    expect(r).toEqual({ ok: true, value: { url: 'acme.example', timeSink: 'quotes' } });
   });
 
   it('an answer that is only redacted emails is treated as blank; mixed text keeps the placeholder', () => {
@@ -29,8 +29,11 @@ describe('validateAuditRequest', () => {
     expect(validateAuditRequest({ url: 'a.example', region: 'mars' }).ok).toBe(false);
     expect(validateAuditRequest({ url: 'a.example', region: 42 }).ok).toBe(false);
     expect(validateAuditRequest({ url: 'a.example', timeSink: 'x'.repeat(201) }).ok).toBe(false);
-    expect(validateAuditRequest({ url: 'a.example', persona: 'founder' }).ok).toBe(false);
-    expect(validateAuditRequest({ url: 'a.example', persona: { trigger: 'x'.repeat(301) } }).ok).toBe(false);
+  });
+
+  it('ignores a persona sent by an old client, never a 400', () => {
+    expect(validateAuditRequest({ url: 'a.example', persona: 'founder' })).toEqual({ ok: true, value: { url: 'a.example' } });
+    expect(validateAuditRequest({ url: 'a.example', persona: { trigger: 'x'.repeat(301) } })).toEqual({ ok: true, value: { url: 'a.example' } });
   });
 });
 
@@ -244,7 +247,6 @@ describe('Amendment 4: request fields', () => {
       businessType: 'Law firm jo@a.example',
       tools: 'Xero, ask sam@b.co.uk',
       timeSink: 'emails to x.y+z@c.org all day',
-      persona: { role: 'CFO a@b.io', size: 'Big c@d.io', sector: 'Retail e@f.io', trigger: 'Growth g@h.io' },
     });
     expect(r.ok).toBe(true);
     const text = JSON.stringify(r.ok ? r.value : {});
@@ -334,6 +336,8 @@ describe('Amendment 4: cache key', async () => {
     expect(cacheKey({ url: 'x', tools: '' }, u)).toBe(base);
     const blank = validateAuditRequest({ url: 'x', industry: '', tools: '   ' });
     expect(blank.ok && cacheKey(blank.value, u)).toBe(base);
+    const old = validateAuditRequest({ url: 'x', persona: { role: 'Owner', trigger: 'Growth' } });
+    expect(old.ok && cacheKey(old.value, u)).toBe(base);
   });
 
   it('drops trailing slashes from the path, however many', () => {

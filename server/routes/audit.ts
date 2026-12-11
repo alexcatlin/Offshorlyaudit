@@ -156,10 +156,6 @@ const trimTrailingSlashes = (s: string): string => {
 export const cacheKey = (req: AuditRequest, url: URL): string => {
   const answers = JSON.stringify([
     req.businessType ?? '',
-    req.persona?.role ?? '',
-    req.persona?.size ?? '',
-    req.persona?.sector ?? '',
-    req.persona?.trigger ?? '',
     req.teamSize ?? '',
     req.timeSink ?? '',
     req.industry ?? '',

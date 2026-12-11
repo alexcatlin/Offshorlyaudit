@@ -5,7 +5,7 @@ import { postScrollTop } from '../embed/resize.js';
 import { checkEmailInput, LIMITS, normaliseUrlInput, type FormValues } from '../lib/form.js';
 import { CTA } from '../../shared/services.js';
 import { EmailUsedAlert } from './EmailUsedAlert.js';
-import { BuyerPicker, IndustryPicker, OptIn, RegionPicker, TeamPicker, ToolsPicker } from './QuizPickers.js';
+import { IndustryPicker, OptIn, RegionPicker, TeamPicker, ToolsPicker } from './QuizPickers.js';
 import { ExternalLink } from './ui.js';
 
 const F = COPY.form;
@@ -19,7 +19,7 @@ interface Props {
   onSubmit: (values: FormValues, url: string) => void;
 }
 
-const PICKERS = [IndustryPicker, TeamPicker, RegionPicker, ToolsPicker, BuyerPicker];
+const PICKERS = [IndustryPicker, TeamPicker, RegionPicker, ToolsPicker];
 const LAST = Q.steps.length;
 
 export const startError = (v: FormValues) => {
@@ -31,7 +31,7 @@ export const startError = (v: FormValues) => {
 
 export const stepLabel = (step: number, v: FormValues) => {
   if (step === LAST) return Q.last;
-  const picked = [v.industry || v.businessType, v.teamSize, v.region, v.tools, v.role][step - 1];
+  const picked = [v.industry || v.businessType, v.teamSize, v.region, v.tools][step - 1];
   return picked ? Q.next : Q.skipStep;
 };
 

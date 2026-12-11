@@ -2,7 +2,6 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import type { IndustryId, Region, TeamSize } from '../../shared/types.js';
 import {
-  BUYER_ROLES,
   COPY,
   INDUSTRY_ICONS,
   INDUSTRY_OPTIONS,
@@ -85,18 +84,16 @@ const SingleSelect = <T extends string>({
   options,
   value,
   onPick,
-  tilesClass = 'oa-pick-tiles',
 }: {
   step: Step;
   options: readonly Opt<T>[];
   value: T | '';
   onPick: (value: T | '') => void;
-  tilesClass?: string;
 }) => {
   const name = `oa-pick-${useId()}`;
   return (
     <Group step={step}>
-      <div class={tilesClass}>
+      <div class="oa-pick-tiles">
         {options.map((o) => (
           <Tile
             key={o.value}
@@ -119,10 +116,6 @@ const OTHER = '__other';
 const INDUSTRY_TILES = [
   ...INDUSTRY_OPTIONS.filter((o) => QUIZ_INDUSTRIES.includes(o.value)).map((o) => ({ ...o, icon: INDUSTRY_ICONS[o.value] })),
   { value: OTHER, label: COPY.quiz.otherBusiness, icon: '✏️' },
-];
-const ROLE_TILES = [
-  ...BUYER_ROLES.map((r) => ({ value: r.label, label: r.label, icon: r.icon })),
-  { value: OTHER, label: COPY.quiz.otherRole, icon: '✏️' },
 ];
 
 const OtherInput = ({
@@ -312,37 +305,6 @@ export const ToolsPicker = ({ v, setV }: PickerProps) => {
         {full && R.toolsFull}
       </p>
     </Group>
-  );
-};
-
-export const BuyerPicker = ({ v, setV }: PickerProps) => {
-  const [other, setOther] = useState(!!v.role && !BUYER_ROLES.some((r) => r.label === v.role));
-  const clicked = useRef(false);
-  const pick = (value: string) => {
-    clicked.current = true;
-    setOther(value === OTHER);
-    setV((p) => ({ ...p, role: value === OTHER ? '' : value }));
-  };
-  return (
-    <div class="oa-picker-wrap">
-      <SingleSelect
-        step={STEPS[4]}
-        options={ROLE_TILES}
-        value={other ? OTHER : v.role}
-        onPick={pick}
-        tilesClass="oa-pick-tiles oa-pick-tiles--three"
-      />
-      {other && (
-        <OtherInput
-          label={COPY.quiz.describeLabel}
-          placeholder={COPY.quiz.describePlaceholder}
-          max={LIMITS.role}
-          value={v.role}
-          onInput={(role) => setV((p) => ({ ...p, role }))}
-          autoFocus={clicked.current}
-        />
-      )}
-    </div>
   );
 };
 
