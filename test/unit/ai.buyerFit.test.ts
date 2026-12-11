@@ -8,7 +8,7 @@ import {
   VERDICT_SUMMARY_FALLBACK,
 } from '../../server/ai/buyerFit/postprocess.js';
 import { runBuyerFit } from '../../server/ai/buyerFit/run.js';
-import { BUSINESS_TYPE_FALLBACK, parseStep1, PERSONA_FALLBACKS, type Step1Result } from '../../server/ai/buyerFit/step1.js';
+import { BUSINESS_TYPE_FALLBACK, parseStep1, type Step1Result } from '../../server/ai/buyerFit/step1.js';
 import type { FetchedPage } from '../../server/site/types.js';
 import { fakeCall, PAGES } from '../fixtures/aiPages.js';
 
@@ -17,7 +17,6 @@ const QUOTE = 'We manage over 400 rental properties across Leeds and Bradford fo
 const step1Data = {
   businessType: 'Letting agent',
   businessContext: 'Letting agents find tenants and manage rentals for landlords.',
-  buyer: { role: 'Portfolio landlord', size: 'Five to ten properties', sector: 'Residential property', trigger: 'Current agent is slow' },
   criteria: [
     { name: 'Local Track Record', description: 'Shows properties managed locally.', redFlags: ['No numbers', 'No area'], weight: 'high' },
     { name: 'Service Clarity', description: 'Clear fee and service tiers.', redFlags: ['Hidden fees'], weight: 'medium' },
@@ -51,39 +50,23 @@ const step2Data = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-describe('step 1 buyer resolution', () => {
-  it('blank persona → inferred from the AI and flagged', () => {
-    const r = parseStep1(step1Data, { persona: {} });
-    expect(r.personaInferred).toBe(true);
-    expect(r.persona).toEqual(step1Data.buyer);
+describe('step 1 business type resolution', () => {
+  it('blank business type → inferred from the AI and flagged', () => {
+    const r = parseStep1(step1Data, {});
     expect(r.businessTypeInferred).toBe(true);
     expect(r.businessType).toBe('Letting agent');
+    expect(r).not.toHaveProperty('persona');
   });
 
-  it('given fields are copied exactly, even if the AI changed them', () => {
-    const given = { role: 'Founder', size: '25-person agency', sector: 'B2B SaaS', trigger: 'Needs a rebuild' };
-    const r = parseStep1(
-      { ...step1Data, businessType: 'Something else', buyer: { role: 'CTO', size: 'x', sector: 'y', trigger: 'z' } },
-      { businessType: 'Digital agency', persona: given },
-    );
-    expect(r.persona).toEqual(given);
-    expect(r.personaInferred).toBe(false);
+  it('a given business type is copied exactly, even if the AI changed it', () => {
+    const r = parseStep1({ ...step1Data, businessType: 'Something else' }, { businessType: 'Digital agency' });
     expect(r.businessType).toBe('Digital agency');
     expect(r.businessTypeInferred).toBe(false);
   });
 
-  it('partly blank: given kept, blanks filled, flagged', () => {
-    const r = parseStep1(step1Data, { persona: { role: 'Founder', sector: '  ' } });
-    expect(r.persona.role).toBe('Founder');
-    expect(r.persona.sector).toBe('Residential property');
-    expect(r.personaInferred).toBe(true);
-  });
-
-  it('neutral fallbacks when the AI gives nothing; never a fixed persona', () => {
+  it('fallback when the AI gives nothing', () => {
     const r = parseStep1({ criteria: step1Data.criteria }, {});
-    expect(r.persona).toEqual(PERSONA_FALLBACKS);
     expect(r.businessType).toBe(BUSINESS_TYPE_FALLBACK);
-    expect(r.personaInferred).toBe(true);
   });
 
   it('coerces criterion weights and caps at 6', () => {
@@ -184,19 +167,16 @@ describe('postprocessBuyerFit', () => {
 describe('runBuyerFit', () => {
   it('runs step 1 then step 2 with the right budgets and returns the post-processed result', async () => {
     const { call, requests } = fakeCall(step1Data, step2Data());
-    const r = await runBuyerFit({ pages: PAGES, persona: { role: 'Founder' } }, { call });
+    const r = await runBuyerFit({ pages: PAGES }, { call });
     expect(requests.map((q) => [q.label, q.timeoutMs])).toEqual([
       ['buyerFit.step1', 25_000],
       ['buyerFit.step2', 45_000],
     ]);
-    expect(r.persona.role).toBe('Founder');
-    expect(r.personaInferred).toBe(true);
+    expect(r).not.toHaveProperty('persona');
     expect(r.businessTypeInferred).toBe(true);
     expect(r.score).toBe(72);
-    // Step 2 sees step 1's criteria and resolved persona.
     expect(requests[1]!.user).toContain('"Local Track Record" [Weight: HIGH]');
-    expect(requests[1]!.user).toContain('- Role: Founder');
-    expect(requests[1]!.user).toContain('- Sector: Residential property');
+    expect(requests[1]!.user).not.toContain('TARGET PERSONA');
   });
 
   it('throws when step 1 yields no criteria', async () => {
@@ -253,7 +233,7 @@ describe('buyer fit honesty filters (model prose only)', () => {
   it('keeps a figure that is on the page, or that the visitor typed', () => {
     const data = step2Data({ strengths: ['Shows it manages over 400 rental properties, which proves scale.'] });
     (data.criteria as Record<string, unknown>[])[0]!.reasoning = 'The "typical response within 2 days" promise nearly meets the 48 hours this buyer wants.';
-    const r = postprocessBuyerFit(data, { step1, pages: PAGES, given: { persona: { trigger: 'Needs replies within 48 hours' } } });
+    const r = postprocessBuyerFit(data, { step1, pages: PAGES, given: { businessType: 'Letting agent replying within 48 hours' } });
     expect(r.strengths).toEqual(['Shows it manages over 400 rental properties, which proves scale.']);
     expect(r.criteria[0]!.reasoning).toMatch(/within 2 days.*48 hours/);
     // Without the visitor's answer, "48 hours" is not allowed.
@@ -313,27 +293,24 @@ describe('buyer fit honesty filters (model prose only)', () => {
     expect(r.strengths).toEqual(['Names the 72 hours reporting deadline buyers worry about.']);
   });
 
-  it('step 1: inferred buyer fields, business type and criterion names with a banned word fall back', () => {
+  it('step 1: inferred business type and criterion names with a banned word fall back', () => {
     const r = parseStep1(
       {
         ...step1Data,
         businessType: 'Insecure web shop',
-        buyer: { ...step1Data.buyer, trigger: 'Was hacked last year' },
         criteria: [{ name: 'Vulnerability Handling', description: 'x', redFlags: [], weight: 'high' }, ...step1Data.criteria],
       },
       {},
     );
     expect(r.businessType).toBe(BUSINESS_TYPE_FALLBACK);
-    expect(r.persona.trigger).toBe(PERSONA_FALLBACKS.trigger);
     expect(r.criteria.map((c) => c.name)).not.toContain('Vulnerability Handling');
-    // A visitor's own words are copied exactly, never filtered.
-    expect(parseStep1(step1Data, { persona: { trigger: 'We were hacked last year' } }).persona.trigger).toBe('We were hacked last year');
+    expect(parseStep1(step1Data, { businessType: 'Hacked-site recovery' }).businessType).toBe('Hacked-site recovery');
   });
 
   it('runBuyerFit passes the visitor answers as allowed figure sources', async () => {
     const data = step2Data({ strengths: ['Answers a landlord who wants a reply within 24 hours.'] });
     const { call } = fakeCall(step1Data, data);
-    const r = await runBuyerFit({ pages: PAGES, persona: { trigger: 'Wants a reply within 24 hours' } }, { call });
+    const r = await runBuyerFit({ pages: PAGES, businessType: 'Letting agent replying within 24 hours' }, { call });
     expect(r.strengths).toEqual(['Answers a landlord who wants a reply within 24 hours.']);
     const { call: call2 } = fakeCall(step1Data, data);
     expect((await runBuyerFit({ pages: PAGES }, { call: call2 })).strengths).toEqual([]);
