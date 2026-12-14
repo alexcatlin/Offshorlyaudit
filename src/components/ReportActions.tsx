@@ -224,7 +224,7 @@ const getEmailStatus = (mail: EmailState, linkEmailed: boolean): { modifier: str
 
 const announcedText = (text: string, flash: boolean): string => (text === C.linkCopied && !flash ? '' : text);
 
-const shareStatusClass =(s: ShareState, text: string): string =>
+const shareStatusClass = (s: ShareState, text: string): string =>
   `oa-actions__status${s.kind === 'deleted' ? ' oa-actions__status--notice' : ''}${text === C.linkCopied ? ' oa-visually-hidden' : ''}`;
 
 interface EmailTriggerProps {

@@ -343,7 +343,6 @@ export const buildApp = async (deps: AppDeps): Promise<FastifyInstance> => {
             secret: config.emailHashSecret,
             limiter: new SlidingWindowLimiter({ windows: [{ ms: HOUR, max: EMAIL_LIMIT_HOURLY }], now }),
             perKey: new SlidingWindowLimiter({ windows: [{ ms: DAY, max: EMAIL_PER_KEY_DAILY }], now }),
-            allowlist: config.auditAllowlist,
             daily: mailDaily,
             footerLine: config.mailFooterLine,
           }

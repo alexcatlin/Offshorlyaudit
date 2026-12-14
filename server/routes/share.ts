@@ -16,8 +16,7 @@ import type { ShareCreated } from '../../shared/types.js';
 import type { CrmSync } from '../crm/sync.js';
 import type { DailyCounter, LimitResult, SlidingWindowLimiter } from '../http/limits.js';
 import { sendError } from '../http/security.js';
-import { EMAIL_INVALID_MESSAGE, EMAIL_MAX, emailKey, isAllowlisted, logHash, validEmail } from '../lead/email.js';
-import type { Allowlist } from '../lead/email.js';
+import { EMAIL_INVALID_MESSAGE, EMAIL_MAX, emailKey, logHash, validEmail } from '../lead/email.js';
 import { buildReportEmail, reportEmailFields } from '../mail/reportEmail.js';
 import type { MetricsStore } from '../metrics/store.js';
 import type { Mailer } from '../mail/types.js';
@@ -59,7 +58,6 @@ export interface EmailRouteDeps {
   limiter: SlidingWindowLimiter;
   /** 3 sends per 24 h per email key (across sessions). */
   perKey: SlidingWindowLimiter;
-  allowlist: Allowlist;
   /** MAIL_DAILY_MAX across all visitors. */
   daily: DailyCounter;
   footerLine: string;
@@ -69,9 +67,10 @@ export interface EmailRouteDeps {
 const sameKey = (a: string, b: string): boolean =>
   timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
 
-const takePerKey = (mail: EmailRouteDeps, key: string, email: string) =>
-  isAllowlisted(mail.allowlist, email)
-    ? { hit: { ok: true } as LimitResult, refund: () => undefined }
+/** Allow-listed sessions skip the per-address limit; nothing is taken, so nothing is refunded. */
+const takePerKey = (mail: EmailRouteDeps, key: string, allowlisted: boolean): { hit: LimitResult; refund: () => void } =>
+  allowlisted
+    ? { hit: { ok: true }, refund: () => undefined }
     : { hit: mail.perKey.hit(key), refund: () => mail.perKey.refund(key) };
 
 export const registerShareRoutes = (app: FastifyInstance, deps: ShareRouteDeps): void => {
@@ -190,7 +189,7 @@ export const registerShareRoutes = (app: FastifyInstance, deps: ShareRouteDeps):
       if (session.emailSent || sending.has(session)) {
         return sendError(reply, 409, { code: 'already_sent', error: 'This report has already been emailed.' });
       }
-      const { hit: perKey, refund: refundKey } = takePerKey(mail, key, email);
+      const { hit: perKey, refund: refundKey } = takePerKey(mail, key, session.allowlisted);
       if (!perKey.ok) {
         return sendError(reply, 429, {
           code: 'rate_limited',
