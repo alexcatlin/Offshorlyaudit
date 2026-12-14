@@ -92,9 +92,9 @@ describe('Phase 4: email action', () => {
     expect(renderToString(h(ReportActions, { report: r, mode: 'shared', onPdf: () => undefined, features, session: 's', email: 'jo@acme.example' }))).not.toContain(COPY.actions.email);
   });
 
-  it('hidden until the report settles', () => {
+  it('disabled until the report settles', () => {
     const pending = renderToString(h(ReportActions, { report: report({ aiStatus: 'pending' }), mode: 'live', onPdf: () => undefined, features, session: 's', email: 'jo@acme.example' }));
-    expect(pending).not.toContain(COPY.actions.email);
+    expect(pending).toMatch(/<button(?=[^>]*aria-label="Email me this report")[^>]*(?<![-\w])disabled(?![-\w=])/);
   });
 
   it('maskEmail: first character, dots, domain; the full address is never shown', () => {
@@ -111,11 +111,11 @@ describe('Phase 4: email action', () => {
     expect(emailErrorText(toAuditError(410, { code: 'session_expired', error: 'x' }))).toBe(COPY.actions.sessionExpired);
     expect(emailErrorText(toAuditError(502, { code: 'email_failed', error: 'x' }))).toBe(COPY.actions.emailFailed);
     expect(emailErrorText(new Error('network'))).toBe(COPY.actions.emailFailed);
-    expect(COPY.actions.emailSent).toBe('Sent. It should arrive in a minute or two; check your spam folder if not.');
+    expect('emailSent' in COPY.actions).toBe(false);
     expect(COPY.actions.email).toBe('Email me this report');
     expect(COPY.actions.emailTitle).toBe('Email this report');
     expect(COPY.actions.emailSending).toBe('Sending…');
-    expect(COPY.actions.emailDone).toBe('Report emailed');
+    expect(COPY.actions.emailDone).toBe('Email sent');
     expect(COPY.actions.linkDeletedEmailed).toBe('Link deleted. The link in your email no longer works. Use Copy link to make a new one.');
   });
 
@@ -168,8 +168,8 @@ describe('Phase 4: email action', () => {
 describe('share card and delete confirm', () => {
   const ref = createRef<null>();
   const expiresAt = '2027-01-01T00:00:00.000Z';
-  const panel = (share: { url?: string }) =>
-    renderToString(h(SharePanel, { share: { kind: 'shared', expiresAt, copied: false, ...share }, maskedEmail: maskEmail('jo@acme.example'), inputRef: ref, deleteRef: ref, onDelete: () => undefined }));
+  const panel = (share: { url?: string }, emailed = false) =>
+    renderToString(h(SharePanel, { share: { kind: 'shared', expiresAt, copied: false, ...share }, maskedEmail: maskEmail('jo@acme.example'), emailed, inputRef: ref, deleteRef: ref, onDelete: () => undefined }));
 
   it('ConfirmDialog danger: alertdialog, delete copy, danger button, closed', () => {
     const html = renderToString(
@@ -190,20 +190,31 @@ describe('share card and delete confirm', () => {
     expect(html).toContain('oa-button--danger-outline');
     expect(html).toContain(COPY.actions.deleteLink);
     expect(html).not.toContain('oa-link-button');
+    expect(html).not.toContain('Emailed to');
+  });
+
+  it('SharePanel with URL and emailed: input plus emailed sentence with masked address', () => {
+    const html = panel({ url: 'https://x.example/r/abc' }, true);
+    expect(html).toContain('value="https://x.example/r/abc"');
+    expect(html).toContain(COPY.actions.linkEmailed(maskEmail('jo@acme.example')));
+    expect(html).toContain('Emailed to j•••@acme.example. Check your spam folder');
+    expect(html).toContain(COPY.actions.linkScope(formatDate(expiresAt)));
+    expect(html).toContain('aria-describedby="oa-share-hint oa-share-emailed oa-share-scope"');
   });
 
   it('SharePanel: helper text under the URL only when the clipboard was refused', () => {
     const refused = panel({ url: 'https://x.example/r/abc' });
     expect(refused).toContain(COPY.actions.linkReady);
     expect(refused).toContain('aria-describedby="oa-share-hint oa-share-scope"');
-    const copied = renderToString(h(SharePanel, { share: { kind: 'shared', expiresAt, copied: true, url: 'u' }, maskedEmail: '', inputRef: ref, deleteRef: ref, onDelete: () => undefined }));
+    const copied = renderToString(h(SharePanel, { share: { kind: 'shared', expiresAt, copied: true, url: 'u' }, maskedEmail: '', emailed: false, inputRef: ref, deleteRef: ref, onDelete: () => undefined }));
     expect(copied).not.toContain(COPY.actions.linkReady);
   });
 
   it('SharePanel without URL (email-only): no input, emailed sentence', () => {
-    const html = panel({});
+    const html = panel({}, true);
     expect(html).not.toContain('<input');
-    expect(html).toContain(COPY.actions.linkEmailed(maskEmail('jo@acme.example'), formatDate(expiresAt)));
+    expect(html).toContain(COPY.actions.linkEmailed(maskEmail('jo@acme.example')));
+    expect(html).toContain(COPY.actions.linkScope(formatDate(expiresAt)));
     expect(html).toContain(COPY.actions.deleteLink);
   });
 
@@ -212,6 +223,8 @@ describe('share card and delete confirm', () => {
     expect(shareText(base)).toBe('Link copied.');
     expect(shareText({ ...base, copied: false })).toBe('');
     expect(shareText({ kind: 'shared', expiresAt, copied: false })).toBe('');
+    expect(shareText({ ...base, error: 'Too many requests.' })).toBe('Too many requests.');
+    expect(shareText({ kind: 'shared', expiresAt, copied: false, error: 'x' })).toBe('x');
     expect(shareText({ kind: 'deleted', emailed: false })).toBe(COPY.actions.linkDeleted);
     expect(shareText({ kind: 'deleted', emailed: true })).toBe(COPY.actions.linkDeletedEmailed);
   });

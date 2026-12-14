@@ -2539,8 +2539,9 @@ p + .oa-skeleton {
 
 .oa-share {
   display: grid;
-  gap: var(--oa-space-2);
-  padding: var(--oa-space-3);
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: var(--oa-space-4);
   border: 1px solid var(--oa-card-border);
   border-radius: var(--oa-radius-input);
   background: var(--oa-tint);
@@ -2552,12 +2553,24 @@ p + .oa-skeleton {
   color: var(--oa-muted-strong);
 }
 
+.oa-share__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.oa-share__row .oa-button {
+  flex: none;
+  padding-inline: var(--oa-space-4);
+}
+
 .oa-share__url {
-  width: 100%;
   min-width: 0;
   font: inherit;
-  font-size: 14px;
-  padding: 6px 10px;
+  flex: 1 1 220px;
+  font-size: 15px;
+  padding: 10px 12px;
   border: 1px solid var(--oa-card-border);
   border-radius: 6px;
   background: var(--oa-white);
@@ -2572,11 +2585,19 @@ p + .oa-skeleton {
   gap: 8px 12px;
 }
 
-.oa-share__foot p {
+.oa-share__text {
   flex: 1 1 240px;
+}
+
+.oa-share__text .oa-share__scope + .oa-share__scope {
+  margin-top: 3px;
+}
+
+.oa-share__scope {
   margin: 0;
   font-size: 13px;
-  color: var(--oa-text);
+  line-height: 1.5;
+  color: var(--oa-muted-strong);
 }
 
 .oa-actions__status {

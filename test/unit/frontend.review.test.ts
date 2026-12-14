@@ -16,6 +16,7 @@ import { ReportFooter } from '../../src/components/WhatWeRead.js';
 import { CHECK_TEXT } from '../../src/content/checkText.js';
 import { Report } from '../../src/components/Report.js';
 import { WpPanel } from '../../src/components/WpPanel.js';
+import { CheckList } from '../../src/components/CheckList.js';
 import { CONFIDENCE_LABELS, CONFIDENCE_MEANINGS, COPY, REGION_OPTIONS } from '../../src/content/copy.js';
 import { buildRequest, EMPTY_FORM } from '../../src/lib/form.js';
 import { sampleAi, sampleBuyerFit } from './_appMock.js';
@@ -194,14 +195,21 @@ describe('WordPress panel', () => {
     const outdated = renderToString(h(WpPanel, { wp: wp([comp({})], 'outdated') }));
     expect(outdated.indexOf(COPY.wordpress.core)).toBeLessThan(outdated.indexOf(COPY.checks.passedCount(1)));
     const clear = renderToString(h(WpPanel, { wp: wp([comp({})]) }));
-    expect(clear).toContain(COPY.checks.allClear);
+    expect(clear).not.toContain(COPY.checks.allClear);
     expect(clear).toContain(COPY.checks.passedCount(2));
     expect(clear).not.toContain(`>${COPY.wordpress.plugins}<`);
-    // Owner check: with nothing concerning, the visible part is the all-clear line then the collapsed toggle;
-    // core and the plugin are only inside the hidden passed list.
     expect(clear).toMatch(
-      new RegExp(`<p class="oa-checks__clear">${COPY.checks.allClear}</p><div class="oa-passed"><button type="button" class="oa-link-button" aria-expanded="false"[^>]*>.*?${COPY.checks.passedCount(2)}.*?</button><div id="oa-passed-[^"]*" hidden>.*?${COPY.wordpress.core}.*?</div></div><p class="oa-wp__note">`, 's'),
+      new RegExp(`<div class="oa-passed"><button type="button" class="oa-link-button" aria-expanded="false"[^>]*>.*?${COPY.checks.passedCount(2)}.*?</button><div id="oa-passed-[^"]*" hidden>.*?${COPY.wordpress.core}.*?</div></div><p class="oa-wp__note">`, 's'),
     );
+  });
+});
+
+describe('CheckList all-clear line', () => {
+  it('hidden when passed checks exist, shown when there are none', () => {
+    const withPassed = renderToString(h(CheckList, { checks: [{ id: 'sec-https', status: 'pass', detail: 'ok' }] }));
+    expect(withPassed).not.toContain(COPY.checks.allClear);
+    expect(withPassed).toContain(COPY.checks.passedCount(1));
+    expect(renderToString(h(CheckList, { checks: [] }))).toContain(COPY.checks.allClear);
   });
 });
 
@@ -251,7 +259,7 @@ describe('§1 "customer", not "buyer"', () => {
     expect(COPY.verdict.scoreLabel).toBe('Customer fit');
     expect(COPY.buyerFit.heading).toBe('Customer fit');
     expect(COPY.sectionLabels['buyer-fit']).toBe('Customer fit');
-    expect(COPY.report.tabWebsiteHint).toBe('Customer fit, security, speed');
+    expect(COPY.report.tabWebsiteHint).toBe('Customer fit, SEO, security, speed');
     expect(scoreBand(50)?.text).toBe('Losing this customer to clearer competitors');
     expect(CHECK_TEXT['geo-questions'].label).toBe("Answers customers' questions");
   });

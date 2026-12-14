@@ -38,7 +38,7 @@ export const CheckList = ({ checks }: { checks: readonly CheckResult[] }) => {
   return (
     <div class="oa-checks">
       {toAddress.length === 0 ? (
-        <p class="oa-checks__clear">{COPY.checks.allClear}</p>
+        passed.length === 0 && <p class="oa-checks__clear">{COPY.checks.allClear}</p>
       ) : (
         <ul class="oa-checklist">
           {toAddress.map((c) => (

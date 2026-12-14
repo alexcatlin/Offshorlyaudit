@@ -122,7 +122,6 @@ export const WpPanel = ({ wp }: { wp: WordPressInfo }) => {
       <h4 class="oa-wp__heading">{W.heading}</h4>
       <p class="oa-muted">{W.intro}</p>
 
-      {corePassed && open.length === 0 && <p class="oa-checks__clear">{COPY.checks.allClear}</p>}
       {!corePassed && <Core wp={wp} />}
       {open.length > 0 && (
         <>

@@ -165,7 +165,7 @@ const ACTIONS = {
   waiting: 'Available when the report has finished loading.',
   preparing: (fit: boolean, ai: boolean) => {
     const what = [fit && 'customer fit', ai && 'AI ideas'].filter(Boolean).join(' and ') || 'AI ideas';
-    return `Still working on your ${what}. You can save or share the full report when it is ready.`;
+    return `Finishing your ${what}…`;
   },
   done: 'Your full report is ready.',
   printOrphan: "Open this page from the report's Save as PDF button.",
@@ -175,8 +175,7 @@ const ACTIONS = {
   /** Clipboard refused (e.g. inside an iframe): the URL is shown selected instead. */
   linkReady: 'Select the link and copy it.',
   linkScope: (date: string) => `Anyone with this link can view this report, including your answers, until ${date}.`,
-  linkEmailed: (masked: string, date: string) =>
-    `We emailed a link to ${masked}. Anyone with it can view this report, including your answers, until ${date}.`,
+  linkEmailed: (masked: string) => `Emailed to ${masked}. Check your spam folder if it does not arrive.`,
   linkLabel: 'Link to this report',
   deleteLink: 'Delete link',
   deleteTitle: 'Delete this link?',
@@ -193,11 +192,10 @@ const ACTIONS = {
   emailShort: 'Email',
   emailTitle: 'Email this report',
   emailSending: 'Sending…',
-  emailDone: 'Report emailed',
+  emailDone: 'Email sent',
   emailConfirm: (masked: string) => `We'll email a link to this report to ${masked}. We only send to the address you entered.`,
   emailSend: 'Send',
   emailCancel: 'Cancel',
-  emailSent: 'Sent. It should arrive in a minute or two; check your spam folder if not.',
   emailFailed: "We couldn't send the email just now. Copy the link instead.",
   emailAlready: "We've already emailed this report.",
 } as const;
@@ -402,7 +400,7 @@ export const COPY = {
     tabWebsite: 'Website audit',
     tabAi: 'Where AI can help',
     /** One line under each tab label; short enough for a 375px screen. */
-    tabWebsiteHint: 'Customer fit, security, speed',
+    tabWebsiteHint: 'Customer fit, SEO, security, speed',
     tabAiHint: 'Ideas for your business',
     /** The unselected tab's hint is an action. */
     tabWebsiteAction: 'See your scores',

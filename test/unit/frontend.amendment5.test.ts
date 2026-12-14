@@ -217,12 +217,12 @@ describe('FeedbackButtons', () => {
 });
 
 describe('ReportActions', () => {
-  it('hidden with the preparing hint while buyer fit or AI is pending', () => {
+  it('disabled with the preparing hint while buyer fit or AI is pending', () => {
     const html = renderToString(h(ReportActions, { report: report({ aiStatus: 'pending' }), mode: 'live', onPdf: () => undefined, features, session: 'S'.repeat(22) }));
     expect(html).toContain(COPY.actions.preparing(false, true));
     expect(html).toContain('<output class="oa-actions__hint"');
-    expect(html).not.toContain('<button');
-    expect(html).not.toContain(COPY.actions.pdf);
+    expect(html).toContain(COPY.actions.pdf);
+    expect(html.match(/<button[^>]*(?<![-\w])disabled(?![-\w=])/g)?.length).toBeGreaterThanOrEqual(2);
     expect(isReportSettled(report({ buyerFitStatus: 'pending' }))).toBe(false);
     expect(isReportSettled(report())).toBe(true);
   });
@@ -248,6 +248,8 @@ describe('ReportActions', () => {
     expect(html).toContain(`aria-label="${COPY.actions.pdf}"`);
     expect(html).toMatch(new RegExp(`aria-label="${COPY.actions.pdf}"[^>]*>(<svg.*?</svg>)?${COPY.actions.pdfShort}</button>`));
     expect(html).toContain(`aria-label="${COPY.actions.email}"`);
+    expect(html).not.toMatch(/Sent to |Sent\./);
+    expect(html).toContain('oa-actions__status--email');
   });
 });
 
@@ -280,9 +282,7 @@ describe('new error codes', () => {
     expect(COPY.actions.linkCopied).toBe('Link copied.');
     expect(COPY.actions.linkReady).toBe('Select the link and copy it.');
     expect(COPY.actions.linkScope('20 December 2026')).toBe('Anyone with this link can view this report, including your answers, until 20 December 2026.');
-    expect(COPY.actions.linkEmailed('j•••@acme.com', '20 December 2026')).toBe(
-      'We emailed a link to j•••@acme.com. Anyone with it can view this report, including your answers, until 20 December 2026.',
-    );
+    expect(COPY.actions.linkEmailed('j•••@acme.com')).toBe('Emailed to j•••@acme.com. Check your spam folder if it does not arrive.');
     expect(COPY.actions.deleteTitle).toBe('Delete this link?');
     expect(COPY.actions.deleteConfirm(false)).toBe("Anyone who opens it will see that the report has expired or been deleted. You can't undo this.");
     expect(COPY.actions.deleteConfirm(true)).toBe(
