@@ -1,4 +1,4 @@
-import { serviceUrl } from '../../shared/services.js';
+import { bookingUrl, serviceUrl } from '../../shared/services.js';
 import type { AuditReport } from '../../shared/types.js';
 import { COPY } from '../content/copy.js';
 import { hasOmittedChecks, healthGroups, sectionSummary } from '../lib/report.js';
@@ -28,7 +28,7 @@ export const SecuritySection = ({ report }: { report: AuditReport }) => {
       {wp && <WpPanel wp={wp} />}
       <CheckList checks={report.security.checks} />
       {hasOmittedChecks(report, 'security') && <p class="oa-muted oa-omitted">{COPY.omittedChecks}</p>}
-      <HelpLink path={serviceUrl(wp ? 'wordpress' : 'websites')} />
+      <HelpLink path={wp ? bookingUrl('foundry') : serviceUrl('websites')} />
     </Collapsible>
   );
 };

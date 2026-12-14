@@ -40,6 +40,8 @@ describe('measuresCsv', () => {
   metrics.inc('report_view', 4);
   metrics.inc('click.direct.ai', 1);
   metrics.inc('click.direct.ai-top', 1);
+  metrics.inc('click.direct.foundry', 1);
+  metrics.inc('click.shared.foundry', 3);
   metrics.inc('click.shared.audit-link', 2);
   metrics.inc('ai_attempted', 4);
   metrics.inc('ai_finished', 3);
@@ -70,7 +72,9 @@ describe('measuresCsv', () => {
 
   it('day rates: click rate, AI-finished share, average cost, thumbs', () => {
     const d = rows[1]!;
-    expect(d.click_rate_direct).toBe('0.5');
+    expect(d.click_rate_direct).toBe('0.75');
+    expect(d.clicks_direct_foundry).toBe('1');
+    expect(d.clicks_shared_foundry).toBe('3');
     expect(d.ai_finished_share).toBe('0.75');
     expect(d.avg_cost_usd).toBe('0.3');
     expect(d.thumbs_up).toBe('1');
@@ -90,7 +94,9 @@ describe('measuresCsv', () => {
     expect(t.reports_viewed).toBe('10');
     expect(t.clicks_direct_ai_top).toBe('1');
     expect(t.clicks_shared_audit_link).toBe('2');
-    expect(t.click_rate_direct).toBe('0.5'); // (1+1+3)/10, not (0.5+0.5)/2
+    expect(t.clicks_direct_foundry).toBe('1');
+    expect(t.clicks_shared_foundry).toBe('3');
+    expect(t.click_rate_direct).toBe('0.6'); // (1+1+1+3)/10, not (0.75+0.5)/2
     expect(t.ai_finished_share).toBe('0.9'); // 9/10
     expect(t.avg_cost_usd).toBe('0.3');
   });

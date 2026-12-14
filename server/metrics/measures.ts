@@ -16,11 +16,13 @@ export const MEASURES_COLUMNS = [
   'clicks_direct_ai_top',
   'clicks_direct_pitch',
   'clicks_direct_website',
+  'clicks_direct_foundry',
   'clicks_direct_blocked',
   'clicks_shared_ai',
   'clicks_shared_ai_top',
   'clicks_shared_pitch',
   'clicks_shared_website',
+  'clicks_shared_foundry',
   'clicks_shared_audit_link',
   'click_rate_direct',
   'ai_attempted',
@@ -62,7 +64,7 @@ const get = (d: DayCounts | Sums | undefined, k: string): number => d?.[k] ?? 0;
 const rate = (n: number, d: number): number | '' => (d > 0 ? Number((n / d).toFixed(4)) : '');
 
 const row = (label: string, c: DayCounts | Sums, up: number, down: number): (string | number)[] => {
-  const directClicks = get(c, 'click.direct.ai') + get(c, 'click.direct.ai-top') + get(c, 'click.direct.pitch') + get(c, 'click.direct.website');
+  const directClicks = get(c, 'click.direct.ai') + get(c, 'click.direct.ai-top') + get(c, 'click.direct.pitch') + get(c, 'click.direct.website') + get(c, 'click.direct.foundry');
   return [
     label,
     get(c, 'audit_run'),
@@ -72,11 +74,13 @@ const row = (label: string, c: DayCounts | Sums, up: number, down: number): (str
     get(c, 'click.direct.ai-top'),
     get(c, 'click.direct.pitch'),
     get(c, 'click.direct.website'),
+    get(c, 'click.direct.foundry'),
     get(c, 'click.direct.blocked'),
     get(c, 'click.shared.ai'),
     get(c, 'click.shared.ai-top'),
     get(c, 'click.shared.pitch'),
     get(c, 'click.shared.website'),
+    get(c, 'click.shared.foundry'),
     get(c, 'click.shared.audit-link'),
     rate(directClicks, get(c, 'report_view')),
     get(c, 'ai_attempted'),

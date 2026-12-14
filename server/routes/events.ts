@@ -2,8 +2,8 @@
 //
 // Counts one visitor event as a daily total: the audit form shown (once per page load), a direct
 // report viewed (once per session) or a booking card clicked. Four shapes:
-//   direct   {session}                 report_view, or cta_click on ai | ai-top | pitch | website
-//   shared   {shared: true}            cta_click on ai | ai-top | pitch | website | audit-link
+//   direct   {session}                 report_view, or cta_click on ai | ai-top | pitch | website | foundry
+//   shared   {shared: true}            cta_click on ai | ai-top | pitch | website | foundry | audit-link
 //   blocked  {} (no session, no shared) cta_click on blocked (the "email already used" alert)
 //   form     {} (no session, no shared, no placement) form_view
 // Staff (allow-listed) sessions are accepted and not counted. The body, the session token and the

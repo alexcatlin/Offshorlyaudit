@@ -140,6 +140,12 @@ describe('platform detection', () => {
   it('Wix', () => {
     expect(detectPlatform({ html: fixture('html/wix.html'), headers: {} })).toMatchObject({ platform: 'wix' });
   });
+  it('Framer by generator, site-id header and asset host; build id is never a version', () => {
+    expect(detectPlatform({ html: '<head><meta name="generator" content="Framer 3420169"></head>', headers: {} })).toMatchObject({ platform: 'framer', version: null });
+    expect(detectPlatform({ html: '<html></html>', headers: { 'framer-site-id': 'abc' } }).platform).toBe('framer');
+    expect(detectPlatform({ html: '<html></html>', headers: { server: 'Framer/abc' } }).platform).toBe('unknown');
+    expect(detectPlatform({ html: '<img src="https://framerusercontent.com/images/x.png">', headers: {} }).platform).toBe('framer');
+  });
   it('Drupal generator version is reported as fact', () => {
     expect(detectPlatform({ html: '<head><meta name="Generator" content="Drupal 10 (https://www.drupal.org)"></head>', headers: {} })).toMatchObject({
       platform: 'drupal',

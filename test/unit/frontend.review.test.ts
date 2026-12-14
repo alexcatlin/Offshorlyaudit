@@ -14,11 +14,15 @@ import { BuyerFitDetail, Quote } from '../../src/components/BuyerFitDetail.js';
 import { ReportActions } from '../../src/components/ReportActions.js';
 import { ReportFooter } from '../../src/components/WhatWeRead.js';
 import { CHECK_TEXT } from '../../src/content/checkText.js';
+import { FoundryCard } from '../../src/components/FoundryCard.js';
 import { Report } from '../../src/components/Report.js';
 import { WpPanel } from '../../src/components/WpPanel.js';
 import { CheckList } from '../../src/components/CheckList.js';
+import { ForceOpenContext } from '../../src/components/Collapsible.js';
+import { SecuritySection } from '../../src/components/MeasuredSections.js';
 import { CONFIDENCE_LABELS, CONFIDENCE_MEANINGS, COPY, REGION_OPTIONS } from '../../src/content/copy.js';
 import { buildRequest, EMPTY_FORM } from '../../src/lib/form.js';
+import { foundryOffer } from '../../src/lib/report.js';
 import { sampleAi, sampleBuyerFit } from './_appMock.js';
 
 const report = (over: Partial<AuditReport> = {}): AuditReport => ({
@@ -476,5 +480,91 @@ describe('§8 general', () => {
     const stage = /\.oa-stage \{[^}]*color: (#[0-9a-f]{6})/.exec(css)?.[1] ?? '';
     expect(ratio(placeholder, '#f7f7fa')).toBeGreaterThanOrEqual(4.5); // input fill
     expect(ratio(stage, '#1c1c22')).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('Foundry card', () => {
+  const security = [
+    { id: 'sec-csp', status: 'fail', detail: 'No CSP.' },
+    { id: 'sec-spf', status: 'fail', detail: 'No SPF.' },
+    { id: 'sec-dmarc', status: 'warn', detail: 'No DMARC.' },
+    { id: 'sec-https', status: 'pass', detail: 'HTTPS.' },
+    { id: 'wp-plugins', status: 'warn', detail: 'Old plugins.' },
+  ] as const;
+  const health = [
+    { id: 'seo-h1', status: 'warn', detail: 'No h1.' },
+    { id: 'geo-nojs', status: 'fail', detail: 'Needs JS.' },
+    { id: 'geo-structured', status: 'warn', detail: 'No schema.' },
+    { id: 'seo-title', status: 'fail', detail: 'No title.' },
+    { id: 'spd-ttfb', status: 'warn', detail: 'Slow.' },
+  ] as const;
+  const on = (platform: AuditReport['cms']['platform'], sec: readonly object[] = security, hea: readonly object[] = health) =>
+    report({
+      cms: { platform },
+      security: { score: 50, checks: [...sec] },
+      health: { score: 80, checks: [...hea], measuredByGoogle: false },
+    } as Partial<AuditReport>);
+
+  it('shows for WordPress, Wix, Squarespace and Framer only', () => {
+    for (const p of ['wordpress', 'wix', 'squarespace', 'framer'] as const) expect(foundryOffer(on(p))?.platform).toBeTruthy();
+    for (const p of ['shopify', 'webflow', 'drupal', 'joomla', 'unknown'] as const) expect(foundryOffer(on(p))).toBeNull();
+  });
+
+  it('counts developer-owned issues per area, skipping email DNS, structured data, marketing items and passes', () => {
+    const offer = foundryOffer(on('wix'));
+    expect(offer?.counts).toEqual({ security: 2, seo: 2, performance: 1 });
+    expect(offer?.total).toBe(5);
+  });
+
+  it('renders the two-part heading, stat panel, per-area count notes and no repeated finding list', () => {
+    const html = renderToString(h(FoundryCard, { report: on('wix') }));
+    const text = textOnly(html);
+    expect(html).toContain('Your site runs on Wix.');
+    expect(html).toContain('Foundry can flatten it.');
+    expect(html).toContain('Foundry by Offshorly');
+    expect(html).toContain('<span class="oa-foundry__num">5</span>');
+    expect(text.replace(/\s+/g, ' ')).toContain('5 issues in areas Foundry improves');
+    expect(text).toContain('Free 30-minute call.');
+    for (const b of COPY.foundry.benefits) expect(text).toContain(b.label);
+    expect(html.match(/oa-tile__title/g)).toHaveLength(4);
+    expect(html.match(/oa-pill--warn/g)).toHaveLength(3);
+    expect(text).toContain('2 issues found');
+    expect(text).toContain('1 issue found');
+    expect(html).not.toContain('oa-checklist');
+    expect(html).not.toContain('oa-check');
+    expect(html).toContain('Book a call about Foundry');
+    expect(html).toContain('utm_content=foundry');
+    expect(renderToString(h(FoundryCard, { report: on('unknown') }))).toBe('');
+  });
+
+  it('uses the singular caption for one issue and omits notes for empty areas', () => {
+    const html = renderToString(h(FoundryCard, { report: on('wix', [security[0]], []) }));
+    expect(html).toContain('<span class="oa-foundry__num">1</span>');
+    expect(textOnly(html).replace(/\s+/g, ' ')).toContain('1 issue in areas Foundry improves');
+    expect(html).toContain('<span class="oa-foundry__unit">issue</span>');
+    expect(html.match(/oa-pill--warn/g)).toHaveLength(1);
+    expect(textOnly(html)).toContain('1 issue found');
+  });
+
+  it('renders tiles with no stat panel or notes when nothing is found', () => {
+    const html = renderToString(h(FoundryCard, { report: on('wix', [security[3]], []) }));
+    expect(html.match(/oa-tile__title/g)).toHaveLength(4);
+    expect(html).not.toContain('oa-foundry__stat');
+    expect(textOnly(html)).not.toContain('in areas Foundry improves');
+    expect(html).not.toContain('oa-pill');
+  });
+});
+
+describe('SecuritySection help link', () => {
+  const link = (cms: AuditReport['cms']) =>
+    renderToString(h(ForceOpenContext.Provider, { value: true }, h(SecuritySection, { report: report({ cms }) }))).match(/<p class="oa-helplink"><a[^>]*href="([^"]*)"/)?.[1];
+
+  it('points WordPress sites at the Foundry booking call', () => {
+    const wp: WordPressInfo = { core: { version: '6.8', source: 'generator', latest: '6.8', status: 'latest' }, components: [], xmlrpcAdvertised: false, versionExposed: true, vulnSource: null };
+    expect(link({ platform: 'wordpress', wordpress: wp })).toContain('utm_content=foundry');
+  });
+
+  it('keeps other platforms on the websites service page', () => {
+    expect(link({ platform: 'wix' })).toContain('/websites/');
   });
 });

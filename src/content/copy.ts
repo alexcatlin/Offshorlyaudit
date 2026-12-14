@@ -16,7 +16,7 @@ import type {
   Region,
   TeamSize,
 } from '../../shared/types.js';
-import { REGIONS } from '../../shared/types.js';
+import { FOUNDRY_PLATFORMS, REGIONS } from '../../shared/types.js';
 import { INDUSTRIES, INDUSTRY_IDS } from '../../shared/industries.js';
 import { CTA } from '../../shared/services.js';
 
@@ -528,6 +528,36 @@ export const COPY = {
     heading: 'Fix these first',
     intro: 'The changes we would make first, across everything we checked.',
     empty: 'Nothing urgent stood out. Everything we checked is in order or close to it.',
+  },
+
+  foundry: {
+    platforms: FOUNDRY_PLATFORMS,
+    // TBC
+    eyebrow: 'Foundry by Offshorly',
+    // TBC
+    heading: (platform: string) => `Your site runs on ${platform}.`,
+    // TBC
+    headingAccent: 'Foundry can flatten it.',
+    // TBC
+    foundUnit: (n: number) => (n === 1 ? 'issue' : 'issues'),
+    // TBC
+    foundCaption: 'in areas Foundry improves',
+    // TBC
+    count: (n: number) => `${n} ${n === 1 ? 'issue' : 'issues'} found`,
+    // TBC
+    pitch: (platform: string) =>
+      `Foundry is our service that copies your ${platform} site and rebuilds it as a flat site. It keeps the look and removes the moving parts that cause problems.`,
+    // TBC
+    benefits: [
+      { label: 'Security', area: 'security', text: 'Flat pages have no database or admin login to attack.' },
+      { label: 'SEO', area: 'seo', text: 'Clean, complete pages that search engines read in full.' },
+      { label: 'Performance', area: 'performance', text: 'Pages are built ahead of time, so they load fast.' },
+      { label: 'AI-managed content', area: null, text: 'AI keeps your content up to date, and our team checks every change.' },
+    ] as const,
+    // TBC
+    button: 'Book a call about Foundry',
+    // TBC
+    buttonNote: 'Free 30-minute call.',
   },
 
   security: {

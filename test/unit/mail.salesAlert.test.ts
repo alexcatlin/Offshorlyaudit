@@ -82,7 +82,7 @@ describe('buildSalesAlert', () => {
         `New audit lead: ${NAME} (acme.example)`,
         `Email: ${EMAIL}\nWebsite: https://acme.example/\nMarketing emails: Opted in\nBusiness: Bookkeeping · 11-50 people · UK and Ireland`,
         'Customer fit: 62/100 (Credible, with gaps this customer will notice)\nSecurity: 71/100\nWebsite health: 64/100\nChecks: 1 failed, 1 to check',
-        'What eats their week: "Invoices"\nIndustry: Accounting and bookkeeping (inferred from the site)\nTools they use: Xero, HubSpot, Slack',
+        'Platform: WordPress · Foundry candidate\nWhat eats their week: "Invoices"\nIndustry: Accounting and bookkeeping (inferred from the site)\nTools they use: Xero, HubSpot, Slack',
         'Fix these first:\n1. No HSTS header.',
         `AI ideas in their report:\n${sampleAi().opportunities.map((o) => `- ${o.title}`).join('\n')}`,
         "Internal sales alert. It contains a lead's personal details, so keep it within the sales team.",
@@ -234,7 +234,19 @@ describe('buildSalesAlert', () => {
     expect(build({ ai: given }).html).toContain('&middot; they told us');
     const bare = aiResult();
     bare.ai!.industry = undefined as never;
-    expect(build({ ai: bare }).html).not.toContain('The business');
+    expect(build({ ai: bare, report: report({ cms: { platform: 'unknown' } }) }).html).not.toContain('The business');
+  });
+
+  it('platform row: Foundry candidate for the four site builders, none for other or unknown platforms', () => {
+    const wix = build({ report: report({ cms: { platform: 'wix' } }) });
+    expect(wix.text).toContain('Platform: Wix · Foundry candidate');
+    expect(wix.html).toContain('>Platform</div>');
+    expect(wix.html).toContain('Wix <span style="font-weight:400;color:#64646e">&middot; Foundry candidate</span>');
+    for (const platform of ['shopify', 'unknown'] as const) {
+      const m = build({ report: report({ cms: { platform } }) });
+      expect(m.text).not.toContain('Platform:');
+      expect(m.html).not.toContain('>Platform</div>');
+    }
   });
 
   it('tools split on comma and semicolon, trimmed, empties dropped, each chip escaped', () => {
