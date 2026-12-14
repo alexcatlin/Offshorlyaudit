@@ -14,9 +14,10 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { bookingUrl } from '../../shared/services.js';
 import type { ShareCreated } from '../../shared/types.js';
 import type { CrmSync } from '../crm/sync.js';
-import type { DailyCounter, SlidingWindowLimiter } from '../http/limits.js';
+import type { DailyCounter, LimitResult, SlidingWindowLimiter } from '../http/limits.js';
 import { sendError } from '../http/security.js';
-import { EMAIL_INVALID_MESSAGE, EMAIL_MAX, emailKey, logHash, validEmail } from '../lead/email.js';
+import { EMAIL_INVALID_MESSAGE, EMAIL_MAX, emailKey, isAllowlisted, logHash, validEmail } from '../lead/email.js';
+import type { Allowlist } from '../lead/email.js';
 import { buildReportEmail, reportEmailFields } from '../mail/reportEmail.js';
 import type { MetricsStore } from '../metrics/store.js';
 import type { Mailer } from '../mail/types.js';
@@ -58,6 +59,7 @@ export interface EmailRouteDeps {
   limiter: SlidingWindowLimiter;
   /** 3 sends per 24 h per email key (across sessions). */
   perKey: SlidingWindowLimiter;
+  allowlist: Allowlist;
   /** MAIL_DAILY_MAX across all visitors. */
   daily: DailyCounter;
   footerLine: string;
@@ -66,6 +68,11 @@ export interface EmailRouteDeps {
 /** Same comparison cost whatever the input: both sides are fixed-length digests. */
 const sameKey = (a: string, b: string): boolean =>
   timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
+
+const takePerKey = (mail: EmailRouteDeps, key: string, email: string) =>
+  isAllowlisted(mail.allowlist, email)
+    ? { hit: { ok: true } as LimitResult, refund: () => undefined }
+    : { hit: mail.perKey.hit(key), refund: () => mail.perKey.refund(key) };
 
 export const registerShareRoutes = (app: FastifyInstance, deps: ShareRouteDeps): void => {
   /** One create at a time per session, so a double click can't make two files. */
@@ -183,12 +190,16 @@ export const registerShareRoutes = (app: FastifyInstance, deps: ShareRouteDeps):
       if (session.emailSent || sending.has(session)) {
         return sendError(reply, 409, { code: 'already_sent', error: 'This report has already been emailed.' });
       }
-      const perKey = mail.perKey.hit(key);
+      const { hit: perKey, refund: refundKey } = takePerKey(mail, key, email);
       if (!perKey.ok) {
-        return sendError(reply, 429, { code: 'rate_limited', error: 'Too many requests. Please try again later.', retryAfterSec: perKey.retryAfterSec });
+        return sendError(reply, 429, {
+          code: 'rate_limited',
+          error: "We've already emailed this address a few times today. Copy the link instead, or try again tomorrow.",
+          retryAfterSec: perKey.retryAfterSec,
+        });
       }
       if (!mail.daily.tryTake()) {
-        mail.perKey.refund(key);
+        refundKey();
         req.log.warn(meta, 'report_email daily cap reached');
         return sendError(reply, 503, { code: 'busy', error: 'Email is busy right now. Please copy the link instead.' });
       }
@@ -196,7 +207,7 @@ export const registerShareRoutes = (app: FastifyInstance, deps: ShareRouteDeps):
       try {
         const created = await createOnce(req, session);
         if (created === 'not_ready' || created === 'unavailable') {
-          mail.perKey.refund(key);
+          refundKey();
           mail.daily.refund();
           return created === 'not_ready'
             ? sendError(reply, 409, { code: 'not_ready', error: 'The report is still being prepared.' })
@@ -204,7 +215,7 @@ export const registerShareRoutes = (app: FastifyInstance, deps: ShareRouteDeps):
         }
         const report = await deps.store.get(created.shareId);
         if (!report) {
-          mail.perKey.refund(key);
+          refundKey();
           mail.daily.refund();
           return sendError(reply, 503, { code: 'share_unavailable', error: UNAVAILABLE });
         }

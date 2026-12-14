@@ -210,8 +210,32 @@ describe('Phase 4: POST /api/share/email', () => {
     const r = await start(app, email);
     const res = await sendEmail(app, r.session, email);
     expect(res.statusCode).toBe(429);
-    expect(res.json()).toMatchObject({ code: 'rate_limited' });
+    expect(res.json()).toMatchObject({ code: 'rate_limited', error: expect.stringContaining('already emailed this address') });
     expect(m.sent).toHaveLength(3);
+  });
+
+  it('allow-listed address skips the per-key cap: more than 3 sends across sessions, all 202', async () => {
+    const m = fakeMailer();
+    app = await build({ mailer: m.mailer });
+    const email = 'staff@offshorly.com';
+    for (let i = 0; i < 5; i++) {
+      const r = await start(app, email);
+      expect((await sendEmail(app, r.session, email)).statusCode).toBe(202);
+    }
+    expect(m.sent).toHaveLength(5);
+  });
+
+  it('allow-listed address is still stopped by the 5/h per-IP limiter', async () => {
+    const m = fakeMailer();
+    app = await build({ mailer: m.mailer });
+    const email = 'staff@offshorly.com';
+    for (let i = 0; i < 5; i++) {
+      const r = await start(app, email);
+      expect((await sendEmail(app, r.session, email)).statusCode).toBe(202);
+    }
+    const r = await start(app, email);
+    expect((await sendEmail(app, r.session, email)).statusCode).toBe(429);
+    expect(m.sent).toHaveLength(5);
   });
 
   it('global MAIL_DAILY_MAX → 503 busy', async () => {
