@@ -58,7 +58,7 @@ const WebsitePanel = ({ report }: { report: AuditReport }) => {
     <>
       <VerdictCard report={report} />
       <ScoreTiles report={report} />
-      <div class={showBuyerFitBlocks ? 'oa-split' : 'oa-split oa-split--single'}>
+      <div class="oa-split">
         <WhatsWorking report={report} />
         <FixFirst report={report} />
       </div>

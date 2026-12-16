@@ -443,8 +443,10 @@ describe('§8 general', () => {
     expect(html).not.toContain('How well your site persuades');
   });
 
-  it('"What\'s working" and "Fix these first" sit side by side from 780px, as in production', () => {
-    expect(css).toMatch(/@media \(min-width: 780px\) \{\s*\.oa-split \{\s*grid-template-columns: 2fr 3fr;\s*\}\s*\.oa-split--single \{\s*grid-template-columns: 1fr;/);
+  it('"What\'s working" and "Fix these first" stack full width, with a 3-column strip and two fix columns from 780px', () => {
+    expect(css).toMatch(/\.oa-split \{\s*display: grid;\s*grid-template-columns: 1fr;/);
+    expect(css).toMatch(/@media \(min-width: 780px\) \{\s*\.oa-working__list \{\s*display: grid;\s*grid-template-columns: repeat\(3, 1fr\);/);
+    expect(css).toMatch(/\.oa-split \.oa-fixfirst__list \{\s*display: block;\s*column-count: 2;/);
   });
 
   it('the web-search line is unchanged from production', () => {

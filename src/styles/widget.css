@@ -1264,15 +1264,6 @@ p + .oa-skeleton {
   align-items: start;
 }
 
-@media (min-width: 780px) {
-  .oa-split {
-    grid-template-columns: 2fr 3fr;
-  }
-  .oa-split--single {
-    grid-template-columns: 1fr;
-  }
-}
-
 .oa-working__list {
   display: flex;
   flex-direction: column;
@@ -1355,6 +1346,30 @@ p + .oa-skeleton {
   color: var(--oa-muted-strong);
   margin-top: 2px;
   overflow-wrap: anywhere;
+}
+
+@media (min-width: 780px) {
+  .oa-working__list {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px 24px;
+  }
+  /* Columns, not grid: the numbers read down the left column, then the right. */
+  .oa-split .oa-fixfirst__list {
+    display: block;
+    column-count: 2;
+    column-gap: 28px;
+  }
+  /* No divider lines here: CSS cannot tell which item ends a column. */
+  .oa-split .oa-fixfirst__item {
+    break-inside: avoid;
+    margin-bottom: 22px;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .oa-split .oa-fixfirst__item:last-child {
+    margin-bottom: 0;
+  }
 }
 
 /* CTA */
