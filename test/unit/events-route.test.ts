@@ -32,7 +32,7 @@ describe('POST /api/event', () => {
     const m = new MemoryMetricsStore();
     app = await build(m);
     const s = await session(app);
-    for (const placement of ['ai', 'ai-top', 'pitch', 'website']) {
+    for (const placement of ['ai', 'ai-top', 'pitch', 'website', 'foundry']) {
       expect((await post(app, { event: 'cta_click', placement, session: s })).statusCode).toBe(204);
     }
     expect((await post(app, { event: 'report_view', session: s })).statusCode).toBe(204);
@@ -42,6 +42,7 @@ describe('POST /api/event', () => {
     expect(d['click.direct.ai-top']).toBe(1);
     expect(d['click.direct.pitch']).toBe(1);
     expect(d['click.direct.website']).toBe(1);
+    expect(d['click.direct.foundry']).toBe(1);
     expect(d.report_view).toBe(1);
   });
 
@@ -50,10 +51,12 @@ describe('POST /api/event', () => {
     app = await build(m);
     expect((await post(app, { event: 'cta_click', placement: 'audit-link', shared: true })).statusCode).toBe(204);
     expect((await post(app, { event: 'cta_click', placement: 'ai-top', shared: true })).statusCode).toBe(204);
+    expect((await post(app, { event: 'cta_click', placement: 'foundry', shared: true })).statusCode).toBe(204);
     expect((await post(app, { event: 'cta_click', placement: 'blocked' })).statusCode).toBe(204);
     const d = today(m);
     expect(d['click.shared.audit-link']).toBe(1);
     expect(d['click.shared.ai-top']).toBe(1);
+    expect(d['click.shared.foundry']).toBe(1);
     expect(d['click.direct.blocked']).toBe(1);
   });
 

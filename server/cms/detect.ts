@@ -53,6 +53,12 @@ const RULES: PlatformRule[] = [
     headers: [['server', /squarespace/i]],
   },
   {
+    platform: 'framer',
+    generator: /^\s*framer\b/i,
+    html: [/framerusercontent\.com/i],
+    headers: [['framer-site-id', /./]],
+  },
+  {
     platform: 'webflow',
     generator: /webflow/i,
     html: [/\bdata-wf-(page|site)=/i, /(assets|uploads-ssl)\.website-files\.com/i, /cdn\.prod\.website-files\.com/i],
@@ -76,7 +82,8 @@ const RULES: PlatformRule[] = [
   },
 ];
 
-const versionFrom = (generator: string): string | null => generator.match(/\b(\d+(?:\.\d+){0,3})\b/)?.[1] ?? null;
+const versionFrom = (generator: string): string | null =>
+  /^\s*framer\b/i.test(generator) ? null : /\b(\d+(?:\.\d+){0,3})\b/.exec(generator)?.[1] ?? null;
 
 export const isWordPressGenerator = (g: string): boolean => /^\s*WordPress\b/i.test(g);
 

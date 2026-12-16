@@ -427,6 +427,151 @@ button {
   margin-bottom: 16px;
 }
 
+.oa-foundry {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(127, 103, 246, 0.07), transparent 55%), var(--oa-white);
+  box-shadow: var(--oa-shadow);
+}
+
+.oa-foundry::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--oa-gradient);
+}
+
+.oa-foundry__head {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.oa-foundry__title {
+  font-size: 28px;
+  margin-bottom: 12px;
+}
+
+.oa-foundry__title span {
+  display: block;
+}
+
+.oa-foundry__accent {
+  color: var(--oa-purple-text);
+}
+
+.oa-foundry__pitch {
+  max-width: 65ch;
+  font-size: 16px;
+}
+
+.oa-foundry__stat {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.oa-foundry__ring {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  border: 5px solid transparent;
+  border-radius: 50%;
+  background: linear-gradient(var(--oa-white), var(--oa-white)) padding-box, var(--oa-gradient) border-box;
+  box-shadow: 0 0 0 8px rgba(127, 103, 246, 0.08);
+}
+
+.oa-foundry__num {
+  font-family: var(--oa-font-heading);
+  font-weight: 600;
+  font-size: 30px;
+  line-height: 1;
+  color: var(--oa-purple-text);
+}
+
+.oa-foundry__unit {
+  margin-top: 2px;
+  font-family: var(--oa-font-heading);
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--oa-muted-strong);
+}
+
+.oa-foundry__caption {
+  max-width: 200px;
+  font-size: 14px;
+  color: var(--oa-muted-strong);
+}
+
+.oa-foundry__tilehead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.oa-foundry__tilehead .oa-tile__title {
+  margin-bottom: 0;
+}
+
+.oa-foundry .oa-tile__text {
+  flex: 1;
+}
+
+.oa-foundry .oa-tiles {
+  margin-bottom: 20px;
+}
+
+.oa-foundry__action {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  text-align: center;
+}
+
+@media (min-width: 600px) {
+  .oa-foundry__head {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 28px;
+    align-items: center;
+  }
+  .oa-foundry__head:has(.oa-foundry__stat) {
+    grid-auto-columns: minmax(0, 1fr) 200px;
+  }
+  .oa-foundry__stat {
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
+  }
+  .oa-foundry__ring {
+    width: 132px;
+    height: 132px;
+  }
+  .oa-foundry__num {
+    font-size: 54px;
+  }
+  .oa-foundry__unit {
+    font-size: 13px;
+  }
+  .oa-foundry__action {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    text-align: left;
+  }
+}
+
 .oa-eyebrow {
   font-family: var(--oa-font-heading);
   font-weight: 500;
@@ -1119,15 +1264,6 @@ p + .oa-skeleton {
   align-items: start;
 }
 
-@media (min-width: 780px) {
-  .oa-split {
-    grid-template-columns: 2fr 3fr;
-  }
-  .oa-split--single {
-    grid-template-columns: 1fr;
-  }
-}
-
 .oa-working__list {
   display: flex;
   flex-direction: column;
@@ -1210,6 +1346,30 @@ p + .oa-skeleton {
   color: var(--oa-muted-strong);
   margin-top: 2px;
   overflow-wrap: anywhere;
+}
+
+@media (min-width: 780px) {
+  .oa-working__list {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px 24px;
+  }
+  /* Columns, not grid: the numbers read down the left column, then the right. */
+  .oa-split .oa-fixfirst__list {
+    display: block;
+    column-count: 2;
+    column-gap: 28px;
+  }
+  /* No divider lines here: CSS cannot tell which item ends a column. */
+  .oa-split .oa-fixfirst__item {
+    break-inside: avoid;
+    margin-bottom: 22px;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .oa-split .oa-fixfirst__item:last-child {
+    margin-bottom: 0;
+  }
 }
 
 /* CTA */

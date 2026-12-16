@@ -49,7 +49,7 @@ describe('MemoryMetricsStore', () => {
   });
 
   it('has a counter for every direct and shared placement', () => {
-    for (const n of ['click.direct.ai-top', 'click.direct.blocked', 'click.shared.audit-link', 'click.shared.ai-top']) {
+    for (const n of ['click.direct.ai-top', 'click.direct.foundry', 'click.shared.foundry', 'click.direct.blocked', 'click.shared.audit-link', 'click.shared.ai-top']) {
       expect(COUNTER_NAMES).toContain(n);
     }
   });

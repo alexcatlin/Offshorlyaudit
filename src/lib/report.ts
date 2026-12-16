@@ -85,6 +85,25 @@ export const splitChecks = (checks: readonly CheckResult[]): SplitChecks => {
   };
 };
 
+const FOUNDRY_SKIP: ReadonlySet<string> = new Set(['sec-spf', 'sec-dmarc', 'geo-structured']);
+
+export interface FoundryOffer {
+  platform: string;
+  total: number;
+  counts: { security: number; seo: number; performance: number };
+}
+
+export const foundryOffer = (r: AuditReport): FoundryOffer | null => {
+  const platform = COPY.foundry.platforms[r.cms.platform];
+  if (!platform) return null;
+  const findings = splitChecks([...r.security.checks, ...r.health.checks]).toAddress.filter(
+    (c) => CHECKS[c.id].owner === 'developer' && !FOUNDRY_SKIP.has(c.id),
+  );
+  const count = (...prefixes: string[]) => findings.filter((c) => prefixes.some((p) => c.id.startsWith(p))).length;
+  const counts = { security: count('sec-', 'wp-'), seo: count('seo-', 'geo-'), performance: count('spd-') };
+  return { platform, counts, total: counts.security + counts.seo + counts.performance };
+};
+
 const HEALTH_GROUPS = [
   { prefix: 'seo-', label: COPY.health.groups.seo },
   { prefix: 'geo-', label: COPY.health.groups.geo },

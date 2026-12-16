@@ -1,6 +1,6 @@
 // DEV ONLY. Fake API for building the UI before the real routes exist.
 // Enabled by ?mock=1 when import.meta.env.DEV is true (see src/api.ts); never in production builds.
-// Pick a variant with &case=full|no-wp|ai-unavailable|buyerfit-unavailable|thin|error-unreadable|rate-limited.
+// Pick a variant with &case=full|no-wp|wix|framer|ai-unavailable|buyerfit-unavailable|thin|error-unreadable|rate-limited.
 // &emailUsed=1 answers every POST with 409 email_used; a blank or malformed email gets 400 email_invalid.
 // Amendment 5: POST /api/audit adds a fake session + features; /api/feedback answers 204
 // (&sessionExpired=1 → 410); /api/share creates/deletes an in-memory snapshot and
@@ -45,6 +45,8 @@ export const MOCK_MARKER = '__OA_DEV_MOCK_API__';
 type MockCase =
   | 'full'
   | 'no-wp'
+  | 'wix'
+  | 'framer'
   | 'ai-unavailable'
   | 'buyerfit-unavailable'
   | 'thin'
@@ -54,6 +56,8 @@ type MockCase =
 const CASES: readonly MockCase[] = [
   'full',
   'no-wp',
+  'wix',
+  'framer',
   'ai-unavailable',
   'buyerfit-unavailable',
   'thin',
@@ -304,7 +308,8 @@ const aiSection = (req: AuditRequest, domain: string): AiSection => ({
 
 const baseReport = (req: AuditRequest, mockCase: MockCase): AuditReport => {
   const domain = domainOf(req.url);
-  const wp = mockCase !== 'no-wp';
+  const builder = mockCase === 'wix' || mockCase === 'framer';
+  const wp = mockCase !== 'no-wp' && !builder;
   const security = securityChecks(wp);
   const health = healthChecks();
   const thin = mockCase === 'thin';
@@ -327,7 +332,7 @@ const baseReport = (req: AuditRequest, mockCase: MockCase): AuditReport => {
     fixture: true,
     security: { score: wp ? 61 : 74, checks: security },
     health: { score: 79, checks: health, measuredByGoogle: false },
-    cms: wp ? wordpressCms() : { platform: 'shopify' },
+    cms: wp ? wordpressCms() : { platform: builder ? mockCase : 'shopify' },
     stack: [
       { id: 'cf7', name: 'Contact Form 7', category: 'forms' },
       { id: 'workable', name: 'Workable', category: 'recruitment' },

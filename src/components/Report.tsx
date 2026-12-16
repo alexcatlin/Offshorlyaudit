@@ -12,6 +12,7 @@ import { Cta } from './Cta.js';
 import type { Vote, VoteHandler } from './FeedbackButtons.js';
 import { FixFirst } from './FixFirst.js';
 import { FixtureBanner } from './FixtureBanner.js';
+import { FoundryCard } from './FoundryCard.js';
 import { HealthSection, SecuritySection } from './MeasuredSections.js';
 import { ScoreTiles } from './ScoreTiles.js';
 import { VerdictCard } from './VerdictCard.js';
@@ -57,10 +58,11 @@ const WebsitePanel = ({ report }: { report: AuditReport }) => {
     <>
       <VerdictCard report={report} />
       <ScoreTiles report={report} />
-      <div class={showBuyerFitBlocks ? 'oa-split' : 'oa-split oa-split--single'}>
+      <div class="oa-split">
         <WhatsWorking report={report} />
         <FixFirst report={report} />
       </div>
+      <FoundryCard report={report} />
       <Cta variant="website" />
       {showBuyerFitBlocks && (
         <>

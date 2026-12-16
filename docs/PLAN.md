@@ -172,7 +172,7 @@ Master agent: claude-opus-5-5 - high
 
 ### Phase 4: CMS and WordPress
 - **Files:** `server/cms/detect.ts`, `version.ts`, `wordpressOrg.ts`, `wordfence.ts`, `wpChecks.ts`.
-- **Platform detection:** wordpress, shopify, wix, squarespace, webflow, drupal, joomla, unknown, from generator meta and asset hosts. Only WordPress gets version and security lookups.
+- **Platform detection:** wordpress, shopify, wix, squarespace, framer, webflow, drupal, joomla, unknown, from generator meta and asset hosts. Only WordPress gets version and security lookups.
 - **Core version** sources, in order:
   1. generator `WordPress X`
   2. the linked feed `<generator>…?v=X`
@@ -462,7 +462,7 @@ interface WpComponent {
   status: 'up_to_date'|'outdated'|'fix_available'|'unknown';
 }
 interface CmsInfo {
-  platform: 'wordpress'|'shopify'|'wix'|'squarespace'|'webflow'|'drupal'|'joomla'|'unknown';
+  platform: 'wordpress'|'shopify'|'wix'|'squarespace'|'framer'|'webflow'|'drupal'|'joomla'|'unknown';
   version?: string|null;                       // non-WP generator version, fact only
   wordpress?: {
     core: { version: string|null; source: 'generator'|'feed'|'asset'|null; latest: string|null;
