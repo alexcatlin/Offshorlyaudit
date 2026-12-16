@@ -584,6 +584,14 @@ export const createMockTransport = (search: string): Transport => {
     };
   };
 
+  const emailCheckMock = async (body: unknown): Promise<HttpResult> => {
+    await wait(400);
+    const domain = ((body as { email?: string } | undefined)?.email ?? '').split('@').pop()?.toLowerCase();
+    return domain === 'nxdomain.example' || domain === 'mailinator.com' || domain === 'gmai.com'
+      ? { status: 400, body: { code: 'email_invalid', error: '[Sample] Email not accepted.' } }
+      : { status: 204, body: null };
+  };
+
   return async (method, path, body): Promise<HttpResult> => {
     if (method === 'POST' && path === '/api/audit') {
       await wait(POST_DELAY_MS);
@@ -611,13 +619,7 @@ export const createMockTransport = (search: string): Transport => {
 
     if (path === '/api/event' && method === 'POST') return { status: 204, body: null };
 
-    if (path === '/api/email-check' && method === 'POST') {
-      await wait(400);
-      const domain = ((body as { email?: string } | undefined)?.email ?? '').split('@').pop()?.toLowerCase();
-      return domain === 'nxdomain.example' || domain === 'mailinator.com' || domain === 'gmai.com'
-        ? { status: 400, body: { code: 'email_invalid', error: '[Sample] Email not accepted.' } }
-        : { status: 204, body: null };
-    }
+    if (path === '/api/email-check' && method === 'POST') return emailCheckMock(body);
 
     if (path === '/api/advanced/questions' && method === 'POST') return advancedQuestionsMock(body);
 

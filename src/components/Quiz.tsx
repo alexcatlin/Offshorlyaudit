@@ -173,6 +173,10 @@ const DidYouMean = ({ hint, onPick, disabled, gap }: { hint: string | null; onPi
     </>
   ) : null;
 
+const isResume = (code: Props['errorCode']) => code === 'email_invalid' || code === 'email_used';
+const chipShown = (hint: string | null, emailError: string | null, urlError: string | null) => !!hint && !emailError && !urlError;
+const goLabel = (resume: boolean) => (resume ? Q.last : Q.start);
+
 export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props) => {
   const { steps, pickers, copy: T } = doorKit(ai);
   const LAST = steps.length;
@@ -181,7 +185,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
   const [urlError, setUrlError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(errorCode === 'email_invalid' ? error : null);
   const formError = errorCode === 'email_invalid' ? null : error;
-  const resume = errorCode === 'email_invalid' || errorCode === 'email_used';
+  const resume = isResume(errorCode);
   const [hint, setHint] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const checkingRef = useRef(false);
@@ -210,7 +214,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
     postScrollTop();
   }, [step]);
 
-  const showChip = !!hint && !emailError && !urlError;
+  const showChip = chipShown(hint, emailError, urlError);
   const applyHint = () => {
     setV((p) => ({ ...p, email: hint ?? p.email }));
     setEmailError(null);
@@ -327,7 +331,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
                 </label>
               </div>
               <button type="submit" class="oa-button oa-button--primary oa-quiz__go" disabled={checking}>
-                {resume ? Q.last : Q.start}
+                {goLabel(resume)}
                 {checking && <Spinner small />}
               </button>
             </div>
