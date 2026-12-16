@@ -49,9 +49,9 @@ export const CRM_MAX_QUEUE = 500;
 export const CRM_DEDUPE_TTL_MS = 24 * 60 * 60 * 1000;
 const DEDUPE_MAX = 10_000;
 
-/** The Person is attached to the site's Company only when the email domain and the audited
- *  domain are the same organisation (equal, or one a subdomain of the other) and the email
- *  isn't free-mail. */
+/** The audited domain when the email domain is the same organisation (equal, or one a
+ *  subdomain of the other) and the email isn't free-mail, else null. `run` attaches the Person
+ *  to the site's Company on a non-null result, and also for free-mail emails. */
 export const companyDomainFor = (email: string, auditedDomain: string): string | null => {
   const e = emailDomain(email).replace(/^www\./, '');
   const a = auditedDomain.toLowerCase().replace(/^www\./, '');

@@ -128,7 +128,7 @@ export const hostOfLink = (url: string): string =>
     .replace(/:\d+$/, '')
     .replace(/^www\./, '');
 
-/** A filter value in double quotes. Callers only pass validated emails/domains (no `"`). */
+/** A filter value in double quotes. Callers only pass validated emails, domains, or names built from a domain (no `"`). */
 const quoted = (v: string): string => `"${v.replace(/"/g, '')}"`;
 
 export const createTwentyClient = (opts: TwentyClientOptions): TwentyClient => {
