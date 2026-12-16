@@ -49,8 +49,9 @@ export const CRM_MAX_QUEUE = 500;
 export const CRM_DEDUPE_TTL_MS = 24 * 60 * 60 * 1000;
 const DEDUPE_MAX = 10_000;
 
-/** The Company is only touched when the email domain and the audited domain are the same
- *  organisation (equal, or one a subdomain of the other) and the email isn't free-mail. */
+/** The Person is attached to the site's Company only when the email domain and the audited
+ *  domain are the same organisation (equal, or one a subdomain of the other) and the email
+ *  isn't free-mail. */
 export const companyDomainFor = (email: string, auditedDomain: string): string | null => {
   const e = emailDomain(email).replace(/^www\./, '');
   const a = auditedDomain.toLowerCase().replace(/^www\./, '');
@@ -170,6 +171,18 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
     await step('note advanced', meta, () => client.updateNote(noteId, `${current.trimEnd()}\n\n${job.markdown}`));
   };
 
+  const syncOpportunity = async (meta: Record<string, unknown>, name: string, personId: string, companyId: string | undefined): Promise<string | undefined> => {
+    try {
+      return await step('opportunity', meta, async () =>
+        (await client.findOpportunityByName(name)) ??
+        (await client.createOpportunity({ name, pointOfContactId: personId, ...(companyId ? { companyId } : {}) })),
+      );
+    } catch (e) {
+      if (!(e instanceof StepFailed)) throw e;
+      return undefined;
+    }
+  };
+
   const run = async ({ lead, entry, cacheHit }: Extract<Job, { kind: 'audit' }>): Promise<void> => {
     const report = entry.report;
     const meta = { emailHash: logHash(lead.emailHash), domain: report.domain };
@@ -188,7 +201,9 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
       costUsd: cost?.cost_usd ?? null,
     });
 
-    const companyDomain = companyDomainFor(lead.email, report.domain);
+    const siteDomain = report.domain.toLowerCase().replace(/^www\./, '');
+    const companyDomain = isFreemailDomain(siteDomain) ? null : siteDomain;
+    const linkCompany = isFreemailDomain(emailDomain(lead.email)) || companyDomainFor(lead.email, report.domain) !== null;
     let companyId: string | undefined;
     if (companyDomain) {
       // A failed company step (find or create) is already logged by `step`; carry on without
@@ -205,16 +220,19 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
 
     const personId = await step('person', meta, async () => {
       const found = (await client.findPersonByEmail(lead.email)) ?? (await sameMailbox(lead.email));
+      const personCompanyId = linkCompany ? companyId : undefined;
       if (!found) {
-        return client.createPerson({ ...splitName(lead.name), email: lead.email, ...(companyId ? { companyId } : {}) });
+        return client.createPerson({ ...splitName(lead.name), email: lead.email, ...(personCompanyId ? { companyId: personCompanyId } : {}) });
       }
       // Existing Person: fill blanks only, never overwrite.
       const patch: { firstName?: string; lastName?: string; companyId?: string } = {};
       if (!found.hasName && lead.name) Object.assign(patch, splitName(lead.name));
-      if (!found.companyId && companyId) patch.companyId = companyId;
+      if (!found.companyId && personCompanyId) patch.companyId = personCompanyId;
       if (Object.keys(patch).length) await client.updatePerson(found.id, patch);
       return found.id;
     });
+
+    const opportunityId = lead.test ? undefined : await syncOpportunity(meta, `${report.domain}: website audit`, personId, companyId);
 
     const noteId = await step('note', meta, () => client.createNote({ title: note.title, markdown: note.markdown }));
     const nk = `${lead.emailHash}|${report.domain}`;
@@ -227,7 +245,11 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
       const cid = companyId;
       await step('note link company', meta, () => client.linkNote(noteId, { companyId: cid }));
     }
-    log('info', 'crm synced', { ...meta, step: 'done', status: 'ok', company: !!companyId });
+    if (opportunityId) {
+      const oid = opportunityId;
+      await step('note link opportunity', meta, () => client.linkNote(noteId, { opportunityId: oid }));
+    }
+    log('info', 'crm synced', { ...meta, step: 'done', status: 'ok', company: !!companyId, opportunity: !!opportunityId });
   };
 
   const runJob = (job: Job): Promise<void> => {
