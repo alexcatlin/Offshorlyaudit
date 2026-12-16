@@ -3986,6 +3986,13 @@ html.oa-embedded .oa-sheet__body {
   margin: 6px 0;
 }
 
+.oa-quiz__idea-step--row {
+  align-items: center;
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--oa-card-border);
+}
+
 .oa-quiz__idea-step b {
   flex: none;
   display: grid;

@@ -7,7 +7,6 @@ import {
   CONFIDENCE_LABELS,
   CONFIDENCE_MEANINGS,
   COPY,
-  CUSTOMERS_LABELS,
   EFFICIENCY_LABELS,
   TEAM_SIZE_OPTIONS,
 } from '../content/copy.js';
@@ -331,7 +330,6 @@ export const AiOpportunities = ({
     );
   }
 
-  const customers = CUSTOMERS_LABELS[ai.business.customers];
   const badge = industryBadge(ai.industry);
   // Older JSON has no `source`: those ideas are site ideas.
   const indexed: Indexed[] = ai.opportunities.map((o, index) => ({ o, index }));
@@ -346,10 +344,9 @@ export const AiOpportunities = ({
       <section class="oa-card oa-business">
         <h3 class="oa-eyebrow">{A.businessHeading}</h3>
         <p class="oa-business__summary">{ai.business.summary}</p>
-        {(badge || customers) && (
+        {badge && (
           <div class="oa-business__badges">
-            {badge && <span class="oa-badge oa-badge--industry">{badge}</span>}
-            {customers && <span class="oa-badge">{customers}</span>}
+            <span class="oa-badge oa-badge--industry">{badge}</span>
           </div>
         )}
       </section>

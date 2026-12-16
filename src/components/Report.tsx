@@ -21,6 +21,7 @@ import type { FooterFeatures } from './WhatWeRead.js';
 import { WhatsWorking } from './WhatsWorking.js';
 
 const TABS = ['website', 'ai'] as const;
+const AI_FIRST_TABS = ['ai', 'website'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -36,6 +37,7 @@ interface Props {
   request: AuditRequest;
   mode?: ReportMode;
   initialTab?: Tab;
+  ai?: boolean;
   /** The actions row (ReportActions) under the ContextBar; kept mounted in print mode, hidden by print CSS. */
   actions?: ComponentChildren;
   /** Above the header (e.g. the shared-report banner). */
@@ -82,8 +84,9 @@ const WebsitePanel = ({ report }: { report: AuditReport }) => {
   );
 };
 
-export const Report = ({ report, request, mode = 'live', initialTab = 'website', actions, banner, onVote, votes, features, advanced, onTryAgents, agentsReady }: Props) => {
-  const [tab, setTab] = useState<Tab>(initialTab);
+export const Report = ({ report, request, mode = 'live', initialTab, ai = false, actions, banner, onVote, votes, features, advanced, onTryAgents, agentsReady }: Props) => {
+  const tabs = ai ? AI_FIRST_TABS : TABS;
+  const [tab, setTab] = useState<Tab>(initialTab ?? tabs[0]);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const print = mode === 'print';
@@ -94,11 +97,11 @@ export const Report = ({ report, request, mode = 'live', initialTab = 'website',
   }, []);
 
   const onKeyDown = (e: KeyboardEvent) => {
-    const current = TABS.indexOf(tab);
-    const next = nextTabIndex(e.key, current, TABS.length);
+    const current = tabs.indexOf(tab);
+    const next = nextTabIndex(e.key, current, tabs.length);
     if (next === null) return;
     e.preventDefault();
-    const nextTab = TABS[next] ?? 'website';
+    const nextTab = tabs[next] ?? 'website';
     setTab(nextTab);
     tabRefs.current[next]?.focus();
   };
@@ -121,10 +124,10 @@ export const Report = ({ report, request, mode = 'live', initialTab = 'website',
         {banner}
         <header class="oa-report__header">
           {print ? (
-            <h1 class="oa-report__title oa-print-header">{COPY.print.header(report.domain, formatDate(report.auditedAt))}</h1>
+            <h1 class="oa-report__title oa-print-header">{COPY.print.header(report.domain, formatDate(report.auditedAt), ai)}</h1>
           ) : (
             <h2 class="oa-report__title" tabIndex={-1} ref={headingRef}>
-              {COPY.report.heading(report.domain)}
+              {COPY.report.heading(report.domain, ai)}
             </h2>
           )}
           <ContextBar report={report} />
@@ -176,7 +179,7 @@ export const Report = ({ report, request, mode = 'live', initialTab = 'website',
               </button>
             )}
             <div class="oa-tabs" role="tablist" aria-label={COPY.report.tabsLabel}>
-              {TABS.map((t, i) => {
+              {tabs.map((t, i) => {
                 const selected = tab === t;
                 return (
                   <button

@@ -18,7 +18,7 @@ import type { CrmSync } from '../crm/sync.js';
 import type { DailyCounter, Semaphore, SlidingWindowLimiter, TtlLruCache } from '../http/limits.js';
 import { sendError } from '../http/security.js';
 import type { SessionStore } from '../http/sessions.js';
-import { EMAIL_INVALID_MESSAGE, emailKey, isAllowlisted, logHash, validEmail, validateLeadFields } from '../lead/email.js';
+import { EMAIL_INVALID_MESSAGE, emailKey, isAllowlisted, logHash, sourceFields, validEmail, validateLeadFields } from '../lead/email.js';
 import type { Allowlist, EmailChecker } from '../lead/email.js';
 import { ledgerAllows } from '../lead/ledger.js';
 import type { AuditLedger } from '../lead/ledger.js';
@@ -225,7 +225,10 @@ const waitFor = <T>(p: Promise<T>, ms: number, fallback: () => T): Promise<T> =>
 };
 
 const notifyLead = (lead: LeadDeps, crmLead: CrmLead, entry: AuditEntry, hit: boolean, log: FastifyRequest['log'], meta: { emailHash: string }): void => {
-  if (crmLead.test && !lead.crmSyncAllowlisted) return;
+  if (crmLead.test && !lead.crmSyncAllowlisted) {
+    log.info({ ...meta, domain: entry.report.domain }, 'crm sync and sales alert skipped: allow-listed address');
+    return;
+  }
   if (lead.salesAlert) {
     try {
       lead.salesAlert.notify(crmLead, entry);
@@ -366,6 +369,7 @@ export const registerAuditRoutes = (app: FastifyInstance, deps: AuditRouteDeps):
         noticeVersion: NOTICE_VERSION,
         emailHash: key,
         test: allowlisted,
+        ...sourceFields(fields),
       };
       notifyLead(lead, crmLead, entry, hit, req.log, meta);
       // A fresh object: the session and features are per response and never touch the cached report.

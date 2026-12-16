@@ -15,6 +15,10 @@ export interface CrmLead {
   emailHash: string;
   /** Allow-listed (staff/testing) address: the title is prefixed "[Test] ". */
   test: boolean;
+  door?: 'ai';
+  utmSource?: string;
+  utmMedium?: string;
+  utmContent?: string;
 }
 
 export interface NoteInput {
@@ -89,7 +93,7 @@ const aboutLines = (ai: AiResult | null, request: AuditRequest | undefined): str
   if (request?.teamSize) about.push(`**Team size:** ${line(request.teamSize, 20)}`);
   if (request?.region) about.push(`**Does business in:** ${line(regionLabels(request.region), 160)}`);
   if (request?.tools) about.push(`**Tools:** ${line(request.tools, 150)}`);
-  if (request?.timeSink) about.push(`**What eats the week:** ${line(request.timeSink, 200)}`);
+  if (request?.timeSink) about.push(`**What they want off their plate:** ${line(request.timeSink, 200)}`);
   return about;
 };
 
@@ -97,6 +101,16 @@ const ideaLine = (o: AiOpportunity): string => {
   const tag = escapeMarkdown(`[${o.source ?? 'site'}]`);
   return `- ${line(o.title)} (${o.service.name}) ${tag}`;
 };
+
+export const sourceTags = (lead: CrmLead): string[] => [
+  ...(lead.door ? [`door: ${lead.door}`] : []),
+  ...(lead.utmSource ? [`utm_source: ${lead.utmSource}`] : []),
+  ...(lead.utmMedium ? [`utm_medium: ${lead.utmMedium}`] : []),
+  ...(lead.utmContent ? [`utm_content: ${lead.utmContent}`] : []),
+];
+
+export const sourceLine = (lead: CrmLead): string =>
+  ['audit widget', ...sourceTags(lead).map((t) => t.replace(/: (.*)$/, (_, v: string) => `: ${escapeMarkdown(v)}`))].join(' · ');
 
 export const buildNote = ({ lead, report, buyerFit, ai, request, costUsd }: NoteInput): { title: string; markdown: string } => {
   const out: string[] = [];
@@ -131,7 +145,7 @@ export const buildNote = ({ lead, report, buyerFit, ai, request, costUsd }: Note
     '',
     'Email not verified',
     `Marketing opt-in: ${lead.marketingOptIn ? 'yes' : 'no'} (notice ${lead.noticeVersion}, ${lead.consentAt})`,
-    'Source: audit widget',
+    `Source: ${sourceLine(lead)}`,
     `Booking link shown: ${CTA.consultation.url}`,
   );
   return { title: noteTitle(lead, report), markdown: out.join('\n') };

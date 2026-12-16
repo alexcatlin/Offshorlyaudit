@@ -11,6 +11,7 @@ import { ReportActions } from './components/ReportActions.js';
 import { CTA, OFFSHORLY_ORIGIN } from '../shared/services.js';
 import { COPY } from './content/copy.js';
 import { postScrollTop } from './embed/resize.js';
+import type { LeadTags } from './lib/door.js';
 import { buildRequest, EMPTY_FORM, normaliseUrlInput, type FormValues } from './lib/form.js';
 import { markUnavailable, mergeAi, mergeBuyerFit } from './lib/report.js';
 import { browserOpenerEnv, openPrintWindow } from './lib/printBridge.js';
@@ -38,10 +39,10 @@ const scrollToTop = () => {
 
 export interface DevAutorun {
   url: string;
-  tab: 'website' | 'ai';
+  tab?: 'website' | 'ai';
 }
 
-export const App = ({ embedded, devAutorun }: { embedded: boolean; devAutorun?: DevAutorun }) => {
+export const App = ({ embedded, devAutorun, ai = false, tags }: { embedded: boolean; devAutorun?: DevAutorun; ai?: boolean; tags?: LeadTags }) => {
   const [state, setState] = useState<State>({ phase: 'form', error: null, errorCode: null });
   const [values, setValues] = useState<FormValues>(EMPTY_FORM);
   /** Bumped on every new audit, so late responses from an earlier one are ignored. */
@@ -92,7 +93,7 @@ export const App = ({ embedded, devAutorun }: { embedded: boolean; devAutorun?: 
   const submit = async (formValues: FormValues, url: string) => {
     const gen = ++generation.current;
     setValues(formValues);
-    const request = buildRequest(formValues, url);
+    const request = { ...buildRequest(formValues, url), ...tags };
     setState({ phase: 'loading', domain: domainFromUrl(url) });
     scrollToTop();
     try {
@@ -172,12 +173,12 @@ export const App = ({ embedded, devAutorun }: { embedded: boolean; devAutorun?: 
             <span>Offshorly</span>
             <span class="oa-visually-hidden"> (opens in a new tab)</span>
           </a>
-          <span class="oa-site-header__tag">Website and AI audit</span>
+          <span class="oa-site-header__tag">{ai ? 'AI and website audit' : 'Website and AI audit'}</span>
         </header>
       )}
       <main class="oa-main">
         <ErrorBoundary onReset={restart}>
-          {state.phase === 'form' && <Quiz key="form" initial={values} error={state.error} errorCode={state.errorCode} onSubmit={submit} />}
+          {state.phase === 'form' && <Quiz key="form" initial={values} error={state.error} errorCode={state.errorCode} onSubmit={submit} ai={ai} />}
           {state.phase === 'loading' && <Loading domain={state.domain} />}
           {state.phase === 'report' && (
             <Report
@@ -185,6 +186,7 @@ export const App = ({ embedded, devAutorun }: { embedded: boolean; devAutorun?: 
               request={state.request}
               mode={printing ? 'print' : 'live'}
               initialTab={devAutorun?.tab}
+              ai={ai}
               onVote={state.features?.feedback && state.session ? onVote : undefined}
               votes={votes}
               features={state.features}

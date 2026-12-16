@@ -65,6 +65,15 @@ describe('buildSalesAlert', () => {
   const REQ = { url: 'acme.example', businessType: 'Bookkeeping', teamSize: '11-50' as const, region: ['uk-ireland' as const], tools: 'Xero, HubSpot; Slack', timeSink: 'Invoices' };
   const OPT = () => lead({ marketingOptIn: true });
 
+  it('source row shows door and tags only when present', () => {
+    const plain = build({ request: REQ });
+    expect(plain.text).not.toContain('Source:');
+    expect(plain.html).not.toContain('>Source</div>');
+    const tagged = build({ request: REQ, lead: lead({ door: 'ai', utmSource: 'li' }) });
+    expect(tagged.text).toContain('Source: door: ai · utm_source: li');
+    expect(tagged.html).toContain('>Source</div>');
+  });
+
   it('subject: [Opt-in]/[No offers] + domain + fit; [Test] prefix; no name', () => {
     expect(build().subject).toBe('[No offers] acme.example · Fit 62');
     expect(build({ lead: OPT() }).subject).toBe('[Opt-in] acme.example · Fit 62');
@@ -82,7 +91,7 @@ describe('buildSalesAlert', () => {
         `New audit lead: ${NAME} (acme.example)`,
         `Email: ${EMAIL}\nWebsite: https://acme.example/\nMarketing emails: Opted in\nBusiness: Bookkeeping · 11-50 people · UK and Ireland`,
         'Customer fit: 62/100 (Credible, with gaps this customer will notice)\nSecurity: 71/100\nWebsite health: 64/100\nChecks: 1 failed, 1 to check',
-        'Platform: WordPress · Foundry candidate\nWhat eats their week: "Invoices"\nIndustry: Accounting and bookkeeping (inferred from the site)\nTools they use: Xero, HubSpot, Slack',
+        'Platform: WordPress · Foundry candidate\nWhat they want off their plate: "Invoices"\nIndustry: Accounting and bookkeeping (inferred from the site)\nTools they use: Xero, HubSpot, Slack',
         'Fix these first:\n1. No HSTS header.',
         `AI ideas in their report:\n${sampleAi().opportunities.map((o) => `- ${o.title}`).join('\n')}`,
         "Internal sales alert. It contains a lead's personal details, so keep it within the sales team.",
@@ -223,7 +232,7 @@ describe('buildSalesAlert', () => {
     ai.ai!.industry = { label: 'Accounting', inferred: true } as never;
     const html = build({ request: REQ, ai }).html;
     expect(html).toContain('>The business</h2>');
-    expect(html).toContain('>What eats their week</div>');
+    expect(html).toContain('>What they want off their plate</div>');
     expect(html).toContain('&ldquo;Invoices&rdquo;');
     expect(html).toContain('Accounting <span style="font-weight:400;color:#64646e">&middot; inferred from the site</span>');
     expect(html).toContain('>Tools they use</div>');

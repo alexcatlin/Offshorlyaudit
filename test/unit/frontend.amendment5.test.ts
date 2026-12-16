@@ -194,7 +194,7 @@ describe('print window', () => {
     const call = /<Report\b[^>]*\/>/.exec(src)?.[0] ?? '';
     expect(call).toContain('mode="print"');
     expect(call).not.toContain('actions');
-    expect(src).toContain('document.title = COPY.print.header(state.payload.report.domain, formatDate(state.payload.report.auditedAt))');
+    expect(src).toContain('document.title = COPY.print.header(state.payload.report.domain, formatDate(state.payload.report.auditedAt), ai)');
     expect(formatDate('2026-11-20T10:00:00Z')).toBe('20 November 2026');
   });
 });

@@ -6,7 +6,6 @@
 import type {
   AiStatus,
   Confidence,
-  Customers,
   Efficiency,
   ErrorCode,
   Lvl,
@@ -120,13 +119,6 @@ export const CONFIDENCE_LABELS: Record<Confidence, string> = {
 export const CONFIDENCE_MEANINGS: Record<Confidence, string> = {
   likely: 'Rated likely fit: your site or your answers point to this directly.',
   'worth-checking': 'Rated worth checking: the evidence is indirect, so it is best confirmed in a conversation.',
-};
-
-export const CUSTOMERS_LABELS: Record<Customers, string> = {
-  b2b: 'Sells to businesses',
-  b2c: 'Sells to consumers',
-  both: 'Sells to businesses and consumers',
-  unclear: '',
 };
 
 export const STATUS_LABELS: Record<Status, string> = {
@@ -371,6 +363,7 @@ export const COPY = {
         eyebrow: 'AI idea',
         title: 'Chase overdue invoices',
         steps: ['Spot invoices past due', 'Draft a polite reminder', 'A person approves, then send'],
+        aiStep: 'Log the payment when it lands',
       },
     },
     steps: [
@@ -379,6 +372,19 @@ export const COPY = {
       { question: 'Where do you do business?', help: 'Pick any that apply. So the ideas fit how business works there.' },
       { question: 'Which tools does your team use day to day?', help: 'Pick any that apply, or add your own.' },
     ],
+    ai: {
+      titleBefore: 'See where ',
+      titleGradient: 'AI could save your team hours',
+      titleAfter: '',
+      sub: "Give us your website. We'll show you 4 ideas to test, where to start with each, and three AI agents building one of them live. Security and website checks are included.",
+    },
+    timeSink: {
+      question: "What would you most like to take off your team's plate?",
+      help: 'Pick any that apply, or add your own.',
+      addLabel: 'Add your own',
+      placeholder: 'Type your own',
+      options: ['Chasing invoices', 'Answering the same enquiries', 'Scheduling', 'Copying data between systems', 'Reporting'],
+    },
     otherBusiness: 'Other',
     describeBusinessLabel: 'Describe your business',
     describeBusinessPlaceholder: 'For example: dental practice',
@@ -395,7 +401,7 @@ export const COPY = {
   },
 
   report: {
-    heading: (domain: string) => `Website audit for ${domain}`,
+    heading: (domain: string, ai = false) => `${ai ? 'AI' : 'Website'} audit for ${domain}`,
     tabsLabel: 'Report sections',
     tabWebsite: 'Website audit',
     tabAi: 'Where AI can help',
@@ -726,7 +732,7 @@ export const COPY = {
   },
 
   print: {
-    header: (domain: string, date: string) => `Website audit for ${domain} · ${date} · Offshorly`,
+    header: (domain: string, date: string, ai = false): string => `${COPY.report.heading(domain, ai)} · ${date} · Offshorly`,
     websiteHeading: 'Website audit',
     aiHeading: 'Where AI can help',
   },

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
-import { IndustryPicker, OptIn, RegionPicker, TeamPicker, ToolsPicker } from '../../src/components/QuizPickers.js';
-import { NameField, Quiz, startError, StepPrivacy, stepLabel } from '../../src/components/Quiz.js';
+import { IndustryPicker, OptIn, RegionPicker, TeamPicker, TimeSinkPicker, ToolsPicker } from '../../src/components/QuizPickers.js';
+import { NameField, Quiz, startError, StepPrivacy, stepBlocked, stepLabel } from '../../src/components/Quiz.js';
+import { App } from '../../src/App.js';
+import { isAiDoor, leadTags } from '../../src/lib/door.js';
 import { CTA } from '../../shared/services.js';
 import { COPY, QUIZ_INDUSTRIES, REGION_OPTIONS } from '../../src/content/copy.js';
 import { buildRequest, EMPTY_FORM, LIMITS, toggleTool } from '../../src/lib/form.js';
@@ -98,6 +100,106 @@ describe('quiz start and step label', () => {
     expect(stepLabel(3, { ...EMPTY_FORM, region: ['europe'] })).toBe(COPY.quiz.next);
     expect(COPY.quiz.steps).toHaveLength(4);
     expect(stepLabel(4, { ...EMPTY_FORM, tools: 'Xero' })).toBe(COPY.quiz.last);
+  });
+});
+
+describe('AI door', () => {
+  it('isAiDoor: only ?door=ai', () => {
+    expect(isAiDoor('?door=ai')).toBe(true);
+    expect(isAiDoor('?embed=1&door=ai')).toBe(true);
+    for (const s of ['', '?door=AI', '?door=web', '?utm_source=ai', '?door=']) expect(isAiDoor(s)).toBe(false);
+  });
+
+  it('leadTags: door plus utm tags from the page URL, absent when missing', () => {
+    expect(leadTags('?door=ai&utm_source=li&utm_medium=social&utm_content=v1')).toEqual({ door: 'ai', utmSource: 'li', utmMedium: 'social', utmContent: 'v1' });
+    expect(leadTags('?embed=1&utm_source=li')).toEqual({ utmSource: 'li' });
+    expect(leadTags('')).toEqual({});
+  });
+
+  it('steps: 5 on the AI door, industry then timeSink are required, the rest skippable', () => {
+    const ai = (v: Partial<typeof EMPTY_FORM>, step: number) => ({
+      blocked: stepBlocked(step, { ...EMPTY_FORM, ...v }, true),
+      label: stepLabel(step, { ...EMPTY_FORM, ...v }, true),
+    });
+    expect(ai({}, 1)).toEqual({ blocked: true, label: COPY.quiz.next });
+    expect(ai({ businessType: '  ' }, 1).blocked).toBe(true);
+    expect(ai({ industry: 'legal' }, 1).blocked).toBe(false);
+    expect(ai({ businessType: 'dental practice' }, 1).blocked).toBe(false);
+    expect(ai({}, 2).blocked).toBe(true);
+    expect(ai({ timeSink: ' ' }, 2).blocked).toBe(true);
+    expect(ai({ timeSink: 'invoicing' }, 2)).toEqual({ blocked: false, label: COPY.quiz.next });
+    expect(ai({}, 3)).toEqual({ blocked: false, label: COPY.quiz.skipStep });
+    expect(ai({ teamSize: '11-50' }, 3).label).toBe(COPY.quiz.next);
+    expect(ai({}, 5).label).toBe(COPY.quiz.last);
+    expect(stepBlocked(1, EMPTY_FORM)).toBe(false);
+  });
+
+  it('landing copy follows the door; website door unchanged', () => {
+    const page = (ai: boolean) => renderToString(h(Quiz, { initial: EMPTY_FORM, error: null, onSubmit: () => {}, ai }));
+    const web = page(false);
+    expect(web).toContain(COPY.quiz.titleGradient);
+    expect(web).toContain(COPY.quiz.sub);
+    const aiHtml = page(true);
+    expect(aiHtml).toContain('See where <span class="oa-gradient-text">AI could save your team hours</span>');
+    expect(aiHtml).toContain(COPY.quiz.ai.sub);
+    expect(aiHtml).not.toContain(COPY.quiz.titleGradient);
+  });
+
+  it('timeSink chips: presets render as checkboxes, stored entries (preset or added) show checked', () => {
+    const T = COPY.quiz.timeSink;
+    const picker = (timeSink: string) => renderToString(h(TimeSinkPicker, { v: { ...EMPTY_FORM, timeSink }, setV: () => {} }));
+    const none = picker('');
+    expect(none).toContain(T.question);
+    expect(none).toContain(T.help);
+    for (const o of T.options) expect(none).toContain(o);
+    expect(none.match(/type="checkbox"/g)).toHaveLength(T.options.length);
+    expect(none).not.toContain(' checked');
+    expect(none).not.toContain('type="radio"');
+    const some = picker(`${T.options[0]}, ${T.options[2]}, chasing late payers`);
+    expect(some.match(/type="checkbox"/g)).toHaveLength(T.options.length + 1);
+    expect(some.match(/ checked/g)).toHaveLength(3);
+    expect(some).toContain('chasing late payers');
+  });
+
+  it('step 2 has its own add-your-own wording, not the tools step\'s', () => {
+    expect(COPY.quiz.timeSink.placeholder).toBe('Type your own');
+    expect(COPY.quiz.timeSink.placeholder).not.toBe(COPY.quizPickers.addPlaceholder);
+    expect(COPY.quiz.timeSink.addLabel).not.toBe(COPY.quizPickers.addLabel);
+  });
+
+  it('timeSink multi-select joins into one string, capped at 200; required gate follows', () => {
+    const T = COPY.quiz.timeSink;
+    const one = toggleTool('', T.options[0], LIMITS.timeSink);
+    const two = toggleTool(one ?? '', T.options[3], LIMITS.timeSink);
+    expect(two).toBe(`${T.options[0]}, ${T.options[3]}`);
+    expect(toggleTool(two ?? '', T.options[0], LIMITS.timeSink)).toBe(T.options[3]);
+    expect(toggleTool('x'.repeat(LIMITS.timeSink), 'More', LIMITS.timeSink)).toBeNull();
+    expect(stepBlocked(2, EMPTY_FORM, true)).toBe(true);
+    expect(stepBlocked(2, { ...EMPTY_FORM, timeSink: two ?? '' }, true)).toBe(false);
+    expect(buildRequest({ ...EMPTY_FORM, timeSink: two ?? '' }, 'https://a.com/').timeSink).toBe(two);
+    expect(buildRequest({ ...EMPTY_FORM, timeSink: `  ${'x'.repeat(250)} ` }, 'https://a.com/').timeSink).toBe('x'.repeat(200));
+    expect(buildRequest(EMPTY_FORM, 'https://a.com/')).not.toHaveProperty('timeSink');
+  });
+
+  it('header label and example-card order follow the door', () => {
+    const app = (ai: boolean) => renderToString(h(App, { embedded: false, ai }));
+    expect(app(false)).toContain('>Website and AI audit<');
+    expect(app(true)).toContain('>AI and website audit<');
+    const order = (html: string) => ['fit', 'fix', 'idea'].map((k) => html.indexOf(`oa-quiz__ex--${k}"`));
+    const web = order(app(false));
+    expect(web[0]! < web[1]! && web[1]! < web[2]!).toBe(true);
+    const ai = renderToString(h(Quiz, { initial: EMPTY_FORM, error: null, onSubmit: () => {}, ai: true }));
+    expect(ai.indexOf('oa-quiz__ex--fix">')).toBeLessThan(ai.indexOf('Chase overdue invoices'));
+    expect(ai.indexOf('Chase overdue invoices')).toBeLessThan(ai.indexOf('Security, SEO and speed'));
+    expect(ai.match(/oa-quiz__row/g)).toHaveLength(2);
+    expect(ai.match(/<p class="oa-quiz__idea-step/g)).toHaveLength(4);
+    expect(ai).toContain('Log the payment when it lands');
+    expect(ai.match(/oa-quiz__idea-step--row/g)).toHaveLength(4);
+    expect(ai).not.toContain('Hero image is 2.4 MB');
+    const web4 = renderToString(h(Quiz, { initial: EMPTY_FORM, error: null, onSubmit: () => {} }));
+    expect(web4.match(/oa-quiz__row/g)).toHaveLength(4);
+    expect(web4.match(/oa-quiz__idea-step/g)).toHaveLength(3);
+    expect(web4).not.toContain('oa-quiz__idea-step--row');
   });
 });
 

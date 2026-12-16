@@ -136,6 +136,18 @@ describe('tabs', () => {
     expect(ai).toContain(`>${COPY.report.tabWebsiteAction}</span>`);
     expect(ai).toContain(`>${COPY.report.tabAiHint}</span>`);
   });
+
+  it('AI door: AI tab first and open, AI title; website door keeps its order and title', () => {
+    const web = renderToString(h(Report, { report: report(), request }));
+    expect(web.indexOf('id="oa-tab-website"')).toBeLessThan(web.indexOf('id="oa-tab-ai"'));
+    expect(web).toContain('>Website audit for acme.example<');
+    const ai = renderToString(h(Report, { report: report(), request, ai: true }));
+    expect(ai.indexOf('id="oa-tab-ai"')).toBeLessThan(ai.indexOf('id="oa-tab-website"'));
+    expect(ai).toMatch(/id="oa-tab-ai"[^>]*aria-selected="true"/);
+    expect(ai).toContain('>AI audit for acme.example<');
+    expect(COPY.print.header('acme.example', '20 November 2026', true)).toBe('AI audit for acme.example · 20 November 2026 · Offshorly');
+    expect(COPY.print.header('acme.example', '20 November 2026')).toBe('Website audit for acme.example · 20 November 2026 · Offshorly');
+  });
 });
 
 describe('WordPress panel', () => {

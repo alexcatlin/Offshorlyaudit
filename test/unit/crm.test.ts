@@ -683,7 +683,7 @@ describe('Note summary', () => {
     expect(markdown).toContain('- Faster invoice processing (AI Automation) \\[site\\]');
     expect(markdown).toContain('Email not verified');
     expect(markdown).toContain('Marketing opt-in: yes (notice v3, 2026-11-20T10:00:00.000Z)');
-    expect(markdown).toContain('Source: audit widget');
+    expect(markdown).toContain('\nSource: audit widget\n');
     expect(markdown).toContain(`Booking link shown: ${CTA.consultation.url}`);
     expect(markdown).not.toContain(EMAIL);
   });
@@ -804,7 +804,7 @@ describe('Note summary (Amendment 4)', () => {
     expect(markdown).toContain('**Team size:** 11-50');
     expect(markdown).toContain('**Does business in:** UK and Ireland, Europe');
     expect(markdown).toContain('**Tools:** Xero, spreadsheets');
-    expect(markdown).toContain('**What eats the week:** Receipts');
+    expect(markdown).toContain('**What they want off their plate:** Receipts');
     expect(markdown).toContain('- Faster invoice processing (AI Automation) \\[site\\]');
     expect(markdown).toContain('- Chasing client records (AI Automation) \\[industry\\]');
     expect(markdown).toContain('AI cost (est.): $0.04');
@@ -828,8 +828,8 @@ describe('Note summary (Amendment 4)', () => {
     });
     expect(markdown).toContain('**Tools:** \\[x\\]\\(https://evil.example\\) \\# heading');
     expect(markdown).not.toContain('[x](');
-    const sink = markdown.split('\n').find((l) => l.startsWith('**What eats the week:**'))!;
-    expect(sink.length).toBeLessThanOrEqual(230);
+    const sink = markdown.split('\n').find((l) => l.startsWith('**What they want off their plate:**'))!;
+    expect(sink.length).toBeLessThanOrEqual(242);
   });
 
   it('sync passes the entry answers and settled cost into the note', async () => {
@@ -929,5 +929,16 @@ describe('Agent blueprint note', () => {
     expect(b).not.toContain('<b>');
     expect(b).not.toContain('<i>');
     expect(b).toContain('Advanced AI cost (est.): $0.05');
+  });
+});
+
+describe('Note source line', () => {
+  it('adds door and tags, escaping values; plain website lead keeps today\'s line', () => {
+    const note = (over: Partial<CrmLead>) => buildNote({ lead: lead(over), report: report(), buyerFit: null, ai: null }).markdown;
+    expect(note({})).toContain('\nSource: audit widget\n');
+    expect(note({ door: 'ai', utmSource: 'li_post', utmMedium: 'social', utmContent: 'v1' })).toContain(
+      '\nSource: audit widget · door: ai · utm_source: li\\_post · utm_medium: social · utm_content: v1\n',
+    );
+    expect(note({ utmMedium: 'email' })).toContain('\nSource: audit widget · utm_medium: email\n');
   });
 });

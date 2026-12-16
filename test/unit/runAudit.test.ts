@@ -340,6 +340,8 @@ describe('Amendment 4: cache key', async () => {
     expect(cacheKey({ url: 'x', tools: '' }, u)).toBe(base);
     const blank = validateAuditRequest({ url: 'x', industry: '', tools: '   ' });
     expect(blank.ok && cacheKey(blank.value, u)).toBe(base);
+    const tagged = validateAuditRequest({ url: 'x', door: 'ai', utmSource: 'li' });
+    expect(tagged.ok && cacheKey(tagged.value, u)).toBe(base);
     const old = validateAuditRequest({ url: 'x', persona: { role: 'Owner', trigger: 'Growth' } });
     expect(old.ok && cacheKey(old.value, u)).toBe(base);
   });

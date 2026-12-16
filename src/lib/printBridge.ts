@@ -11,6 +11,7 @@
 //   5. No opener, or no data after 3 s → the orphan message.
 //   6. Popup blocked (w === null) → in-place window.print().
 import type { AuditReport, AuditRequest, Features } from '../../shared/types.js';
+import { isAiDoor } from './door.js';
 
 export const PRINT_READY = 'oa-print:ready';
 export const PRINT_DATA = 'oa-print:data';
@@ -119,7 +120,7 @@ export const browserOpenerEnv = (printInPlace: () => void): OpenerEnv => {
   const wrap = new Map<(ev: BridgeMessage) => void, (ev: MessageEvent) => void>();
   return {
     origin: window.location.origin,
-    open: (url, name) => window.open(url, name),
+    open: (url, name) => window.open(isAiDoor(window.location.search) ? `${url}?door=ai` : url, name),
     addListener: (fn) => {
       const h = (ev: MessageEvent) => fn(ev);
       wrap.set(fn, h);

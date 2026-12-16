@@ -10,7 +10,7 @@ import { afterLayout, parseDataMessage, PRINT_ORPHAN_MS, PRINT_READY, type Print
 
 type State = { kind: 'waiting' } | { kind: 'orphan' } | { kind: 'ready'; payload: PrintPayload };
 
-export const PrintApp = () => {
+export const PrintApp = ({ ai = false }: { ai?: boolean }) => {
   const [state, setState] = useState<State>({ kind: 'waiting' });
 
   useEffect(() => {
@@ -46,7 +46,7 @@ export const PrintApp = () => {
 
   useEffect(() => {
     if (state.kind !== 'ready') return;
-    document.title = COPY.print.header(state.payload.report.domain, formatDate(state.payload.report.auditedAt));
+    document.title = COPY.print.header(state.payload.report.domain, formatDate(state.payload.report.auditedAt), ai);
     let cancelled = false;
     void afterLayout().then(() => {
       if (!cancelled) window.print();
@@ -60,7 +60,7 @@ export const PrintApp = () => {
     <div class="oa-app oa-app--print">
       <main class="oa-main">
         {/* No actions: the print window has nothing to keep. */}
-        {state.kind === 'ready' && <Report report={state.payload.report} request={state.payload.request} mode="print" features={state.payload.features} />}
+        {state.kind === 'ready' && <Report report={state.payload.report} request={state.payload.request} mode="print" ai={ai} features={state.payload.features} />}
         {state.kind === 'orphan' && <p class="oa-print-orphan">{COPY.actions.printOrphan}</p>}
       </main>
     </div>

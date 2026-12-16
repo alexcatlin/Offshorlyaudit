@@ -230,6 +230,15 @@ describe('CRM hand-off', () => {
     expect(enqueue.mock.calls[1]![2]).toEqual({ cacheHit: true });
   });
 
+  it('carries door and link tags to the lead; bad tags are dropped, never an error', async () => {
+    const { crm, enqueue } = fakeCrm();
+    app = await build({ crm });
+    expect((await post(app, { url: 'acme.example', email: 'jo@acme.example', door: 'ai', utmSource: 'li', utmMedium: 'bad value!' })).statusCode).toBe(200);
+    const lead = enqueue.mock.calls[0]![0];
+    expect(lead).toMatchObject({ door: 'ai', utmSource: 'li' });
+    expect(lead).not.toHaveProperty('utmMedium');
+  });
+
   it('enqueues the lead with consent details; the email is lowercased as typed', async () => {
     const { crm, enqueue } = fakeCrm();
     app = await build({ crm });
@@ -276,6 +285,20 @@ describe('the email stays out of runAudit, the cache key and the logs', () => {
     expect(logs).toContain('email gate: recorded');
     expect(logs).toContain(keyOf(email).slice(0, 12));
     for (const s of [email, 'secret.person', 'Secret Person', 'nxdomain.example', 'bad@']) expect(logs).not.toContain(s);
+  });
+});
+
+describe('allow-listed address with CRM sync off', () => {
+  it('logs the skip with the domain, never the address', async () => {
+    const sink = logSink();
+    const { crm, enqueue } = fakeCrm();
+    app = await build({ logger: sink.logger, crm, config: appConfig({ crmSyncAllowlisted: false, auditAllowlist: allowlist('tester.person@example.org') }) });
+    expect((await post(app, { url: 'acme.example', email: 'tester.person@example.org' })).statusCode).toBe(200);
+    expect(enqueue).not.toHaveBeenCalled();
+    const logs = sink.text();
+    expect(logs).toContain('crm sync and sales alert skipped: allow-listed address');
+    expect(logs).toContain('acme.example');
+    for (const s of ['tester.person@example.org', 'tester.person']) expect(logs).not.toContain(s);
   });
 });
 

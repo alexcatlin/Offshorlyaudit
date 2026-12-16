@@ -239,22 +239,31 @@ export const RegionPicker = ({ v, setV }: PickerProps) => {
   );
 };
 
-export const ToolsPicker = ({ v, setV }: PickerProps) => {
+const ChipPicker = ({
+  v,
+  setV,
+  field,
+  step,
+  options,
+  max,
+  addLabel,
+  placeholder,
+}: PickerProps & { field: 'tools' | 'timeSink'; step: Step; options: readonly string[]; max: number; addLabel: string; placeholder: string }) => {
   const name = `oa-tools-${useId()}`;
   const [adding, setAdding] = useState(false);
   const [full, setFull] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const selected = splitTools(v.tools);
-  const names = [...TOOL_OPTIONS, ...selected.filter((t) => !TOOL_OPTIONS.includes(t))];
+  const selected = splitTools(v[field]);
+  const names = [...options, ...selected.filter((t) => !options.includes(t))];
 
   useEffect(() => {
     if (adding) inputRef.current?.focus();
   }, [adding]);
 
   const toggle = (tool: string) => {
-    const next = toggleTool(v.tools, tool);
+    const next = toggleTool(v[field], tool, max);
     setFull(next === null);
-    if (next !== null) setV((p) => ({ ...p, tools: next }));
+    if (next !== null) setV((p) => ({ ...p, [field]: next }));
   };
 
   const commit = (value: string) => {
@@ -264,7 +273,7 @@ export const ToolsPicker = ({ v, setV }: PickerProps) => {
   };
 
   return (
-    <Group step={STEPS[3]}>
+    <Group step={step}>
       <div class="oa-pick-chips oa-pick-chips--fill">
         {names.map((n) => (
           <Tile key={n} cls="oa-pick-chip" type="checkbox" name={name} checked={selected.includes(n)} onChange={() => toggle(n)} label={n} />
@@ -274,9 +283,9 @@ export const ToolsPicker = ({ v, setV }: PickerProps) => {
             ref={inputRef}
             class="oa-pick-chip__input"
             type="text"
-            aria-label={R.addLabel}
-            placeholder={R.addPlaceholder}
-            maxLength={LIMITS.tools}
+            aria-label={addLabel}
+            placeholder={placeholder}
+            maxLength={max}
             onBlur={(e) => commit(e.currentTarget.value)}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' && e.key !== 'Escape') return;
@@ -299,6 +308,12 @@ export const ToolsPicker = ({ v, setV }: PickerProps) => {
     </Group>
   );
 };
+
+export const ToolsPicker = (p: PickerProps) => <ChipPicker {...p} field="tools" step={STEPS[3]} options={TOOL_OPTIONS} max={LIMITS.tools} addLabel={R.addLabel} placeholder={R.addPlaceholder} />;
+
+export const TimeSinkPicker = (p: PickerProps) => (
+  <ChipPicker {...p} field="timeSink" step={COPY.quiz.timeSink} options={COPY.quiz.timeSink.options} max={LIMITS.timeSink} addLabel={COPY.quiz.timeSink.addLabel} placeholder={COPY.quiz.timeSink.placeholder} />
+);
 
 export const OptIn = ({ v, setV }: PickerProps) => (
   <label class="oa-optin">

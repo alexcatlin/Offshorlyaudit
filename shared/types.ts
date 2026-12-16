@@ -147,6 +147,10 @@ export interface LeadFields {
   /** ≤100, sanitised server-side. */
   name?: string;
   marketingOptIn?: boolean;
+  door?: 'ai';
+  utmSource?: string;
+  utmMedium?: string;
+  utmContent?: string;
 }
 
 /** Body of POST /api/audit. The server splits it; runAudit sees AuditRequest only. */

@@ -152,6 +152,15 @@ describe('AiOpportunities (Amendment 4)', () => {
   });
 });
 
+describe('business block', () => {
+  it('shows the sentence and industry chip but no "Sells to" chip', () => {
+    const html = render(section([siteIdea]));
+    expect(html).toContain('A law firm.');
+    expect(html).toContain('oa-badge--industry');
+    expect(html).not.toContain('Sells to');
+  });
+});
+
 describe('consent copy (Amendment 4)', () => {
   it('lead and privacy notices carry every CRM, Anthropic and privacy-policy statement', () => {
     const notice = `${COPY.form.leadNotice} ${COPY.form.privacyNotice}`;

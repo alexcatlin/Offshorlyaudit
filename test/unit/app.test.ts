@@ -380,6 +380,9 @@ describe('lead fields', () => {
     const v = validateLeadFields({ email: 'jo@acme.example', name: '  <@U123>|Jo\nBloggs ' });
     expect(v).toMatchObject({ ok: true, value: { name: '@U123Jo Bloggs' } });
     expect(validateLeadFields({ email: 'jo@acme.example', name: '<>|' })).toEqual({ ok: true, value: { email: 'jo@acme.example' } });
+    const tagged = validateLeadFields({ email: 'jo@acme.example', door: 'ai', utmSource: 'li-post_1.x', utmMedium: 'social', utmContent: 'a'.repeat(65) });
+    expect(tagged).toEqual({ ok: true, value: { email: 'jo@acme.example', door: 'ai', utmSource: 'li-post_1.x', utmMedium: 'social' } });
+    expect(validateLeadFields({ email: 'jo@acme.example', door: 'web', utmSource: 'a b', utmMedium: '<x>', utmContent: 5 })).toEqual({ ok: true, value: { email: 'jo@acme.example' } });
     expect(validateLeadFields({ email: 'jo@acme.example', name: 'x'.repeat(101) })).toMatchObject({ ok: false, code: 'bad_request', error: 'name is too long.' });
     expect(validateLeadFields({ email: 'jo@acme.example', name: 42 })).toEqual({ ok: false, code: 'bad_request', error: 'name must be text.' });
     expect(validateLeadFields({ email: 'jo@acme.example', name: ['Jo'] })).toEqual({ ok: false, code: 'bad_request', error: 'name must be text.' });

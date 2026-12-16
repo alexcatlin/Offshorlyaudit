@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { FOUNDRY_PLATFORMS, REGIONS, type AdvancedAgentResult, type AdvancedBlueprint, type AiResult, type AuditReport, type AuditRequest, type BuyerFitResult } from '../../shared/types.js';
-import { ADVANCED_AGENT_LABEL, BLUEPRINT_KIND_LABEL, fixTexts, industryLabel, type CrmLead } from '../crm/summary.js';
+import { ADVANCED_AGENT_LABEL, BLUEPRINT_KIND_LABEL, fixTexts, industryLabel, sourceTags, type CrmLead } from '../crm/summary.js';
 import { CRM_DEDUPE_TTL_MS, CRM_RESULT_WAIT_MS, wait } from '../crm/sync.js';
 import type { DailyCounter } from '../http/limits.js';
 import { logHash } from '../lead/email.js';
@@ -54,6 +54,7 @@ interface AlertCtx {
   tools: string[];
   chips: string[];
   foundryPlatform: string;
+  source: string;
 }
 
 const chipsOf = (request: AuditRequest | undefined): string[] =>
@@ -90,6 +91,7 @@ const buildCtx = ({ lead, report, buyerFit, ai, request }: SalesAlertInput): Ale
     tools: request?.tools ? toolChips(request.tools) : [],
     chips: chipsOf(request),
     foundryPlatform: FOUNDRY_PLATFORMS[report.cms.platform] ?? '',
+    source: sourceTags(lead).join(' · '),
   };
 };
 
@@ -112,9 +114,10 @@ const scoreLines = (c: AlertCtx): string[] => [
 
 const aboutLines = (c: AlertCtx): string[] => [
   ...(c.foundryPlatform ? [`Platform: ${c.foundryPlatform} · Foundry candidate`] : []),
-  ...(c.timeSink ? [`What eats their week: "${c.timeSink}"`] : []),
+  ...(c.timeSink ? [`What they want off their plate: "${c.timeSink}"`] : []),
   ...(c.industry ? [`Industry: ${c.industry.label} (${INDUSTRY_NOTE[c.industry.source]})`] : []),
   ...(c.tools.length ? [`Tools they use: ${c.tools.join(', ')}`] : []),
+  ...(c.source ? [`Source: ${c.source}`] : []),
 ];
 
 const ideasText = (ideas: string[] | null): string => {
@@ -175,13 +178,14 @@ const fieldRowsOf = (c: AlertCtx): [string, string][] => [
   ...(c.foundryPlatform ? [['Platform', `${e(c.foundryPlatform)} <span style="font-weight:400;color:${C.muted}">&middot; Foundry candidate</span>`] as [string, string]] : []),
   ...(c.industry ? [['Industry', `${e(c.industry.label)} <span style="font-weight:400;color:${C.muted}">&middot; ${INDUSTRY_NOTE[c.industry.source]}</span>`] as [string, string]] : []),
   ...(c.tools.length ? [['Tools they use', `<div style="padding-top:4px">${c.tools.map(chipHtml).join('')}</div>`] as [string, string]] : []),
+  ...(c.source ? [['Source', e(c.source)] as [string, string]] : []),
 ];
 
 const businessHtml = (c: AlertCtx): string => {
   const rows = fieldRowsOf(c);
   if (!c.timeSink && !rows.length) return '';
   const parts = [h2Html('The business')];
-  if (c.timeSink) parts.push(eyebrowHtml('What eats their week', C.muted, 11), spacerHtml(8), quoteHtml(c.timeSink));
+  if (c.timeSink) parts.push(eyebrowHtml('What they want off their plate', C.muted, 11), spacerHtml(8), quoteHtml(c.timeSink));
   if (c.timeSink && rows.length) parts.push(spacerHtml(12));
   if (rows.length) parts.push(fieldsHtml(rows));
   return cardHtml(parts.join(''), '22px 20px 12px');

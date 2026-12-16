@@ -40,6 +40,19 @@ export type LeadValidation =
   | { ok: true; value: LeadFields }
   | { ok: false; code: 'email_invalid' | 'bad_request'; error: string };
 
+const TAG_KEYS = ['utmSource', 'utmMedium', 'utmContent'] as const;
+const TAG_RE = /^[A-Za-z0-9._-]{1,64}$/;
+const SOURCE_KEYS = ['door', ...TAG_KEYS] as const;
+type SourceFields = Pick<LeadFields, (typeof SOURCE_KEYS)[number]>;
+
+const parseTags = (b: Record<string, unknown>): SourceFields => ({
+  ...(b.door === 'ai' ? { door: 'ai' as const } : {}),
+  ...(Object.fromEntries(TAG_KEYS.filter((k) => typeof b[k] === 'string' && TAG_RE.test(b[k])).map((k) => [k, b[k]])) as SourceFields),
+});
+
+export const sourceFields = (f: LeadFields): SourceFields =>
+  Object.fromEntries(SOURCE_KEYS.filter((k) => f[k]).map((k) => [k, f[k]])) as SourceFields;
+
 export const EMAIL_INVALID_MESSAGE = 'Please enter a valid email address.';
 
 /**
@@ -65,7 +78,7 @@ export const validateLeadFields = (body: unknown): LeadValidation => {
     if (typeof b.marketingOptIn !== 'boolean') return { ok: false, code: 'bad_request', error: 'marketingOptIn must be true or false.' };
     if (b.marketingOptIn) out.marketingOptIn = true;
   }
-  return { ok: true, value: out };
+  return { ok: true, value: { ...out, ...parseTags(b) } };
 };
 
 /** Lowercased domain part of an address ('' when there is no @). */

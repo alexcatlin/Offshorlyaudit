@@ -7,6 +7,7 @@ export interface FormValues {
   /** '' = "Not sure": the AI works it out from the site. */
   industry: IndustryId | '';
   businessType: string;
+  timeSink: string;
   teamSize: TeamSize | '';
   /** [] = "Not sure / prefer not to say". */
   region: Region[];
@@ -20,6 +21,7 @@ export const EMPTY_FORM: FormValues = {
   url: '',
   industry: '',
   businessType: '',
+  timeSink: '',
   teamSize: '',
   region: [],
   tools: '',
@@ -31,6 +33,7 @@ export const EMPTY_FORM: FormValues = {
 export const LIMITS = {
   url: 500,
   businessType: 100,
+  timeSink: 200,
   tools: 150,
   email: 254,
   name: 100,
@@ -75,11 +78,11 @@ export const splitTools = (tools: string): string[] =>
     .map((t) => t.trim())
     .filter(Boolean);
 
-export const toggleTool = (tools: string, name: string): string | null => {
+export const toggleTool = (tools: string, name: string, max: number = LIMITS.tools): string | null => {
   const list = splitTools(tools);
   const next = list.includes(name) ? list.filter((t) => t !== name) : [...list, name];
   const joined = next.join(', ');
-  return joined.length > LIMITS.tools ? null : joined;
+  return joined.length > max ? null : joined;
 };
 
 const clip = (v: string, max: number): string => v.trim().slice(0, max);
@@ -96,6 +99,8 @@ export const buildRequest = (values: FormValues, url: string): AuditStartBody =>
   if (values.industry && isIndustryId(values.industry)) req.industry = values.industry;
   const businessType = clip(values.businessType, LIMITS.businessType);
   if (businessType) req.businessType = businessType;
+  const timeSink = clip(values.timeSink, LIMITS.timeSink);
+  if (timeSink) req.timeSink = timeSink;
   if (values.teamSize && TEAM_SIZES.has(values.teamSize)) req.teamSize = values.teamSize;
   const region = values.region.filter(isRegion);
   if (region.length) req.region = region;

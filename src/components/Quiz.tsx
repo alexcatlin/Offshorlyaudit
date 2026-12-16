@@ -5,7 +5,7 @@ import { postScrollTop } from '../embed/resize.js';
 import { checkEmailInput, LIMITS, normaliseUrlInput, type FormValues } from '../lib/form.js';
 import { CTA } from '../../shared/services.js';
 import { EmailUsedAlert } from './EmailUsedAlert.js';
-import { IndustryPicker, OptIn, RegionPicker, TeamPicker, ToolsPicker } from './QuizPickers.js';
+import { IndustryPicker, OptIn, RegionPicker, TeamPicker, TimeSinkPicker, ToolsPicker } from './QuizPickers.js';
 import { ExternalLink } from './ui.js';
 
 const F = COPY.form;
@@ -17,10 +17,17 @@ interface Props {
   error: string | null;
   errorCode?: ErrorCode | 'network' | null;
   onSubmit: (values: FormValues, url: string) => void;
+  ai?: boolean;
 }
 
 const PICKERS = [IndustryPicker, TeamPicker, RegionPicker, ToolsPicker];
-const LAST = Q.steps.length;
+const AI_PICKERS = [IndustryPicker, TimeSinkPicker, TeamPicker, RegionPicker, ToolsPicker];
+const AI_STEPS = [Q.steps[0], Q.timeSink, ...Q.steps.slice(1)];
+const doorKit = (ai: boolean) => ({
+  steps: ai ? AI_STEPS : Q.steps,
+  pickers: ai ? AI_PICKERS : PICKERS,
+  copy: ai ? Q.ai : Q,
+});
 
 export const startError = (v: FormValues) => {
   if (!normaliseUrlInput(v.url).ok) return { field: 'url', message: v.url.trim() ? F.urlInvalid : F.urlRequired };
@@ -29,10 +36,16 @@ export const startError = (v: FormValues) => {
   return { field: 'email', message: email.reason === 'empty' ? F.emailRequired : F.emailInvalid };
 };
 
-export const stepLabel = (step: number, v: FormValues) => {
-  if (step === LAST) return Q.last;
-  const picked = [v.industry || v.businessType, v.teamSize, v.region.length, v.tools][step - 1];
-  return picked ? Q.next : Q.skipStep;
+const answers = (v: FormValues, ai: boolean) => {
+  const base = [v.industry || v.businessType.trim(), v.teamSize, v.region.length, v.tools];
+  return ai ? [base[0], v.timeSink.trim(), ...base.slice(1)] : base;
+};
+
+export const stepBlocked = (step: number, v: FormValues, ai = false) => ai && step <= 2 && !answers(v, ai)[step - 1];
+
+export const stepLabel = (step: number, v: FormValues, ai = false) => {
+  if (step === answers(v, ai).length) return Q.last;
+  return answers(v, ai)[step - 1] || (ai && step <= 2) ? Q.next : Q.skipStep;
 };
 
 const FormAlert = ({ id, code, message }: { id: string; code: Props['errorCode']; message: string }) =>
@@ -46,43 +59,54 @@ const FormAlert = ({ id, code, message }: { id: string; code: Props['errorCode']
     </div>
   );
 
-const ExamplePreview = () => (
+const cards = (ai: boolean) => ({
+  fit: (slot: string) => (
+    <div key="fit" class={`oa-quiz__ex oa-quiz__ex--${slot}`}>
+      <p class="oa-quiz__ex-eyebrow">{EX.fit.eyebrow}</p>
+      <h3>{EX.fit.title}</h3>
+      <div class="oa-quiz__gauge">
+        <span class="oa-quiz__ring" style={`--oa-score:${EX.fit.score}%`}>
+          <i>{EX.fit.score}</i>
+        </span>
+        <p class="oa-quiz__quote">{EX.fit.quote}</p>
+      </div>
+    </div>
+  ),
+  fix: (slot: string) => (
+    <div key="fix" class={`oa-quiz__ex oa-quiz__ex--${slot}`}>
+      <p class="oa-quiz__ex-eyebrow">{EX.fix.eyebrow}</p>
+      <h3>{EX.fix.title}</h3>
+      {EX.fix.rows.slice(0, ai ? 2 : undefined).map((r) => (
+        <div key={r.text} class="oa-quiz__row">
+          {r.text}
+          <span class={`oa-quiz__tag oa-quiz__tag--${r.level}`}>{r.tag}</span>
+        </div>
+      ))}
+    </div>
+  ),
+  idea: (slot: string) => (
+    <div key="idea" class={`oa-quiz__ex oa-quiz__ex--${slot}`}>
+      <p class="oa-quiz__ex-eyebrow">{EX.idea.eyebrow}</p>
+      <h3>{EX.idea.title}</h3>
+      {(ai ? [...EX.idea.steps, EX.idea.aiStep] : EX.idea.steps).map((s, i) => (
+        <p key={s} class={ai ? 'oa-quiz__idea-step oa-quiz__idea-step--row' : 'oa-quiz__idea-step'}>
+          <b>{i + 1}</b>
+          {s}
+        </p>
+      ))}
+    </div>
+  ),
+});
+const SLOTS = ['fit', 'fix', 'idea'];
+
+const ExamplePreview = ({ ai }: { ai: boolean }) => (
   <figure class="oa-quiz__preview">
     <figcaption class="oa-quiz__caption">
       {EX.caption}
       <span class="oa-visually-hidden">. {EX.description}</span>
     </figcaption>
     <div class="oa-quiz__fan" aria-hidden="true">
-      <div class="oa-quiz__ex oa-quiz__ex--fit">
-        <p class="oa-quiz__ex-eyebrow">{EX.fit.eyebrow}</p>
-        <h3>{EX.fit.title}</h3>
-        <div class="oa-quiz__gauge">
-          <span class="oa-quiz__ring" style={`--oa-score:${EX.fit.score}%`}>
-            <i>{EX.fit.score}</i>
-          </span>
-          <p class="oa-quiz__quote">{EX.fit.quote}</p>
-        </div>
-      </div>
-      <div class="oa-quiz__ex oa-quiz__ex--fix">
-        <p class="oa-quiz__ex-eyebrow">{EX.fix.eyebrow}</p>
-        <h3>{EX.fix.title}</h3>
-        {EX.fix.rows.map((r) => (
-          <div key={r.text} class="oa-quiz__row">
-            {r.text}
-            <span class={`oa-quiz__tag oa-quiz__tag--${r.level}`}>{r.tag}</span>
-          </div>
-        ))}
-      </div>
-      <div class="oa-quiz__ex oa-quiz__ex--idea">
-        <p class="oa-quiz__ex-eyebrow">{EX.idea.eyebrow}</p>
-        <h3>{EX.idea.title}</h3>
-        {EX.idea.steps.map((s, i) => (
-          <p key={s} class="oa-quiz__idea-step">
-            <b>{i + 1}</b>
-            {s}
-          </p>
-        ))}
-      </div>
+      {(ai ? (['fit', 'idea', 'fix'] as const) : (['fit', 'fix', 'idea'] as const)).map((k, i) => cards(ai)[k](SLOTS[i] ?? k))}
     </div>
   </figure>
 );
@@ -128,7 +152,9 @@ export const NameField = ({
   </div>
 );
 
-export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
+export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props) => {
+  const { steps, pickers, copy: T } = doorKit(ai);
+  const LAST = steps.length;
   const [v, setV] = useState<FormValues>(initial);
   const [step, setStep] = useState(0);
   const [urlError, setUrlError] = useState<string | null>(null);
@@ -179,11 +205,11 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
       <section class="oa-hero oa-quiz">
         <div class="oa-quiz__inner">
           <h1 class="oa-quiz__title">
-            {Q.titleBefore}
-            <span class="oa-gradient-text">{Q.titleGradient}</span>
-            {Q.titleAfter}
+            {T.titleBefore}
+            <span class="oa-gradient-text">{T.titleGradient}</span>
+            {T.titleAfter}
           </h1>
-          <p class="oa-quiz__sub">{Q.sub}</p>
+          <p class="oa-quiz__sub">{T.sub}</p>
 
           <form class="oa-quiz__start" onSubmit={start} noValidate>
             {formError && <FormAlert id={formErrId} code={errorCode} message={formError} />}
@@ -256,25 +282,25 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
             )}
           </form>
 
-          <ExamplePreview />
+          <ExamplePreview ai={ai} />
         </div>
       </section>
     );
   }
 
-  const Picker = PICKERS[step - 1] ?? IndustryPicker;
+  const Picker = pickers[step - 1] ?? IndustryPicker;
   return (
     <section class="oa-hero oa-quiz">
       <div class="oa-quiz__inner oa-quiz__inner--step">
         <div class="oa-quiz__segs" aria-hidden="true">
-          {Q.steps.map((s, i) => (
+          {steps.map((s, i) => (
             <i key={s.question} class={i < step ? 'oa-seg is-on' : 'oa-seg'} style={`--i:${i}`} />
           ))}
         </div>
         <div class="oa-quiz__panel">
           <p class="oa-quiz__eyebrow">{Q.stepOf(step, LAST)}</p>
           <h2 class="oa-quiz__q" tabIndex={-1} ref={headingRef}>
-            {Q.steps[step - 1]?.question}
+            {steps[step - 1]?.question}
           </h2>
           <Picker v={v} setV={setV} />
           {step === LAST && (
@@ -287,8 +313,8 @@ export const Quiz = ({ initial, error, errorCode, onSubmit }: Props) => {
             <button type="button" class="oa-quiz__link" onClick={() => setStep(step - 1)}>
               {Q.back}
             </button>
-            <button type="button" class="oa-button oa-button--primary" onClick={advance}>
-              {stepLabel(step, v)}
+            <button type="button" class="oa-button oa-button--primary" onClick={advance} disabled={stepBlocked(step, v, ai)}>
+              {stepLabel(step, v, ai)}
             </button>
           </div>
         </div>

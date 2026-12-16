@@ -9,7 +9,13 @@
     if (host.getAttribute('data-offshorly-mounted')) return;
     host.setAttribute('data-offshorly-mounted', '1');
     var iframe = document.createElement('iframe');
-    iframe.src = toolOrigin + '/?embed=1&host=' + encodeURIComponent(window.location.origin);
+    var src = toolOrigin + '/?embed=1&host=' + encodeURIComponent(window.location.origin);
+    var page = new URLSearchParams(window.location.search);
+    ['door', 'utm_source', 'utm_medium', 'utm_content'].forEach(function (k) {
+      var v = page.get(k);
+      if (v) src += '&' + k + '=' + encodeURIComponent(v);
+    });
+    iframe.src = src;
     iframe.title = 'Website and AI audit';
     iframe.loading = 'eager';
     iframe.setAttribute('scrolling', 'no');
