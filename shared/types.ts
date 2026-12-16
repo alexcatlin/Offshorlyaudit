@@ -499,6 +499,10 @@ export interface EmailReportSent {
   expiresAt: string;
 }
 
+export interface EmailCheckBody {
+  email: string;
+}
+
 /** Body of POST /api/feedback. `vote: null` clears an earlier vote. */
 export interface FeedbackBody {
   session: string;

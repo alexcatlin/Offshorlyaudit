@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto';
 import type { SalesAlert } from '../mail/salesAlert.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { AiResult, AuditReport, AuditRequest, AuditStartResponse, BuyerFitResult, Features, LeadFields } from '../../shared/types.js';
+import type { AiResult, AuditReport, AuditRequest, AuditStartResponse, BuyerFitResult, EmailCheckBody, Features, LeadFields } from '../../shared/types.js';
 import { runAudit, validateAuditRequest } from '../audit/runAudit.js';
 import type { AuditDeps, AuditRun } from '../audit/runAudit.js';
 import type { AiCostSummary } from '../ai/pricing.js';
@@ -49,6 +49,7 @@ export interface AuditRouteDeps {
   audit: AuditDeps;
   /** Per-IP audit limiter (hourly + daily). */
   auditLimiter: SlidingWindowLimiter;
+  emailCheckLimiter: SlidingWindowLimiter;
   /** Per-IP limiter for the two result endpoints. */
   resultLimiter: SlidingWindowLimiter;
   aiQuota: DailyCounter;
@@ -405,6 +406,19 @@ export const registerAuditRoutes = (app: FastifyInstance, deps: AuditRouteDeps):
     }
   });
 
+  app.post('/api/email-check', async (req, reply) => {
+    if (!deps.checkOrigin(req)) return forbidden(reply);
+    const limit = deps.emailCheckLimiter.hit(deps.ipKey(req));
+    if (!limit.ok) {
+      return sendError(reply, 429, { code: 'rate_limited', error: 'Too many requests. Please try again later.', retryAfterSec: limit.retryAfterSec });
+    }
+    const email = (req.body as Partial<EmailCheckBody> | null | undefined)?.email;
+    if (typeof email !== 'string' || !validEmail(email) || (await lead.emailChecker.check(email)) !== 'ok') {
+      return sendError(reply, 400, { code: 'email_invalid', error: EMAIL_INVALID_MESSAGE });
+    }
+    return reply.code(204).send();
+  });
+
   const lookup = (req: FastifyRequest<{ Params: { auditId: string } }>, reply: FastifyReply): AuditEntry | null => {
     if (!deps.checkOrigin(req)) {
       forbidden(reply);
@@ -454,6 +468,7 @@ export const registerAuditRoutes = (app: FastifyInstance, deps: AuditRouteDeps):
   const methodNotAllowed = async (_req: FastifyRequest, reply: FastifyReply) =>
     reply.code(405).header('allow', 'POST').send({ code: 'bad_request', error: 'Method not allowed.' });
   app.route({ method: ['GET', 'PUT', 'PATCH', 'DELETE'], url: '/api/audit', handler: methodNotAllowed });
+  app.route({ method: ['GET', 'PUT', 'PATCH', 'DELETE'], url: '/api/email-check', handler: methodNotAllowed });
   const getOnly = async (_req: FastifyRequest, reply: FastifyReply) =>
     reply.code(405).header('allow', 'GET').send({ code: 'bad_request', error: 'Method not allowed.' });
   app.route({ method: ['POST', 'PUT', 'PATCH', 'DELETE'], url: '/api/audit/:auditId/ai', handler: getOnly });

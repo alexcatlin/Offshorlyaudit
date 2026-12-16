@@ -38,6 +38,7 @@ export const BODY_LIMIT = 8 * 1024;
 export const CACHE_MAX_ENTRIES = 500;
 export const RESULT_LIMIT_HOURLY = 30;
 export const FEEDBACK_LIMIT_HOURLY = 60;
+export const EMAIL_CHECK_LIMIT_HOURLY = 30;
 /** Per IP; generous because an office can share one address. Counting is a speed bump, not a control. */
 export const EVENT_LIMIT_HOURLY = 300;
 export const ADVANCED_LIMIT_HOURLY = 30;
@@ -264,6 +265,7 @@ export const buildApp = async (deps: AppDeps): Promise<FastifyInstance> => {
       ],
       now,
     }),
+    emailCheckLimiter: new SlidingWindowLimiter({ windows: [{ ms: HOUR, max: EMAIL_CHECK_LIMIT_HOURLY }], now }),
     resultLimiter: new SlidingWindowLimiter({ windows: [{ ms: HOUR, max: RESULT_LIMIT_HOURLY }], now }),
     aiQuota: new DailyCounter(config.dailyAiAudits, now),
     semaphore: new Semaphore(config.maxConcurrentAudits),

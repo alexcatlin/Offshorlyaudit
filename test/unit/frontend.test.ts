@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AiResult, AuditReport, BuyerFit, BuyerFitResult } from '../../shared/types.js';
 import { h, type ComponentChildren, type VNode } from 'preact';
 import { toAuditError, parseRetryAfter, isErrorCode, ERROR_CODES } from '../../src/lib/errors.js';
-import { buildRequest, checkEmailInput, EMPTY_FORM, normaliseUrlInput } from '../../src/lib/form.js';
+import { buildRequest, checkEmailInput, EMPTY_FORM, normaliseUrlInput, suggestEmail, TYPO_DOMAINS } from '../../src/lib/form.js';
 import { ERROR_COPY } from '../../src/content/copy.js';
 import { bookingUrl, CTA } from '../../shared/services.js';
 import { Cta } from '../../src/components/Cta.js';
@@ -99,11 +99,90 @@ describe('normaliseUrlInput / buildRequest', () => {
     });
     expect(buildRequest({ ...base, name: 'x'.repeat(300) }, 'https://a.com/').name).toHaveLength(100);
   });
-  it('checks email syntax loosely', () => {
+  it("checks email syntax with the server's rule", () => {
     expect(checkEmailInput('  ')).toEqual({ ok: false, reason: 'empty' });
     expect(checkEmailInput(' a@b.co ')).toEqual({ ok: true, email: 'a@b.co' });
-    for (const bad of ['a', 'a@b', 'a@@b.com', 'a b@c.com', 'a@b.', '@b.com', `${'x'.repeat(250)}@b.com`]) {
+    for (const bad of ['a', 'a@b', 'a@@b.com', 'a b@c.com', 'a@b.', '@b.com', `${'x'.repeat(250)}@b.com`, 'jo@gmail.com,', 'jó@x.com', 'jo@my_site.com']) {
       expect(checkEmailInput(bad).ok, bad).toBe(false);
+    }
+    for (const good of ['jo.smith+news@acme.co.uk', "o'brien@my-site.com"]) expect(checkEmailInput(good).ok, good).toBe(true);
+  });
+  it('suggests a fix for a typo on a known or .com domain, never otherwise', () => {
+    const table: [string, string | null][] = [
+      ['jo@gmial.com', 'jo@gmail.com'],
+      ['jo@gmail.con', 'jo@gmail.com'],
+      ['jo@hotmial.com', 'jo@hotmail.com'],
+      ['jo@acme.con', 'jo@acme.com'],
+      ['jo@acme.cmo', 'jo@acme.com'],
+      ['jo@gmail.com', null],
+      ['jo@GMAIL.com', null],
+      ['jo@acme.co', null],
+      ['jo@acme.com', null],
+      ['jo@mail.com', null],
+      ['jo@ymail.com', null],
+      ['jo@email.com', null],
+      ['jo@gmail', null],
+      ['jo@yahoo.ca', null],
+      ['jo@hotmail.ca', null],
+      ['jo@yahoo.co.in', null],
+      ['jo@yahoo.co.nz', null],
+      ['jo@yahoo.co.jp', null],
+      ['jo@hotmail.co.nz', null],
+      ['jo@hotmail.co.jp', null],
+      ['jo@gmail.co.uk', null],
+      ['jo@outlook.fr', null],
+      ['jo@live.co.uk', null],
+      ['jo@yahoo.de', null],
+      ['jo@yahoo.com.au', null],
+      ['jo@hotmail.com.br', null],
+      ['jo@gmail.co', 'jo@gmail.com'],
+      ['jo@gmail.cm', 'jo@gmail.com'],
+      ['jo@gmail.om', 'jo@gmail.com'],
+      ['jo@mail.con', 'jo@mail.com'],
+      ['jo@email.con', 'jo@email.com'],
+      ['jo@ymail.con', 'jo@ymail.com'],
+      ['jo@ymail.co', null],
+      ['jo@gmial.con', 'jo@gmail.com'],
+      ['JO@Gmial.Com', 'JO@gmail.com'],
+      ['  jo@gmial.com  ', 'jo@gmail.com'],
+      ['x@y@gmial.com', null],
+      ['jo@gmail.com.', null],
+      ['jo@yaho.com', 'jo@yahoo.com'],
+      ['jo@outlok.com', 'jo@outlook.com'],
+      ['jo@gmai.com', 'jo@gmail.com'],
+      ['jo@foxmail.com', null],
+      ['jo@mailo.com', null],
+      ['jo@netmail.com', null],
+      ['jo@coxmail.com', null],
+      ['jo@zmail.com', null],
+      ['jo@qmail.com', null],
+      ['jo@hmail.com', null],
+      ['jo@mymail.com', null],
+      ['jo@aon.com', null],
+      ['jo@cloud.com', null],
+      ['jo@wahoo.com', null],
+      ['jo@line.com', null],
+      ['jo@lime.com', null],
+      ['jo@like.com', null],
+      ['jo@email.cz', null],
+      ['jo@email.ch', null],
+      ['jo@ymail.cz', null],
+      ['jo@mail.cz', null],
+      ['jo@ms.com', null],
+      ['jo@ge.com', null],
+      ['jo@me.con', 'jo@me.com'],
+      ['jo@gmial.com,', null],
+      ['', null],
+    ];
+    for (const [input, want] of table) expect(suggestEmail(input), input).toBe(want);
+  });
+  it('typo table maps only non-provider keys onto big providers', () => {
+    const real = ['gmail.com', 'googlemail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'live.com', 'me.com', 'aol.com', 'mail.com', 'ymail.com', 'email.com', 'gmx.com', 'zmail.com', 'hmail.com', 'mymail.com'];
+    const big = new Set(['gmail.com', 'hotmail.com', 'yahoo.com', 'outlook.com', 'icloud.com']);
+    for (const [key, value] of TYPO_DOMAINS) {
+      expect(real, key).not.toContain(key);
+      expect(big.has(value), key).toBe(true);
+      expect(suggestEmail(`jo@${key}`), key).toBe(`jo@${value}`);
     }
   });
   it('clips over-long fields', () => {

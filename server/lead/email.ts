@@ -6,13 +6,11 @@
 import { createHmac } from 'node:crypto';
 import { promises as dnsPromises } from 'node:dns';
 import type { LeadFields } from '../../shared/types.js';
+import { EMAIL_MAX, EMAIL_RE } from '../../shared/email.js';
 import { isDisposableDomain } from './disposable.js';
 
-export const EMAIL_MAX = 254;
+export { EMAIL_MAX, EMAIL_RE };
 export const NAME_MAX = 100;
-/** Local part: printable ASCII only (0x21-0x7e, so no spaces, control or zero-width characters),
- *  minus the characters that would need quoting. */
-export const EMAIL_RE = /^(?:(?![@<>()[\],;:"])[\x21-\x7e]){1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 
 /**
  * The trimmed address when it passes the gate's syntax rule (EMAIL_RE, at most EMAIL_MAX),

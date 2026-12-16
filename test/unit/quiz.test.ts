@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
 import { IndustryPicker, OptIn, RegionPicker, TeamPicker, TimeSinkPicker, ToolsPicker } from '../../src/components/QuizPickers.js';
-import { NameField, Quiz, startError, StepPrivacy, stepBlocked, stepLabel } from '../../src/components/Quiz.js';
+import { NameField, Quiz, startError, startStep, StepPrivacy, stepBlocked, stepLabel } from '../../src/components/Quiz.js';
 import { App } from '../../src/App.js';
 import { isAiDoor, leadTags } from '../../src/lib/door.js';
 import { CTA } from '../../shared/services.js';
@@ -265,6 +265,23 @@ describe('Quiz landing page (step 0)', () => {
 
   it('the email error is the only description on the email input', () => {
     expect(page({ error: 'bad', errorCode: 'email_invalid' })).toMatch(/<input[^>]*type="email"[^>]*aria-describedby="oa-email-error-/);
+  });
+
+  it('after an email rejection the Start button carries the last-step label, else the normal one', () => {
+    expect(page()).toContain(COPY.quiz.start);
+    for (const errorCode of ['email_invalid', 'email_used'] as const) {
+      const html = page({ error: 'x', errorCode });
+      expect(html).toContain(COPY.quiz.last);
+      expect(html).not.toContain(COPY.quiz.start);
+    }
+    expect(page({ error: 'boom', errorCode: 'network' })).toContain(COPY.quiz.start);
+  });
+
+  it('start goes to step 1, or to the last step of either door when resuming', () => {
+    expect(startStep(false)).toBe(1);
+    expect(startStep(false, true)).toBe(1);
+    expect(startStep(true)).toBe(COPY.quiz.steps.length);
+    expect(startStep(true, true)).toBe(COPY.quiz.steps.length + 1);
   });
 
   it('the opt-in checkbox is its own component, rendered on the last step', () => {

@@ -1,4 +1,5 @@
 // Form helpers: URL normalisation and request building. Pure.
+import { EMAIL_MAX, EMAIL_RE } from '../../shared/email.js';
 import { isIndustryId } from '../../shared/industries.js';
 import { isRegion, type AuditStartBody, type IndustryId, type Region, type TeamSize } from '../../shared/types.js';
 
@@ -35,7 +36,7 @@ export const LIMITS = {
   businessType: 100,
   timeSink: 200,
   tools: 150,
-  email: 254,
+  email: EMAIL_MAX,
   name: 100,
 } as const;
 
@@ -64,12 +65,73 @@ export const normaliseUrlInput = (raw: string): UrlCheck => {
 
 export type EmailCheck = { ok: true; email: string } | { ok: false; reason: 'empty' | 'invalid' };
 
-/** Loose syntax check only (something@domain.tld); the server does the real checks. */
+/** Same syntax rule as the server (shared/email.ts); the server still does the deliverability checks. */
 export const checkEmailInput = (raw: string): EmailCheck => {
   const email = raw.trim();
   if (!email) return { ok: false, reason: 'empty' };
-  if (email.length > LIMITS.email || !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email)) return { ok: false, reason: 'invalid' };
+  if (email.length > EMAIL_MAX || !EMAIL_RE.test(email)) return { ok: false, reason: 'invalid' };
   return { ok: true, email };
+};
+
+const MISTYPED_COM = /\.(con|cmo|ocm|vom|xom|comm)$/;
+export const TYPO_DOMAINS: ReadonlyMap<string, string> = new Map([
+  ['gmial.com', 'gmail.com'],
+  ['gmai.com', 'gmail.com'],
+  ['gamil.com', 'gmail.com'],
+  ['gmaill.com', 'gmail.com'],
+  ['gmal.com', 'gmail.com'],
+  ['gmil.com', 'gmail.com'],
+  ['gnail.com', 'gmail.com'],
+  ['gmaul.com', 'gmail.com'],
+  ['gmali.com', 'gmail.com'],
+  ['gmailc.com', 'gmail.com'],
+  ['gmail.co', 'gmail.com'],
+  ['gmail.cm', 'gmail.com'],
+  ['gmail.om', 'gmail.com'],
+  ['hotmial.com', 'hotmail.com'],
+  ['hotmal.com', 'hotmail.com'],
+  ['hotmil.com', 'hotmail.com'],
+  ['hotmai.com', 'hotmail.com'],
+  ['hotmaill.com', 'hotmail.com'],
+  ['homail.com', 'hotmail.com'],
+  ['hotail.com', 'hotmail.com'],
+  ['hotmail.co', 'hotmail.com'],
+  ['hotmail.cm', 'hotmail.com'],
+  ['hotmail.om', 'hotmail.com'],
+  ['yaho.com', 'yahoo.com'],
+  ['yahooo.com', 'yahoo.com'],
+  ['yhoo.com', 'yahoo.com'],
+  ['yahou.com', 'yahoo.com'],
+  ['yaoo.com', 'yahoo.com'],
+  ['yahoo.co', 'yahoo.com'],
+  ['yahoo.cm', 'yahoo.com'],
+  ['yahoo.om', 'yahoo.com'],
+  ['outlok.com', 'outlook.com'],
+  ['outloo.com', 'outlook.com'],
+  ['outlokk.com', 'outlook.com'],
+  ['outook.com', 'outlook.com'],
+  ['outlool.com', 'outlook.com'],
+  ['outlook.co', 'outlook.com'],
+  ['outlook.cm', 'outlook.com'],
+  ['outlook.om', 'outlook.com'],
+  ['iclod.com', 'icloud.com'],
+  ['icoud.com', 'icloud.com'],
+  ['iclould.com', 'icloud.com'],
+  ['icload.com', 'icloud.com'],
+  ['icloud.co', 'icloud.com'],
+  ['icloud.cm', 'icloud.com'],
+  ['icloud.om', 'icloud.com'],
+]);
+
+export const suggestEmail = (raw: string): string | null => {
+  const checked = checkEmailInput(raw);
+  if (!checked.ok) return null;
+  const at = checked.email.lastIndexOf('@');
+  const local = checked.email.slice(0, at);
+  const domain = checked.email.slice(at + 1).toLowerCase();
+  const fixed = domain.replace(MISTYPED_COM, '.com');
+  const suggestion = TYPO_DOMAINS.get(fixed) ?? (fixed === domain ? null : fixed);
+  return suggestion && `${local}@${suggestion}`;
 };
 
 export const splitTools = (tools: string): string[] =>

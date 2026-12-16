@@ -338,6 +338,7 @@ export const COPY = {
     start: 'Start my free audit →',
     urlLabel: 'Your website',
     emailLabel: 'Your work email',
+    didYouMean: 'Did you mean',
     nameLabel: 'Your first name',
     optional: '(optional)',
     example: {

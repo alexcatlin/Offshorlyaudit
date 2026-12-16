@@ -309,3 +309,76 @@ describe('/healthz', () => {
     expect(res.json()).toEqual({ ok: true, aiMode: 'off', aiConfigError: true, version: '0.0.0-test', ledger: 'memory', crm: true, feedback: 'memory', metrics: 'memory', shares: 'memory', mail: false, search: false });
   });
 });
+
+describe('POST /api/email-check', () => {
+  const check = (a: FastifyInstance, payload?: unknown, headers: Record<string, string> = ORIGIN) =>
+    a.inject({ method: 'POST', url: '/api/email-check', headers, ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> }) });
+
+  it('accepts a deliverable address with 204 and no body', async () => {
+    app = await build();
+    const res = await check(app, { email: ' jo@acme.example ' });
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe('');
+    expect((await check(app, { email: 'jo@a-only.example' })).statusCode).toBe(204);
+  });
+
+  it('rejects syntax, disposable, undeliverable, missing and wrong-typed input with 400 email_invalid', async () => {
+    app = await build();
+    for (const payload of [{ email: 'a@b' }, { email: 'jo@mailinator.com' }, { email: 'jo@nxdomain.example' }, { email: 'jo@nomail.example' }, {}, { email: '' }, { email: 42 }, [], null, undefined]) {
+      const res = await check(app, payload);
+      expect(res.statusCode, JSON.stringify(payload)).toBe(400);
+      expect(res.json()).toEqual({ code: 'email_invalid', error: 'Please enter a valid email address.' });
+    }
+  });
+
+  it('foreign origin → 403', async () => {
+    app = await build();
+    expect((await check(app, { email: 'jo@acme.example' }, { origin: 'https://evil.example' })).statusCode).toBe(403);
+  });
+
+  it('other methods → 405 allow POST', async () => {
+    app = await build();
+    const res = await app.inject({ method: 'GET', url: '/api/email-check', headers: ORIGIN });
+    expect(res.statusCode).toBe(405);
+    expect(res.headers.allow).toBe('POST');
+  });
+
+  it('per-IP limit → 429 rate_limited with retryAfterSec, own bucket apart from /api/audit', async () => {
+    app = await build();
+    for (let i = 0; i < 30; i++) expect((await check(app, { email: 'jo@acme.example' })).statusCode).toBe(204);
+    const res = await check(app, { email: 'jo@acme.example' });
+    expect(res.statusCode).toBe(429);
+    expect(res.json().code).toBe('rate_limited');
+    expect(res.json().retryAfterSec).toBeGreaterThan(0);
+    expect((await post(app, { url: 'acme.example', email: 'jo@acme.example' })).statusCode).toBe(200);
+  });
+
+  it('is not coupled to the gate: a used email still gets 204 and /api/audit still says 409; nothing is recorded', async () => {
+    const ledger = new MemoryLedger();
+    const get = vi.spyOn(ledger, 'get');
+    const record = vi.spyOn(ledger, 'record');
+    const { crm, enqueue } = fakeCrm();
+    app = await build({ ledger, crm });
+    const email = 'jo@acme.example';
+    expect((await post(app, { url: 'acme.example', email })).statusCode).toBe(200);
+    expect((await post(app, { url: 'other.example', email })).statusCode).toBe(409);
+    get.mockClear();
+    record.mockClear();
+    enqueue.mockClear();
+    expect((await check(app, { email })).statusCode).toBe(204);
+    expect((await check(app, { email: 'new@acme.example' })).statusCode).toBe(204);
+    expect(get).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(await ledger.get(keyOf('new@acme.example'))).toBeNull();
+    expect((await post(app, { url: 'other.example', email })).statusCode).toBe(409);
+  });
+
+  it('never logs the address', async () => {
+    const sink = logSink();
+    app = await build({ logger: sink.logger });
+    await check(app, { email: 'secret.person@acme.example' });
+    await check(app, { email: 'secret.person@mailinator.com' });
+    expect(sink.text()).not.toContain('secret.person');
+  });
+});

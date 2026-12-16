@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import type { ErrorCode } from '../../shared/types.js';
-import { COPY } from '../content/copy.js';
+import { checkEmail } from '../api.js';
+import { COPY, ERROR_COPY } from '../content/copy.js';
 import { postScrollTop } from '../embed/resize.js';
-import { checkEmailInput, LIMITS, normaliseUrlInput, type FormValues } from '../lib/form.js';
+import { checkEmailInput, LIMITS, normaliseUrlInput, suggestEmail, type FormValues } from '../lib/form.js';
 import { CTA } from '../../shared/services.js';
 import { EmailUsedAlert } from './EmailUsedAlert.js';
 import { IndustryPicker, OptIn, RegionPicker, TeamPicker, TimeSinkPicker, ToolsPicker } from './QuizPickers.js';
-import { ExternalLink } from './ui.js';
+import { ExternalLink, Spinner } from './ui.js';
 
 const F = COPY.form;
 const Q = COPY.quiz;
@@ -40,6 +41,8 @@ const answers = (v: FormValues, ai: boolean) => {
   const base = [v.industry || v.businessType.trim(), v.teamSize, v.region.length, v.tools];
   return ai ? [base[0], v.timeSink.trim(), ...base.slice(1)] : base;
 };
+
+export const startStep = (resume: boolean, ai = false) => (resume ? doorKit(ai).steps.length : 1);
 
 export const stepBlocked = (step: number, v: FormValues, ai = false) => ai && step <= 2 && !answers(v, ai)[step - 1];
 
@@ -152,6 +155,24 @@ export const NameField = ({
   </div>
 );
 
+const describedBy = (refs: [unknown, string][]): string | undefined =>
+  refs
+    .filter(([on]) => on)
+    .map(([, id]) => id)
+    .join(' ') || undefined;
+
+const DidYouMean = ({ hint, onPick, disabled, gap }: { hint: string | null; onPick: () => void; disabled: boolean; gap?: boolean }) =>
+  hint ? (
+    <>
+      {gap && ' '}
+      {Q.didYouMean}{' '}
+      <button type="button" onClick={onPick} disabled={disabled}>
+        {hint}
+      </button>
+      {'?'}
+    </>
+  ) : null;
+
 export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props) => {
   const { steps, pickers, copy: T } = doorKit(ai);
   const LAST = steps.length;
@@ -160,6 +181,17 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
   const [urlError, setUrlError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(errorCode === 'email_invalid' ? error : null);
   const formError = errorCode === 'email_invalid' ? null : error;
+  const resume = errorCode === 'email_invalid' || errorCode === 'email_used';
+  const [hint, setHint] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const checkingRef = useRef(false);
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
   const urlRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -171,23 +203,44 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
     const changed = mounted.current;
     mounted.current = true;
     if (step > 0) headingRef.current?.focus();
-    else if (emailError) emailRef.current?.focus();
+    else if (emailError || errorCode === 'email_used') emailRef.current?.focus();
     else if (changed) urlRef.current?.focus();
     if (!changed) return;
     window.scrollTo({ top: 0 });
     postScrollTop();
   }, [step]);
 
-  const start = (e: Event) => {
+  const showChip = !!hint && !emailError && !urlError;
+  const applyHint = () => {
+    setV((p) => ({ ...p, email: hint ?? p.email }));
+    setEmailError(null);
+    setHint(null);
+    emailRef.current?.focus();
+  };
+
+  const start = async (e: Event) => {
     e.preventDefault();
+    if (checkingRef.current) return;
     const bad = startError(v);
-    if (!bad) setStep(1);
-    else if (bad.field === 'url') {
+    if (bad?.field === 'url') {
       setUrlError(bad.message);
       urlRef.current?.focus();
-    } else {
+    } else if (bad) {
       setEmailError(bad.message);
       emailRef.current?.focus();
+    } else {
+      setHint(suggestEmail(v.email));
+      checkingRef.current = true;
+      setChecking(true);
+      const ok = await checkEmail(v.email.trim());
+      checkingRef.current = false;
+      if (!alive.current) return;
+      setChecking(false);
+      if (ok) setStep(startStep(resume, ai));
+      else {
+        setEmailError(ERROR_COPY.email_invalid(''));
+        emailRef.current?.focus();
+      }
     }
   };
 
@@ -225,6 +278,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
                   autoCapitalize="none"
                   spellcheck={false}
                   required
+                  readOnly={checking}
                   maxLength={LIMITS.url}
                   placeholder={Q.urlLabel}
                   value={v.url}
@@ -251,6 +305,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
                   autoCapitalize="none"
                   spellcheck={false}
                   required
+                  readOnly={checking}
                   maxLength={LIMITS.email}
                   placeholder={Q.emailLabel}
                   value={v.email}
@@ -258,18 +313,29 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
                     const email = (e.currentTarget as HTMLInputElement).value;
                     setV((p) => ({ ...p, email }));
                     setEmailError(null);
+                    setHint(null);
                   }}
+                  onBlur={() => setHint(suggestEmail(v.email))}
                   aria-invalid={emailError ? true : undefined}
-                  aria-describedby={emailError ? fid('email-error') : undefined}
+                  aria-describedby={describedBy([
+                    [emailError, fid('email-error')],
+                    [showChip, fid('email-hint')],
+                  ])}
                 />
                 <label for={fid('email')} class="oa-visually-hidden">
                   {Q.emailLabel}
                 </label>
               </div>
-              <button type="submit" class="oa-button oa-button--primary oa-quiz__go">
-                {Q.start}
+              <button type="submit" class="oa-button oa-button--primary oa-quiz__go" disabled={checking}>
+                {resume ? Q.last : Q.start}
+                {checking && <Spinner small />}
               </button>
             </div>
+            {showChip && (
+              <output class="oa-quiz__hint" id={fid('email-hint')}>
+                <DidYouMean hint={hint} onPick={applyHint} disabled={checking} />
+              </output>
+            )}
             {urlError && (
               <p class="oa-quiz__error" id={fid('url-error')}>
                 {urlError}
@@ -278,6 +344,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
             {emailError && (
               <p class="oa-quiz__error" id={fid('email-error')}>
                 {emailError}
+                <DidYouMean hint={hint} onPick={applyHint} disabled={checking} gap />
               </p>
             )}
           </form>

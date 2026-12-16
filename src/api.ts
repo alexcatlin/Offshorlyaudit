@@ -20,6 +20,7 @@ import type {
   AuditRequest,
   AuditStartResponse,
   BuyerFitResult,
+  EmailCheckBody,
   EmailReportBody,
   EmailReportSent,
   EventBody,
@@ -30,7 +31,7 @@ import type {
   SharedReport,
 } from '../shared/types.js';
 import { BLOCKED_PLACEMENT } from '../shared/types.js';
-import { networkError, toAuditError } from './lib/errors.js';
+import { AuditError, networkError, toAuditError } from './lib/errors.js';
 
 export interface HttpResult {
   status: number;
@@ -105,6 +106,18 @@ const callNoContent = async (method: Method, path: string, body?: unknown): Prom
 };
 
 export const startAudit = (req: AuditRequest): Promise<AuditStartResponse> => call<AuditStartResponse>('POST', '/api/audit', req);
+
+const EMAIL_CHECK_MS = 5_000;
+
+export const checkEmail = async (email: string): Promise<boolean> => {
+  const timeout = new Promise<void>((r) => setTimeout(r, EMAIL_CHECK_MS));
+  try {
+    await Promise.race([callNoContent('POST', '/api/email-check', { email } satisfies EmailCheckBody), timeout]);
+    return true;
+  } catch (e) {
+    return !(e instanceof AuditError && e.code === 'email_invalid');
+  }
+};
 
 export const fetchBuyerFit = (auditId: string): Promise<BuyerFitResult> =>
   call<BuyerFitResult>('GET', `/api/audit/${encodeURIComponent(auditId)}/buyer-fit`);

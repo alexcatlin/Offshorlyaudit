@@ -93,3 +93,40 @@ describe('track', () => {
     await flush();
   });
 });
+
+describe('checkEmail', () => {
+  const reply = (status: number, body: unknown = null) =>
+    vi.fn(async () => ({ status, json: async () => body, headers: { get: () => null } }));
+
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['204', reply(204), true],
+    ['400 email_invalid', reply(400, { code: 'email_invalid', error: 'x' }), false],
+    ['429 rate_limited', reply(429, { code: 'rate_limited', error: 'x' }), true],
+    ['500', reply(500, { code: 'server_error', error: 'x' }), true],
+    ['network failure', vi.fn(async () => Promise.reject(new Error('down'))), true],
+  ])('%s', async (_name, stub, allowed) => {
+    vi.stubGlobal('fetch', stub);
+    const { checkEmail } = await load();
+    expect(await checkEmail('a@b.co')).toBe(allowed);
+  });
+
+  it('posts the email to /api/email-check', async () => {
+    const stub = reply(204);
+    vi.stubGlobal('fetch', stub);
+    const { checkEmail } = await load();
+    await checkEmail('a@b.co');
+    const [path, init] = stub.mock.calls[0] as unknown as [string, { method: string; body: string }];
+    expect([path, init.method, JSON.parse(init.body)]).toEqual(['/api/email-check', 'POST', { email: 'a@b.co' }]);
+  });
+
+  it('a hung check lets the visitor through after 5 s', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)));
+    const { checkEmail } = await load();
+    const result = checkEmail('a@b.co');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await result).toBe(true);
+  });
+});

@@ -3823,12 +3823,55 @@ html.oa-embedded .oa-sheet__body {
   border-radius: 10px;
   padding: 14px 24px;
   white-space: nowrap;
+  position: relative;
+}
+
+.oa-quiz__go .oa-spinner {
+  position: absolute;
+  inset-block: 0;
+  right: 5px;
+  margin-block: auto;
 }
 
 .oa-quiz__error {
   width: 100%;
   font-size: 14px;
   color: #ffb4aa;
+}
+
+.oa-quiz__hint {
+  align-self: flex-start;
+  margin-top: -6px;
+  padding: 6px 14px;
+  font-size: 14px;
+  color: var(--oa-white);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+}
+
+.oa-quiz__hint button,
+.oa-quiz__error button {
+  background: none;
+  border: 0;
+  padding: 6px 4px;
+  margin: -6px -4px;
+  font: inherit;
+  font-weight: 600;
+  color: #7fe3d0;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.oa-quiz__error button {
+  font-weight: inherit;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.oa-quiz__hint button:hover,
+.oa-quiz__hint button:focus-visible {
+  text-decoration: underline;
 }
 
 .oa-quiz__fine {
@@ -4128,8 +4171,23 @@ html.oa-embedded .oa-sheet__body {
 
 @media (min-width: 600px) {
   .oa-quiz__bar {
-    flex-direction: row;
     align-items: center;
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    column-gap: 8px;
+  }
+  .oa-quiz__start {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 12px 8px;
+  }
+  .oa-quiz__start > :not(.oa-quiz__bar, .oa-quiz__hint) {
+    grid-column: 1 / -1;
+  }
+  .oa-quiz__hint {
+    grid-column: 2;
+    justify-self: start;
   }
   .oa-quiz__panel {
     padding: 36px;
