@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
 import { IndustryPicker, OptIn, RegionPicker, TeamPicker, TimeSinkPicker, ToolsPicker } from '../../src/components/QuizPickers.js';
-import { NameField, Quiz, startError, startStep, StepPrivacy, stepBlocked, stepLabel } from '../../src/components/Quiz.js';
+import { holdForHint, NameField, Quiz, startError, startStep, StepPrivacy, stepBlocked, stepLabel } from '../../src/components/Quiz.js';
 import { App } from '../../src/App.js';
 import { isAiDoor, leadTags } from '../../src/lib/door.js';
 import { CTA } from '../../shared/services.js';
 import { COPY, QUIZ_INDUSTRIES, REGION_OPTIONS } from '../../src/content/copy.js';
-import { buildRequest, EMPTY_FORM, LIMITS, toggleTool } from '../../src/lib/form.js';
+import { buildRequest, EMPTY_FORM, LIMITS, suggestEmail, toggleTool } from '../../src/lib/form.js';
 
 describe('toggleTool', () => {
   it('adds to an empty list and to an existing one', () => {
@@ -260,6 +260,7 @@ describe('Quiz landing page (step 0)', () => {
     expect(html).not.toContain('type="checkbox"');
     expect(html).not.toContain('oa-quiz__fine');
     expect(html).not.toContain('aria-describedby');
+    expect(html).toMatch(/<output class="oa-visually-hidden" id="oa-email-hint-[^"]*"><\/output>/);
     expect(html).not.toContain('oa-quiz__nav');
   });
 
@@ -267,11 +268,11 @@ describe('Quiz landing page (step 0)', () => {
     expect(page({ error: 'bad', errorCode: 'email_invalid' })).toMatch(/<input[^>]*type="email"[^>]*aria-describedby="oa-email-error-/);
   });
 
-  it('after an email rejection the Start button carries the last-step label, else the normal one', () => {
+  it('after an email rejection the Start button carries the Next label, else the normal one', () => {
     expect(page()).toContain(COPY.quiz.start);
     for (const errorCode of ['email_invalid', 'email_used'] as const) {
       const html = page({ error: 'x', errorCode });
-      expect(html).toContain(COPY.quiz.last);
+      expect(html).toContain(COPY.quiz.next);
       expect(html).not.toContain(COPY.quiz.start);
     }
     expect(page({ error: 'boom', errorCode: 'network' })).toContain(COPY.quiz.start);
@@ -282,6 +283,16 @@ describe('Quiz landing page (step 0)', () => {
     expect(startStep(false, true)).toBe(1);
     expect(startStep(true)).toBe(COPY.quiz.steps.length);
     expect(startStep(true, true)).toBe(COPY.quiz.steps.length + 1);
+  });
+
+  it('holdForHint stops a Start once per address that has a typo suggestion', () => {
+    const typo = 'jo@gmial.com';
+    const fix = suggestEmail(typo);
+    expect(fix).toBe('jo@gmail.com');
+    expect(holdForHint(suggestEmail(fix!), fix!, null)).toBe(false);
+    expect(holdForHint(fix, typo, null)).toBe(true);
+    expect(holdForHint(fix, typo, typo)).toBe(false);
+    expect(holdForHint(fix, typo, 'other@gmial.com')).toBe(true);
   });
 
   it('the opt-in checkbox is its own component, rendered on the last step', () => {

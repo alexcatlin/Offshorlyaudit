@@ -175,7 +175,9 @@ const DidYouMean = ({ hint, onPick, disabled, gap }: { hint: string | null; onPi
 
 const isResume = (code: Props['errorCode']) => code === 'email_invalid' || code === 'email_used';
 const chipShown = (hint: string | null, emailError: string | null, urlError: string | null) => !!hint && !emailError && !urlError;
-const goLabel = (resume: boolean) => (resume ? Q.last : Q.start);
+const goLabel = (resume: boolean) => (resume ? Q.next : Q.start);
+const hintClass = (show: boolean) => (show ? 'oa-quiz__hint' : 'oa-visually-hidden');
+export const holdForHint = (suggestion: string | null, email: string, heldFor: string | null) => suggestion !== null && heldFor !== email;
 
 export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props) => {
   const { steps, pickers, copy: T } = doorKit(ai);
@@ -189,6 +191,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
   const [hint, setHint] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const checkingRef = useRef(false);
+  const heldFor = useRef<string | null>(null);
   const alive = useRef(true);
   useEffect(
     () => () => {
@@ -233,10 +236,17 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
       setEmailError(bad.message);
       emailRef.current?.focus();
     } else {
-      setHint(suggestEmail(v.email));
+      const email = v.email.trim();
+      const suggestion = suggestEmail(email);
+      setHint(suggestion);
+      if (holdForHint(suggestion, email, heldFor.current)) {
+        heldFor.current = email;
+        emailRef.current?.focus();
+        return;
+      }
       checkingRef.current = true;
       setChecking(true);
-      const ok = await checkEmail(v.email.trim());
+      const ok = await checkEmail(email);
       checkingRef.current = false;
       if (!alive.current) return;
       setChecking(false);
@@ -335,11 +345,9 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
                 {checking && <Spinner small />}
               </button>
             </div>
-            {showChip && (
-              <output class="oa-quiz__hint" id={fid('email-hint')}>
-                <DidYouMean hint={hint} onPick={applyHint} disabled={checking} />
-              </output>
-            )}
+            <output class={hintClass(showChip)} id={fid('email-hint')}>
+              <DidYouMean hint={showChip ? hint : null} onPick={applyHint} disabled={checking} />
+            </output>
             {urlError && (
               <p class="oa-quiz__error" id={fid('url-error')}>
                 {urlError}
