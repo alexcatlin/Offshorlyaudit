@@ -14,7 +14,7 @@ Main fact behind the boot fix: `index.ts` calls `process.exit(1)` on `ModelConfi
 - **Fields:**
   - `email` is required. Label "Your email", `type=email`, `autocomplete=email`.
   - `name` is optional (one field). Sales want a name for follow-up, and Twenty's Person has a name. Optional keeps completions up.
-  - No company field. The company comes from the email domain (§4).
+  - No company field. The company comes from the audited site (§4, changed by OR3-T415).
   - `marketingOptIn`: unticked checkbox (§6).
 - **Validation (server is the authority):**
   - Trim. Length ≤254. Reuse `EMAIL_RE` from `lead.ts`.
@@ -110,12 +110,13 @@ Main fact behind the boot fix: `index.ts` calls `process.exit(1)` on `ModelConfi
   3. **Person:** find by email, lowercased as typed (not the canonical form).
      - Found: update only blank fields (name, company link). Never overwrite.
      - Not found: create with `name {firstName: first token, lastName: rest}` (blank if no name) and `emails.primaryEmail`.
-  4. **Company:** only when the email domain equals the audited domain, or one is a subdomain of the other, and the email domain is not free-mail (static list in `server/lead/freemail.ts`). Find by `domainName`, else create (name = domain), then link it to the Person if the Person has none.
-     - Agency audits of a client's site therefore create no junk companies. The audited URL lives in the Note.
-  5. **Note**, linked to the Person and to the Company when linked.
+  4. **Company** (changed by OR3-T415): one for the audited site, skipped only when the audited domain is free-mail (static list in `server/lead/freemail.ts`). Find by `domainName`, else create (name = audited domain). Link it to the Person, if the Person has none, only when the email is free-mail or the email domain equals the audited domain or one is a subdomain of the other.
+     - An agency's address is therefore not attached to its client's Company. The audited URL lives in the Note.
+  5. **Opportunity** (added by OR3-T415): one per audited site, `<domain>: website audit`, stage `NEW`, `source` `AUDIT`, Person as point of contact, Company when there is one. Find by exact name, else create. None for allow-listed leads. A failure is logged and the job carries on.
+  6. **Note**, linked to the Person, and to the Company and the Opportunity when they exist.
      - Title: `Website audit: example.com`
      - Body markdown: audited URL; audit date; buyer-fit score and the one-sentence verdict; Security and Health scores; up to 5 "Fix these first" lines (check items use `CheckResult.detail`, buyer-fit items use `buyerFit.actions[i].text`); AI idea titles with service names (or "AI ideas: not run"); "Email not verified"; "Marketing opt-in: yes/no (notice v1, ISO time)"; "Source: audit widget"; "Booking link shown: https://cal.com/offshorly/30min".
-- **No Opportunity and no Task now** (Decision Point 3).
+- **No Task now** (Decision Point 3). The Opportunity was added later by OR3-T415.
 - **Queue:**
   - In memory, concurrency **1**, so two jobs for one email can't create duplicate People. Bounded at 500; drop the oldest with a warning.
   - Per request: 8 s timeout. 3 attempts on 429, 5xx or network, with 2 s / 10 s / 60 s backoff. Other 4xx: no retry, log status only.
@@ -125,8 +126,8 @@ Main fact behind the boot fix: `index.ts` calls `process.exit(1)` on `ModelConfi
   - `TWENTY_API_URL`: origin. Cloud `https://api.twenty.com` (verify); self-hosted is the server origin. https only; `http://localhost` allowed outside production.
   - `TWENTY_API_KEY`
   - Either one missing → CRM off. Log `crm: off` at boot; `/healthz` shows `crm: false`.
-- **No custom fields needed.** Source attribution comes from `createdBy` (the API key name). Consent goes in the Note text.
-- **`scripts/twenty-check.ts`** (`npm run twenty:check`): one read-only call (list 1 person). Prints OK, or the status plus a hint (401 = key, 403 = role).
+- **No custom field needed for attribution** (the Opportunity's `source` field, added by OR3-T415, is the one custom field). Source attribution comes from `createdBy` (the API key name). Consent goes in the Note text.
+- **`scripts/twenty-check.ts`** (`npm run twenty:check`): read-only calls (list 1 person, find a person and a company by probe values, read the data model for the Opportunity fields); see the README. Prints OK, or the status plus a hint (401 = key, 403 = role).
 
 ### 5. Consultation CTA
 - Change `CTA.consultation` to `{label: 'Book a free 30-minute consultation', url: 'https://cal.com/offshorly/30min'}`. Remove the duplicate `calCom`. Set `COPY.cta.primary` to the same label.
@@ -236,7 +237,8 @@ Move `EMAIL_RE` and `sanitiseLeadName` into `server/lead/email.ts`. Lead capture
 - **`crm.test.ts`** (fake fetch):
   - new Person + Note + target
   - existing Person: name not overwritten, Note added
-  - Company only on a matching non-free-mail domain
+  - Company for every non-free-mail audited site; Person linked only for a free-mail or matching email
+  - Opportunity per audited site, reused by name, none for allow-listed leads
   - 429 → retry → ok; 400 → no retry
   - jobs run serially; bound drops the oldest
   - captured logs contain no email
@@ -270,7 +272,7 @@ Move `EMAIL_RE` and `sanitiseLeadName` into `server/lead/email.ts`. Lead capture
   - `/healthz` shows `ledger:"disk", crm:false`.
 - **With the owner's credentials:**
   - `npm run twenty:check` passes.
-  - On Render, set `CRM_SYNC_ALLOWLISTED=true`, run one audit, confirm the Person, Note and (matching domain) Company in Twenty, filterable by Created by = the API key name.
+  - On Render, set `CRM_SYNC_ALLOWLISTED=true`, run one audit, confirm the Person, Note and Company (no Opportunity for allow-listed leads) in Twenty, filterable by Created by = the API key name.
   - Delete the test records and set the flag back to false.
 - **Render:**
   - `/healthz` shows `ledger:"disk"`.
@@ -339,7 +341,7 @@ interface TwentyClient {                                   // shapes confirmed f
 ## Decision Points (build proceeds on these defaults)
 1. **Store:** Render disk + JSONL (about $0.25/month, deploy downtime). Alternative: Render Postgres or Key Value (about $7–10/month, keeps zero-downtime). Default: **disk**.
 2. **What uses up the allowance:** only when AI ran or the site was thin. AI off, cap or busy don't count. Default: **as stated**.
-3. **Twenty records:** Person + Note, plus Company only when the email domain matches the audited domain. No Opportunity or Task. Default: **as stated**. Easy to add a "Follow up" Task later.
+3. **Twenty records:** Person + Note, plus Company only when the email domain matches the audited domain. No Opportunity or Task. Default: **as stated**. Superseded by OR3-T415: Company and Opportunity per audited site (see Amendment 3, item 4, in `docs/PLAN.md`). Easy to add a "Follow up" Task later.
 4. **Allow-listed CRM sync:** skip unless `CRM_SYNC_ALLOWLISTED=true` (then a `[Test]` prefix). Default: **skip**.
 5. **Cal.com:** a link in a new tab, no prefill, `utm_source` only if Cal keeps it. Default: **as stated**.
 6. **Marketing checkbox:** included, unticked. Lawful basis is legitimate interests for the follow-up. **The owner confirms the wording with whoever advises on GDPR.**
@@ -348,8 +350,8 @@ interface TwentyClient {                                   // shapes confirmed f
 
 ## What the owner must provide
 - [ ] **Twenty:** whether it is cloud or self-hosted, and its URL. That gives `TWENTY_API_URL` (cloud is likely `https://api.twenty.com`; the worker confirms).
-- [ ] **Twenty API key:** Settings → APIs & Webhooks → Create key named `audit-widget`. Note the expiry date. If the workspace uses roles, give it read + create + update on People, Companies and Notes (including note targets). No delete.
-- [ ] No custom fields are needed. To see audit leads, filter People by Created by = `audit-widget`.
+- [ ] **Twenty API key:** Settings → APIs & Webhooks → Create key named `audit-widget`. Note the expiry date. If the workspace uses roles, give it read + create + update on People, Companies, Opportunities and Notes (including note targets). No delete.
+- [ ] Opportunities need a custom Multi-select field `source` with an option whose API value is `AUDIT` (Settings → Data Model → Opportunities; added by OR3-T415). To see audit leads, filter People by Created by = `audit-widget`.
 - [ ] **Anthropic API key**, with a monthly spend limit set in the console.
 - [ ] Optional: `PAGESPEED_API_KEY`.
 - [ ] Confirm the privacy wording and lawful basis (§6), and update the offshorly.com privacy policy to name Twenty, Render and Anthropic.

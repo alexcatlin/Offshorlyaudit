@@ -101,6 +101,7 @@ const fakeTwenty = (handlers: Record<string, Handler>) => {
 };
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const OPP = ID(20);
 
 const baseHandlers = (): Record<string, Handler> => ({
   'GET /rest/people': () => ({ status: 200, body: { data: { people: [] }, totalCount: 0 } }),
@@ -108,6 +109,8 @@ const baseHandlers = (): Record<string, Handler> => ({
   'PATCH /rest/people/:id': () => ({ status: 200, body: { data: { updatePerson: { id: ID(1) } } } }),
   'GET /rest/companies': () => ({ status: 200, body: { data: { companies: [] } } }),
   'POST /rest/companies': () => ({ status: 201, body: { data: { createCompany: { id: ID(2) } } } }),
+  'GET /rest/opportunities': () => ({ status: 200, body: { data: { opportunities: [] } } }),
+  'POST /rest/opportunities': () => ({ status: 201, body: { data: { createOpportunity: { id: OPP } } } }),
   'POST /rest/notes': () => ({ status: 201, body: { data: { createNote: { id: ID(3) } } } }),
   'GET /rest/notes/:id': () => ({ status: 200, body: { data: { note: { id: ID(3), bodyV2: { markdown: 'CRM body' } } } } }),
   'PATCH /rest/notes/:id': () => ({ status: 200, body: { data: { updateNote: { id: ID(3) } } } }),
@@ -196,17 +199,29 @@ describe('Twenty client shapes', () => {
 });
 
 describe('CRM sync', () => {
-  it('new Person + Note linked to the Person (no Company for a mismatched domain)', async () => {
+  it('mismatched domain: Company for the site, Person not attached to it, Opportunity and Note linked', async () => {
     const { sync, calls } = setup(baseHandlers());
     sync.enqueue(lead(), entry({}, report({ domain: 'client-site.example', url: 'https://client-site.example/' })));
     expect(await sync.drain(1_000)).toBe(0);
     const posts = calls.filter((c) => c.method === 'POST');
-    expect(posts.map((c) => c.path)).toEqual(['/rest/people', '/rest/notes', '/rest/noteTargets']);
-    expect(posts[0]!.body).toEqual({ name: { firstName: 'Jo', lastName: 'Anne Bloggs' }, emails: { primaryEmail: EMAIL } });
-    expect((posts[1]!.body as { title: string }).title).toBe('Website audit: client-site.example');
-    expect((posts[1]!.body as { bodyV2: { markdown: string } }).bodyV2.markdown).toContain('Email not verified');
-    expect(posts[2]!.body).toEqual({ noteId: ID(3), targetPersonId: ID(1) });
-    expect(calls.some((c) => c.path.startsWith('/rest/companies'))).toBe(false);
+    expect(posts.map((c) => c.path)).toEqual([
+      '/rest/companies',
+      '/rest/people',
+      '/rest/opportunities',
+      '/rest/notes',
+      '/rest/noteTargets',
+      '/rest/noteTargets',
+      '/rest/noteTargets',
+    ]);
+    expect(posts[0]!.body).toEqual({ name: 'client-site.example', domainName: { primaryLinkUrl: 'https://client-site.example' } });
+    expect(posts[1]!.body).toEqual({ name: { firstName: 'Jo', lastName: 'Anne Bloggs' }, emails: { primaryEmail: EMAIL } });
+    expect((posts[3]!.body as { title: string }).title).toBe('Website audit: client-site.example');
+    expect((posts[3]!.body as { bodyV2: { markdown: string } }).bodyV2.markdown).toContain('Email not verified');
+    expect(posts.slice(4).map((c) => c.body)).toEqual([
+      { noteId: ID(3), targetPersonId: ID(1) },
+      { noteId: ID(3), targetCompanyId: ID(2) },
+      { noteId: ID(3), targetOpportunityId: OPP },
+    ]);
   });
 
   it('existing Person: name never overwritten, Note still added', async () => {
@@ -495,7 +510,7 @@ describe('CRM sync', () => {
     expect(patch?.body).toEqual({ name: { firstName: 'Jo', lastName: 'Anne Bloggs' }, companyId: ID(2) });
   });
 
-  it('Company only on a matching, non-free-mail domain; found company is reused', async () => {
+  it('Company from the audited domain for every lead; found company is reused; free-mail Person is linked too', async () => {
     const h = baseHandlers();
     h['GET /rest/companies'] = () => ({ status: 200, body: { data: { companies: [{ id: ID(6), domainName: { primaryLinkUrl: 'acme.example' } }] } } });
     const { sync, calls } = setup(h);
@@ -505,10 +520,10 @@ describe('CRM sync', () => {
     expect(calls.some((c) => c.method === 'POST' && c.path === '/rest/companies')).toBe(false);
     const people = calls.filter((c) => c.method === 'POST' && c.path === '/rest/people').map((c) => c.body as Record<string, unknown>);
     expect(people[0]).toMatchObject({ companyId: ID(6) });
-    expect(people[1]).not.toHaveProperty('companyId');
+    expect(people[1]).toMatchObject({ companyId: ID(6) });
     const targets = calls.filter((c) => c.path === '/rest/noteTargets').map((c) => c.body);
     expect(targets).toContainEqual({ noteId: ID(3), targetCompanyId: ID(6) });
-    expect(targets.filter((t) => (t as Record<string, unknown>).targetCompanyId)).toHaveLength(1);
+    expect(targets.filter((t) => (t as Record<string, unknown>).targetCompanyId)).toHaveLength(2);
   });
 
   it('creates the Company (name = domain) when none matches', async () => {
@@ -531,9 +546,13 @@ describe('CRM sync', () => {
     const person = calls.find((c) => c.method === 'POST' && c.path === '/rest/people');
     expect(person?.body).not.toHaveProperty('companyId');
     expect(calls.filter((c) => c.path === '/rest/notes')).toHaveLength(1);
-    expect(calls.filter((c) => c.path === '/rest/noteTargets').map((c) => c.body)).toEqual([{ noteId: ID(3), targetPersonId: ID(1) }]);
+    expect(calls.filter((c) => c.path === '/rest/noteTargets').map((c) => c.body)).toEqual([
+      { noteId: ID(3), targetPersonId: ID(1) },
+      { noteId: ID(3), targetOpportunityId: OPP },
+    ]);
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/rest/opportunities')?.body).not.toHaveProperty('companyId');
     expect(logs.entries).toContainEqual({ level: 'warn', msg: 'crm step failed', extra: { emailHash: HASH.slice(0, 12), domain: 'acme.example', step: 'company', status } });
-    expect(logs.entries.at(-1)).toMatchObject({ msg: 'crm synced', extra: { company: false } });
+    expect(logs.entries.at(-1)).toMatchObject({ msg: 'crm synced', extra: { company: false, opportunity: true } });
   });
 
   it('company create failing → carries on without the Company', async () => {
@@ -542,7 +561,10 @@ describe('CRM sync', () => {
     const { sync, calls } = setup(h);
     sync.enqueue(lead(), entry());
     await sync.drain(1_000);
-    expect(calls.filter((c) => c.path === '/rest/noteTargets').map((c) => c.body)).toEqual([{ noteId: ID(3), targetPersonId: ID(1) }]);
+    expect(calls.filter((c) => c.path === '/rest/noteTargets').map((c) => c.body)).toEqual([
+      { noteId: ID(3), targetPersonId: ID(1) },
+      { noteId: ID(3), targetOpportunityId: OPP },
+    ]);
   });
 
   it('a failed note link is retried on its own: one Note, no duplicate targets', async () => {
@@ -563,7 +585,151 @@ describe('CRM sync', () => {
       { noteId: ID(3), targetPersonId: ID(1) },
       { noteId: ID(3), targetCompanyId: ID(2) },
       { noteId: ID(3), targetCompanyId: ID(2) },
+      { noteId: ID(3), targetOpportunityId: OPP },
     ]);
+  });
+
+  describe('Opportunity', () => {
+    const OPP_NAME = 'acme.example: website audit';
+    const oppPosts = (calls: Call[]) => calls.filter((c) => c.method === 'POST' && c.path === '/rest/opportunities');
+    const oppCalls = (calls: Call[]) => calls.filter((c) => c.path === '/rest/opportunities');
+    const targets = (calls: Call[]) => calls.filter((c) => c.path === '/rest/noteTargets').map((c) => c.body);
+
+    it('creates one at stage NEW with the Person as contact and the Company, source AUDIT, and links the Note', async () => {
+      const { sync, calls } = setup(baseHandlers());
+      sync.enqueue(lead(), entry());
+      await sync.drain(1_000);
+      const find = calls.find((c) => c.method === 'GET' && c.path === '/rest/opportunities');
+      expect(find?.query.get('filter')).toBe(`name[eq]:"${OPP_NAME}"`);
+      expect(find?.query.get('depth')).toBe('0');
+      expect(oppPosts(calls).map((c) => c.body)).toEqual([
+        { name: OPP_NAME, stage: 'NEW', pointOfContactId: ID(1), companyId: ID(2), source: ['AUDIT'] },
+      ]);
+      expect(targets(calls)).toContainEqual({ noteId: ID(3), targetOpportunityId: OPP });
+    });
+
+    it('an existing Opportunity with that exact name is reused: no create, no update', async () => {
+      const h = baseHandlers();
+      h['GET /rest/opportunities'] = () => ({
+        status: 200,
+        body: { data: { opportunities: [{ id: ID(30), name: 'acme.example: website audit extra' }, { id: ID(31), name: OPP_NAME }] } },
+      });
+      const { sync, calls, logs } = setup(h);
+      sync.enqueue(lead(), entry());
+      await sync.drain(1_000);
+      expect(oppCalls(calls).map((c) => c.method)).toEqual(['GET']);
+      expect(targets(calls)).toContainEqual({ noteId: ID(3), targetOpportunityId: ID(31) });
+      expect(logs.entries.at(-1)).toMatchObject({ msg: 'crm synced', extra: { opportunity: true } });
+    });
+
+    it.each([400, 403])('create %i: Person, Note and person link still land; step logged without the email or body', async (status) => {
+      const h = baseHandlers();
+      h['POST /rest/opportunities'] = () => ({ status, body: { error: `bad ${EMAIL}` } });
+      const { sync, calls, logs } = setup(h);
+      sync.enqueue(lead(), entry());
+      expect(await sync.drain(1_000)).toBe(0);
+      expect(calls.some((c) => c.method === 'POST' && c.path === '/rest/people')).toBe(true);
+      expect(calls.some((c) => c.method === 'POST' && c.path === '/rest/notes')).toBe(true);
+      expect(targets(calls)).toEqual([
+        { noteId: ID(3), targetPersonId: ID(1) },
+        { noteId: ID(3), targetCompanyId: ID(2) },
+      ]);
+      expect(logs.entries).toContainEqual({ level: 'warn', msg: 'crm step failed', extra: { emailHash: HASH.slice(0, 12), domain: 'acme.example', step: 'opportunity', status } });
+      expect(logs.entries.at(-1)).toMatchObject({ msg: 'crm synced', extra: { opportunity: false } });
+      expect(logs.text()).not.toContain(EMAIL);
+      expect(logs.text()).not.toContain('bad ');
+    });
+
+    it('find failing (403) skips the Opportunity the same way', async () => {
+      const h = baseHandlers();
+      h['GET /rest/opportunities'] = () => ({ status: 403 });
+      const { sync, calls, logs } = setup(h);
+      sync.enqueue(lead(), entry());
+      expect(await sync.drain(1_000)).toBe(0);
+      expect(oppPosts(calls)).toHaveLength(0);
+      expect(targets(calls)).toHaveLength(2);
+      expect(logs.entries.some((e) => e.msg === 'crm step failed' && e.extra.step === 'opportunity')).toBe(true);
+    });
+
+    it('a failed Opportunity link is retried on its own: one Opportunity, one Note', async () => {
+      const h = baseHandlers();
+      let n = 0;
+      h['POST /rest/noteTargets'] = (c) =>
+        (c.body as Record<string, unknown>).targetOpportunityId && ++n === 1 ? { status: 503 } : { status: 201, body: { data: { createNoteTarget: { id: ID(4) } } } };
+      const { sync, calls, sleeps } = setup(h);
+      sync.enqueue(lead(), entry());
+      await sync.drain(1_000);
+      expect(sleeps).toEqual([2_000]);
+      expect(oppPosts(calls)).toHaveLength(1);
+      expect(calls.filter((c) => c.path === '/rest/notes')).toHaveLength(1);
+    });
+
+    it('allow-listed lead (test): Person, Note and Company as usual, no Opportunity request at all', async () => {
+      const { sync, calls, logs } = setup(baseHandlers());
+      sync.enqueue(lead({ test: true }), entry());
+      await sync.drain(1_000);
+      expect(oppCalls(calls)).toHaveLength(0);
+      expect(calls.some((c) => c.method === 'POST' && c.path === '/rest/companies')).toBe(true);
+      expect(targets(calls)).toEqual([
+        { noteId: ID(3), targetPersonId: ID(1) },
+        { noteId: ID(3), targetCompanyId: ID(2) },
+      ]);
+      expect(logs.entries.at(-1)).toMatchObject({ msg: 'crm synced', extra: { company: true, opportunity: false } });
+    });
+
+    it('Gmail lead: Company from the audited domain, blank Person linked to it, Opportunity carries it', async () => {
+      const h = baseHandlers();
+      h['GET /rest/people'] = () => ({
+        status: 200,
+        body: { data: { people: [{ id: ID(9), name: { firstName: 'Jo', lastName: '' }, emails: { primaryEmail: 'jo@gmail.com' }, companyId: null }] } },
+      });
+      const { sync, calls } = setup(h);
+      sync.enqueue(lead({ email: 'jo@gmail.com' }), entry());
+      await sync.drain(1_000);
+      expect(calls.find((c) => c.method === 'POST' && c.path === '/rest/companies')?.body).toMatchObject({ name: 'acme.example' });
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ companyId: ID(2) });
+      expect(oppPosts(calls)[0]!.body).toMatchObject({ pointOfContactId: ID(9), companyId: ID(2) });
+    });
+
+    it('agency lead: Company is the client site, new Person not linked to it, Opportunity is', async () => {
+      const { sync, calls } = setup(baseHandlers());
+      sync.enqueue(lead({ email: 'jo@agency.example' }), entry({}, report({ domain: 'client.example', url: 'https://client.example/' })));
+      await sync.drain(1_000);
+      expect(calls.find((c) => c.method === 'POST' && c.path === '/rest/companies')?.body).toMatchObject({ name: 'client.example' });
+      expect(calls.find((c) => c.method === 'POST' && c.path === '/rest/people')?.body).not.toHaveProperty('companyId');
+      expect(oppPosts(calls)[0]!.body).toEqual({
+        name: 'client.example: website audit',
+        stage: 'NEW',
+        pointOfContactId: ID(1),
+        companyId: ID(2),
+        source: ['AUDIT'],
+      });
+    });
+
+    it('agency lead, existing Person without a company: not patched with the client company', async () => {
+      const h = baseHandlers();
+      h['GET /rest/people'] = () => ({
+        status: 200,
+        body: { data: { people: [{ id: ID(9), name: { firstName: 'Jo', lastName: '' }, emails: { primaryEmail: 'jo@agency.example' }, companyId: null }] } },
+      });
+      const { sync, calls } = setup(h);
+      sync.enqueue(lead({ email: 'jo@agency.example' }), entry({}, report({ domain: 'client.example', url: 'https://client.example/' })));
+      await sync.drain(1_000);
+      expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+      expect(oppPosts(calls)[0]!.body).toMatchObject({ pointOfContactId: ID(9), companyId: ID(2) });
+    });
+
+    it('free-mail audited domain: no Company, Opportunity created without companyId', async () => {
+      const { sync, calls } = setup(baseHandlers());
+      sync.enqueue(lead({ email: 'jo@gmail.com' }), entry({}, report({ domain: 'gmail.com', url: 'https://gmail.com/' })));
+      await sync.drain(1_000);
+      expect(calls.some((c) => c.path.startsWith('/rest/companies'))).toBe(false);
+      expect(oppPosts(calls)[0]!.body).toEqual({ name: 'gmail.com: website audit', stage: 'NEW', pointOfContactId: ID(1), source: ['AUDIT'] });
+      expect(targets(calls)).toEqual([
+        { noteId: ID(3), targetPersonId: ID(1) },
+        { noteId: ID(3), targetOpportunityId: OPP },
+      ]);
+    });
   });
 
   it('429 → retry → ok; 400 → no retry, logged with status only', async () => {
@@ -728,8 +894,30 @@ describe('twenty:check', () => {
     return { ...tw, result: runTwentyCheck(client, 'https://api.twenty.example') };
   };
 
-  it('three GETs only, OK with counts; no emails, record data or key in the output', async () => {
+  const sel = (name: string, type: string, values: string[] = []) => ({ name, type, options: values.map((value) => ({ value, label: value })) });
+  const oppFields = () => [
+    sel('name', 'TEXT'),
+    sel('stage', 'SELECT', ['NEW', 'SCREENING']),
+    sel('pointOfContact', 'RELATION'),
+    sel('company', 'RELATION'),
+    sel('source', 'MULTI_SELECT', ['LINKEDIN', 'AUDIT']),
+  ];
+  const model = (opp = oppFields(), target = [sel('note', 'RELATION'), sel('targetOpportunity', 'MORPH_RELATION')]) => [
+    { nameSingular: 'person', fields: [sel('name', 'FULL_NAME')] },
+    { nameSingular: 'opportunity', fields: opp },
+    { nameSingular: 'noteTarget', fields: target },
+  ];
+  const metaOk = (objects = model()) => ({ 'GET /rest/metadata/objects': () => ({ status: 200, body: { data: { objects } } }) });
+  const peopleCompaniesOk = {
+    'GET /rest/people': () => ({ status: 200, body: { data: { people: [] } } }),
+    'GET /rest/companies': () => ({ status: 200, body: { data: { companies: [] } } }),
+  };
+  const WARN_CREATE = 'WARN not verified (read-only check): permission to create Opportunities: Settings → Developers → API → the key → role → Opportunities create.';
+  const withOpp = (mutate: (f: ReturnType<typeof oppFields>) => ReturnType<typeof oppFields>) => run({ ...peopleCompaniesOk, ...metaOk(model(mutate(oppFields()))) });
+
+  it('GETs only, OK with counts; no emails, record data or key in the output', async () => {
     const { calls, result } = run({
+      ...metaOk(),
       'GET /rest/people': (c) =>
         c.query.get('filter')
           ? { status: 200, body: { data: { people: [] } } }
@@ -738,20 +926,68 @@ describe('twenty:check', () => {
     });
     const { ok, lines } = await result;
     expect(ok).toBe(true);
-    expect(calls.map((c) => c.method)).toEqual(['GET', 'GET', 'GET']);
+    expect(calls.map((c) => c.method)).toEqual(['GET', 'GET', 'GET', 'GET']);
     expect(calls[1]!.query.get('filter')).toContain(PROBE_EMAIL);
     expect(calls[2]!.query.get('filter')).toContain(PROBE_DOMAIN);
+    expect(calls[3]).toMatchObject({ path: '/rest/metadata/objects', auth: 'Bearer secret-key', redirect: 'error' });
     expect(lines).toEqual([
       'OK list people: https://api.twenty.example accepted the key (1 record returned).',
       'OK find person by email (0 matches).',
       'OK find company by domain (0 matches).',
+      'OK opportunity fields: name, stage, pointOfContact, company and source exist; stage has NEW; source has AUDIT.',
+      'OK note targets: targetOpportunity exists.',
+      WARN_CREATE,
     ]);
     const text = lines.join('\n');
     for (const leak of ['boss@client.example', 'Secret', 'Hidden Co', 'hidden.example', 'secret-key', ID(1), ID(2)]) expect(text).not.toContain(leak);
   });
 
+  it('finds the objects wherever they are nested in the response', async () => {
+    const { ok, lines } = await run({
+      ...peopleCompaniesOk,
+      'GET /rest/metadata/objects': () => ({ status: 200, body: [{ page: { items: model() } }] }),
+    }).result;
+    expect(ok).toBe(true);
+    expect(lines.slice(3, 5).every((l) => l.startsWith('OK'))).toBe(true);
+  });
+
+  it.each([
+    ['source missing', (f: ReturnType<typeof oppFields>) => f.filter((x) => x.name !== 'source'), 'FAILED opportunity field source: missing: check Settings → Data Model → Opportunities.'],
+    ['company missing', (f: ReturnType<typeof oppFields>) => f.filter((x) => x.name !== 'company'), 'FAILED opportunity field company: missing: check Settings → Data Model → Opportunities.'],
+    ['source is SELECT', (f: ReturnType<typeof oppFields>) => f.map((x) => (x.name === 'source' ? sel('source', 'SELECT', ['AUDIT']) : x)), 'FAILED opportunity field source: it is SELECT but the sync sends a list; it must be a Multi-select field.'],
+    ['source lacks AUDIT', (f: ReturnType<typeof oppFields>) => f.map((x) => (x.name === 'source' ? sel('source', 'MULTI_SELECT', ['LINKEDIN']) : x)), 'FAILED opportunity field source: no option with API value AUDIT: add one in Settings → Data Model → Opportunities → source.'],
+    ['stage lacks NEW', (f: ReturnType<typeof oppFields>) => f.map((x) => (x.name === 'stage' ? sel('stage', 'SELECT', ['SCREENING']) : x)), 'FAILED opportunity field stage: no option with API value NEW.'],
+  ])('%s: named FAILED line, exit not ok', async (_n, mutate, line) => {
+    const { ok, lines } = await withOpp(mutate).result;
+    expect(ok).toBe(false);
+    expect(lines[3]).toBe(line);
+    expect(lines[4]).toBe('OK note targets: targetOpportunity exists.');
+  });
+
+  it('noteTarget without targetOpportunity is reported', async () => {
+    const { ok, lines } = await run({ ...peopleCompaniesOk, ...metaOk(model(oppFields(), [sel('note', 'RELATION')])) }).result;
+    expect(ok).toBe(false);
+    expect(lines[3]).toMatch(/^OK opportunity fields/);
+    expect(lines[4]).toBe('FAILED note targets: targetOpportunity is missing: check Settings → Data Model → Note targets.');
+  });
+
+  it('metadata 403: FAILED line with the role hint, not a crash', async () => {
+    const { ok, lines } = await run({ ...peopleCompaniesOk, 'GET /rest/metadata/objects': () => ({ status: 403 }) }).result;
+    expect(ok).toBe(false);
+    expect(lines[3]).toMatch(/^FAILED read data model \(403\): .*role/);
+    expect(lines.at(-1)).toBe(WARN_CREATE);
+  });
+
+  it('metadata 200 with an unexpected shape: both objects reported as not found', async () => {
+    const { ok, lines } = await run({ ...peopleCompaniesOk, 'GET /rest/metadata/objects': () => ({ status: 200, body: { hello: 'world' } }) }).result;
+    expect(ok).toBe(false);
+    expect(lines[3]).toBe('FAILED opportunity fields: the Opportunity object was not found in the data model response.');
+    expect(lines[4]).toBe('FAILED note targets: the NoteTarget object was not found in the data model response.');
+  });
+
   it('warns when a Person record has no companyId key', async () => {
     const { result } = run({
+      ...metaOk(),
       'GET /rest/people': () => ({ status: 200, body: { data: { people: [{ id: ID(1) }] } } }),
       'GET /rest/companies': () => ({ status: 200, body: { data: { companies: [] } } }),
     });
@@ -762,6 +998,7 @@ describe('twenty:check', () => {
 
   it('reports each failed call with its status and a hint', async () => {
     const { result } = run({
+      ...metaOk(),
       'GET /rest/people': (c) => (c.query.get('filter') ? { status: 400 } : { status: 200, body: { data: { people: [] } } }),
       'GET /rest/companies': () => ({ status: 403 }),
     });

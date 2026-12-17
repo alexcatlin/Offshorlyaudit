@@ -20,6 +20,11 @@
 //   Company `name`, `domainName {primaryLinkUrl,primaryLinkLabel,secondaryLinks}`;
 //   Note `title`, `bodyV2 {markdown,blocknote,tiptap}`; NoteTarget `noteId`, `targetPersonId`,
 //   `targetCompanyId` (REST plural `noteTargets`).
+// - Opportunity (REST plural `opportunities`), read-only production GETs 2026-12-16: record keys
+//   `name`, `stage`, `pointOfContactId`, `companyId`, `source`; NoteTarget record keys also
+//   `targetOpportunityId`; GET `/rest/metadata/objects`: `stage` is SELECT (option `NEW`),
+//   `source` is MULTI_SELECT (option `AUDIT`); relations `pointOfContact`, `company`,
+//   `targetOpportunity`. The `fields` query parameter rejects join columns ending in `Id` (400).
 // - engine/core-modules/record-transformer/utils/transform-rich-text.util.ts: a `bodyV2` with only
 //   `markdown` is converted server-side to the rich-text document.
 // - engine/core-modules/actor/utils/build-created-by-from-api-key.util.ts: records created with an
@@ -39,6 +44,11 @@ export interface TwentyPerson {
   companyId: string | null;
 }
 
+export interface TwentyModelField {
+  type: unknown;
+  options: string[];
+}
+
 export interface TwentyClient {
   findPersonByEmail(email: string): Promise<TwentyPerson | null>;
   findPersonByEmailLike(pattern: string, accept: (primary: string) => boolean): Promise<TwentyPerson | null>;
@@ -51,8 +61,11 @@ export interface TwentyClient {
   /** The Note's current markdown; null when the response carries none. */
   getNoteMarkdown(id: string): Promise<string | null>;
   updateNote(id: string, markdown: string): Promise<void>;
-  /** One NoteTarget: the Note to a Person or to a Company. */
-  linkNote(noteId: string, target: { personId: string } | { companyId: string }): Promise<void>;
+  findOpportunityByName(name: string): Promise<string | null>;
+  createOpportunity(o: { name: string; pointOfContactId: string; companyId?: string }): Promise<string>;
+  /** One NoteTarget: the Note to a Person, a Company or an Opportunity. */
+  linkNote(noteId: string, target: { personId: string } | { companyId: string } | { opportunityId: string }): Promise<void>;
+  metadata(names: string[]): Promise<Record<string, Record<string, TwentyModelField>>>;
   /** One read (list 1 person) for `npm run twenty:check`: the record count and whether the
    *  record carries a `companyId` key (null when no record came back). Never record contents. */
   ping(): Promise<{ count: number; companyIdKey: boolean | null }>;
@@ -80,6 +93,31 @@ export interface TwentyClientOptions {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+const optionValues = (options: unknown): string[] =>
+  (Array.isArray(options) ? options.filter(isObj).map((o) => o.value) : []).filter((v): v is string => typeof v === 'string');
+
+const parseFields = (raw: unknown[]): Record<string, TwentyModelField> => {
+  const fields: Record<string, TwentyModelField> = {};
+  for (const f of raw.filter(isObj)) {
+    if (typeof f.name === 'string') fields[f.name] = { type: f.type, options: optionValues(f.options) };
+  }
+  return fields;
+};
+
+const collectObjects = (node: unknown, names: string[], found: Record<string, Record<string, TwentyModelField>>): void => {
+  if (Array.isArray(node)) {
+    for (const n of node) collectObjects(n, names, found);
+    return;
+  }
+  if (!isObj(node)) return;
+  const name = node.nameSingular;
+  if (typeof name === 'string' && names.includes(name) && Array.isArray(node.fields)) {
+    const fields = parseFields(node.fields);
+    if (Object.keys(fields).length > Object.keys(found[name] ?? {}).length) found[name] = fields;
+  }
+  for (const v of Object.values(node)) collectObjects(v, names, found);
+};
+
 /** Host of a stored domainName URL, lowercased, without scheme, "www." or path. */
 export const hostOfLink = (url: string): string =>
   url
@@ -90,7 +128,7 @@ export const hostOfLink = (url: string): string =>
     .replace(/:\d+$/, '')
     .replace(/^www\./, '');
 
-/** A filter value in double quotes. Callers only pass validated emails/domains (no `"`). */
+/** A filter value in double quotes. Callers only pass validated emails, domains, or names built from a domain (no `"`). */
 const quoted = (v: string): string => `"${v.replace(/"/g, '')}"`;
 
 export const createTwentyClient = (opts: TwentyClientOptions): TwentyClient => {
@@ -223,9 +261,35 @@ export const createTwentyClient = (opts: TwentyClientOptions): TwentyClient => {
       await call('update note', 'PATCH', `notes/${encodeURIComponent(id)}`, undefined, { bodyV2: { markdown } });
     },
 
+    async findOpportunityByName(name) {
+      const r = await call('find opportunity', 'GET', 'opportunities', { filter: `name[eq]:${quoted(name)}`, limit: '10', depth: '0' });
+      const o = listOf(r, 'opportunities').find((x) => x.name === name);
+      return typeof o?.id === 'string' ? o.id : null;
+    },
+
+    async createOpportunity(o) {
+      const r = await call('create opportunity', 'POST', 'opportunities', undefined, {
+        name: o.name,
+        stage: 'NEW',
+        pointOfContactId: o.pointOfContactId,
+        ...(o.companyId ? { companyId: o.companyId } : {}),
+        source: ['AUDIT'],
+      });
+      return createdId(r, 'createOpportunity', 'create opportunity');
+    },
+
     async linkNote(noteId, target) {
-      const body = 'personId' in target ? { noteId, targetPersonId: target.personId } : { noteId, targetCompanyId: target.companyId };
+      let body: Record<string, string>;
+      if ('personId' in target) body = { noteId, targetPersonId: target.personId };
+      else if ('companyId' in target) body = { noteId, targetCompanyId: target.companyId };
+      else body = { noteId, targetOpportunityId: target.opportunityId };
       await call('link note', 'POST', 'noteTargets', undefined, body);
+    },
+
+    async metadata(names) {
+      const found: Record<string, Record<string, TwentyModelField>> = {};
+      collectObjects(await call('read data model', 'GET', 'metadata/objects'), names, found);
+      return found;
     },
 
     async ping() {

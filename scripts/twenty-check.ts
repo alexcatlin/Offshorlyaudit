@@ -1,5 +1,6 @@
-// Check the Twenty CRM credentials with three read-only calls: list 1 person, find a person
-// by a probe email and find a company by a probe domain (server/crm/twentyCheck.ts).
+// Check the Twenty CRM credentials with four read-only calls: list 1 person, find a person by
+// a probe email, find a company by a probe domain and read the data model (Opportunity fields,
+// note target) (server/crm/twentyCheck.ts).
 //
 //   npm run twenty:check
 //
