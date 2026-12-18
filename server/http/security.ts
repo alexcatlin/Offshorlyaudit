@@ -46,7 +46,7 @@ export interface HeaderPolicy {
 const TYPEKIT_HOSTS = 'https://use.typekit.net https://p.typekit.net';
 const GA_SCRIPT = 'https://*.googletagmanager.com';
 const GA_IMG = 'https://*.google-analytics.com https://*.googletagmanager.com';
-const GA_CONNECT = 'https://*.google-analytics.com https://*.google.com https://*.googletagmanager.com';
+const GA_CONNECT = 'https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com';
 
 /** Content-Security-Policy for the widget. frame-ancestors replaces X-Frame-Options. */
 export const buildCsp = (p: HeaderPolicy): string => {

@@ -416,7 +416,7 @@ describe('health, static files and headers', () => {
     const csp = String(res.headers['content-security-policy']);
     expect(csp).toContain("frame-ancestors 'self' https://offshorly.com https://www.offshorly.com");
     expect(csp).toContain("default-src 'self'");
-    expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com;");
     expect(csp).toMatch(/script-src 'self' https:\/\/\*\.googletagmanager\.com;/);
     expect(csp).not.toMatch(/unsafe-(inline|eval)/);
     expect(res.headers['x-frame-options']).toBeUndefined();
