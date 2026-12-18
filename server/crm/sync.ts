@@ -110,7 +110,7 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
   const seen = new Map<string, number>();
   const notes = new Map<string, string>();
   let running = false;
-  let current: Job | null = null;
+  let inFlight: Job | null = null;
   let idle: (() => void)[] = [];
 
   const sameMailbox = async (email: string): Promise<TwentyPerson | null> => {
@@ -230,6 +230,7 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
     const [buyerFit, ai, cost] = await Promise.all([
       wait<BuyerFitResult>(entry.buyerFit, resultWait),
       wait<AiResult>(entry.ai, resultWait),
+      // A cache hit cost nothing new: no cost line rather than the original run's cost.
       wait<AiCostSummary>(cacheHit ? null : (entry.aiCost ?? null), resultWait),
     ]);
     const note = buildNote({
@@ -276,7 +277,9 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
       status = e.name;
     }
     log('error', 'crm job failed', { emailHash: logHash(m.emailHash), domain: m.domain, error: step, step, status });
-    if (job.kind === 'audit') seen.delete(`${job.lead.emailHash}|${job.entry.report.domain}`);
+    // Once the Note exists a retry would create a second one, so keep the dedupe key after a link step.
+    const noteExists = e instanceof StepFailed && e.step.startsWith('note link');
+    if (job.kind === 'audit' && !noteExists) seen.delete(`${job.lead.emailHash}|${job.entry.report.domain}`);
   };
 
   const pump = async (): Promise<void> => {
@@ -284,7 +287,7 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
     running = true;
     try {
       for (let job = queue.shift(); job; job = queue.shift()) {
-        current = job;
+        inFlight = job;
         try {
           await runJob(job);
         } catch (e) {
@@ -293,7 +296,7 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
       }
     } finally {
       running = false;
-      current = null;
+      inFlight = null;
       const waiters = idle;
       idle = [];
       for (const w of waiters) w();
@@ -341,7 +344,7 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
         }),
       ]);
       clearTimeout(timer);
-      const left = [...(running && current ? [current] : []), ...queue];
+      const left = [...(running && inFlight ? [inFlight] : []), ...queue];
       if (left.length) {
         log('error', 'crm jobs dropped at shutdown', { dropped: left.length });
         for (const job of left) {

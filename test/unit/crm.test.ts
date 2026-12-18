@@ -785,6 +785,18 @@ describe('CRM sync', () => {
     expect(logs.entries.at(-1)).toMatchObject({ msg: 'crm synced' });
   });
 
+  it('a job that fails after the Note exists keeps the dedupe key, so no second Note', async () => {
+    const h = baseHandlers();
+    h['POST /rest/noteTargets'] = () => ({ status: 401 });
+    const { sync, calls, logs } = setup(h);
+    sync.enqueue(lead(), entry());
+    await sync.drain(1_000);
+    expect(logs.entries).toContainEqual(expect.objectContaining({ level: 'error', msg: 'crm job failed', extra: expect.objectContaining({ step: 'note link person' }) }));
+    sync.enqueue(lead(), entry());
+    await sync.drain(1_000);
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/rest/notes')).toHaveLength(1);
+  });
+
   it('Person, Company and Opportunity are written before the AI results resolve', async () => {
     let release!: (r: AiResult) => void;
     const ai = new Promise<AiResult>((r) => (release = r));
