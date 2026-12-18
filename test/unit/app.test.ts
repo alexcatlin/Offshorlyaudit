@@ -417,6 +417,8 @@ describe('health, static files and headers', () => {
     expect(csp).toContain("frame-ancestors 'self' https://offshorly.com https://www.offshorly.com");
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("connect-src 'self'");
+    expect(csp).toMatch(/script-src 'self' https:\/\/\*\.googletagmanager\.com;/);
+    expect(csp).not.toMatch(/unsafe-(inline|eval)/);
     expect(res.headers['x-frame-options']).toBeUndefined();
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');

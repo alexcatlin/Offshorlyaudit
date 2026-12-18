@@ -237,3 +237,5 @@ Add to a Custom HTML block (replace `<tool>` with the tool's domain):
 Exclude `embed.js` from WP Rocket's "Delay JavaScript execution". The host site's origin must be listed in the tool's `ALLOWED_FRAME_ANCESTORS` (the default covers offshorly.com).
 
 `embed.js` sets `allow="clipboard-write"` on the iframe (for Copy link) and no `sandbox` attribute: a sandbox would block the "Save as PDF" print window. Without clipboard access the report shows the link selected instead.
+
+`embed.js` forwards the visitor's Moove analytics consent (`thirdparty` = `1`) to the iframe, which loads Google Analytics (`GT-PJ7S5QK`) only then; the `<noscript>` iframe never loads it.

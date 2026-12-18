@@ -1,6 +1,9 @@
 // Spec 001: the client's fire-and-forget event call. fetch and window are stubbed; no network.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const gaEvent = vi.hoisted(() => vi.fn());
+vi.mock('../../src/lib/ga.js', () => ({ gaEvent }));
+
 const calls: { path: string; body: unknown }[] = [];
 const keepalives: (boolean | undefined)[] = [];
 let fail = false;
@@ -9,6 +12,7 @@ beforeEach(() => {
   calls.length = 0;
   keepalives.length = 0;
   fail = false;
+  gaEvent.mockClear();
   vi.stubGlobal('window', { location: { search: '' } });
   vi.stubGlobal(
     'fetch',
@@ -83,6 +87,19 @@ describe('track', () => {
     track('report_view');
     await flush();
     expect(calls).toEqual([]);
+  });
+
+  it('a booking click also goes to GA, whatever the context; audit-link and other events do not', async () => {
+    const { setTrackContext, track } = await load();
+    setTrackContext(null);
+    track('cta_click', 'ai');
+    expect(gaEvent).toHaveBeenCalledWith('booking_click', { placement: 'ai' });
+    gaEvent.mockClear();
+    setTrackContext({ shared: true });
+    track('cta_click', 'audit-link');
+    track('report_view');
+    track('form_view');
+    expect(gaEvent).not.toHaveBeenCalled();
   });
 
   it('a blocked or failing call is silent', async () => {

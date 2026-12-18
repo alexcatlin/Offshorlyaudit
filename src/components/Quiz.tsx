@@ -3,6 +3,7 @@ import type { ErrorCode } from '../../shared/types.js';
 import { checkEmail } from '../api.js';
 import { COPY, ERROR_COPY } from '../content/copy.js';
 import { postScrollTop } from '../embed/resize.js';
+import { gaEvent } from '../lib/ga.js';
 import { checkEmailInput, LIMITS, normaliseUrlInput, suggestEmail, type FormValues } from '../lib/form.js';
 import { CTA } from '../../shared/services.js';
 import { EmailUsedAlert } from './EmailUsedAlert.js';
@@ -207,6 +208,7 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
 
   const mounted = useRef(false);
   useEffect(() => {
+    if (step > 0) gaEvent('audit_step', { step }, true);
     const changed = mounted.current;
     mounted.current = true;
     if (step > 0) headingRef.current?.focus();
@@ -250,8 +252,10 @@ export const Quiz = ({ initial, error, errorCode, onSubmit, ai = false }: Props)
       checkingRef.current = false;
       if (!alive.current) return;
       setChecking(false);
-      if (ok) setStep(startStep(resume, ai));
-      else {
+      if (ok) {
+        gaEvent('audit_start', {}, true);
+        setStep(startStep(resume, ai));
+      } else {
         setEmailError(ERROR_COPY.email_invalid(''));
         emailRef.current?.focus();
       }

@@ -17,7 +17,7 @@ export const isEmbedded = (): boolean => {
   }
 };
 
-const inFrame = (): boolean => window.parent !== window;
+export const inFrame = (): boolean => window.parent !== window;
 
 /** The host page's origin: ?host= from embed.js, else the referrer. Null when neither is a valid origin. */
 export const hostOrigin = (search: string, referrer: string): string | null => {

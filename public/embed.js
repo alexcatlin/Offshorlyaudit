@@ -5,6 +5,15 @@
   if (!script || !script.src) return;
   var toolOrigin = new URL(script.src).origin;
 
+  function consented() {
+    try {
+      var m = document.cookie.match(/(?:^|;\s*)moove_gdpr_popup=([^;]*)/);
+      return !!m && String(JSON.parse(decodeURIComponent(m[1])).thirdparty) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
   function mount(host) {
     if (host.getAttribute('data-offshorly-mounted')) return;
     host.setAttribute('data-offshorly-mounted', '1');
@@ -15,6 +24,8 @@
       var v = page.get(k);
       if (v) src += '&' + k + '=' + encodeURIComponent(v);
     });
+    var sent = consented();
+    if (sent) src += '&consent=1';
     iframe.src = src;
     iframe.title = 'Website and AI audit';
     iframe.loading = 'eager';
@@ -23,7 +34,19 @@
     // block the "Save as PDF" print window.
     iframe.setAttribute('allow', 'clipboard-write');
     iframe.style.cssText = 'display:block;width:100%;min-height:720px;border:0;overflow:hidden;background:transparent';
+    iframe.addEventListener('load', function () {
+      var now = consented();
+      if (now !== sent && iframe.contentWindow) iframe.contentWindow.postMessage({ type: 'offshorly-audit:consent', analytics: now }, toolOrigin);
+    });
     host.appendChild(iframe);
+
+    document.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest || !t.closest('.moove-gdpr-infobar-allow-all, .moove-gdpr-modal-allow-all, .moove-gdpr-infobar-reject-btn, .moove-gdpr-modal-reject-all, .moove-gdpr-modal-save-settings')) return;
+      setTimeout(function () {
+        if (iframe.contentWindow) iframe.contentWindow.postMessage({ type: 'offshorly-audit:consent', analytics: consented() }, toolOrigin);
+      }, 800);
+    }, true);
 
     window.addEventListener('message', function (event) {
       // Only messages from this tool, sent by this iframe.

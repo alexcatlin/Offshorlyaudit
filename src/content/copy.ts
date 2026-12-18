@@ -685,7 +685,8 @@ export const COPY = {
     advanced: (alert: boolean) =>
       `If you run the agents on an idea, your idea and answers are sent to Anthropic's Claude, which runs them, and we add your answers and the blueprint to our CRM${alert ? ' and email them to our sales team via Resend' : ''}. Your email is never sent to Anthropic.`,
     countsLabel: 'Usage counts',
-    counts: 'We also count audits, report views and booking-button clicks as daily totals, with nothing that identifies you.',
+    counts:
+      'We also count audits, report views and booking-button clicks as daily totals, with nothing that identifies you. If you accept analytics cookies on offshorly.com, Google Analytics also records when you start the audit, each quiz step, when your report is ready and booking clicks, with the campaign you arrived from.',
     /** Only when report email is on (Phase 4). */
     emailLabel: 'Emailed reports',
     privacyEmail: 'If you ask us to email the report, we send it to the address you entered through our email provider, Resend.',

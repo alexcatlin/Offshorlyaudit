@@ -32,6 +32,7 @@ import type {
 } from '../shared/types.js';
 import { BLOCKED_PLACEMENT } from '../shared/types.js';
 import { AuditError, networkError, toAuditError } from './lib/errors.js';
+import { gaEvent } from './lib/ga.js';
 
 export interface HttpResult {
   status: number;
@@ -160,6 +161,7 @@ export const setTrackContext = (c: TrackContext): void => {
  * visitor is sent: the session token proves a live report, the server stores only totals.
  */
 export const track = (event: EventName, placement?: Placement): void => {
+  if (event === 'cta_click' && placement && placement !== 'audit-link') gaEvent('booking_click', { placement });
   let body: EventBody | null = null;
   if (event === 'form_view') body = { event };
   else if (placement === BLOCKED_PLACEMENT) body = { event, placement };

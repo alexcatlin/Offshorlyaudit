@@ -8,8 +8,9 @@ import './styles/tokens.css';
 import './styles/widget.css';
 import { App } from './App.js';
 import { track } from './api.js';
-import { isEmbedded, startResizeReporting } from './embed/resize.js';
+import { inFrame, isEmbedded, startResizeReporting } from './embed/resize.js';
 import { isAiDoor, leadTags } from './lib/door.js';
+import { initGa } from './lib/ga.js';
 import { PrintApp } from './print/PrintApp.js';
 import { SharedApp } from './shared/SharedApp.js';
 
@@ -38,6 +39,7 @@ if (root) {
     // Any other /r/ path is not a valid link: SharedApp shows the expired page on its 404.
     render(<SharedApp shareId={sharedMatch?.[1] ?? 'invalid'} />, root);
   } else {
+    initGa(tags, params.get('consent') === '1' && inFrame());
     render(<App embedded={embedded} devAutorun={devAutorun} ai={ai} tags={tags} />, root);
     startResizeReporting();
     track('form_view');

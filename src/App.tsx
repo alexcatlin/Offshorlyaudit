@@ -12,6 +12,7 @@ import { CTA, OFFSHORLY_ORIGIN } from '../shared/services.js';
 import { COPY } from './content/copy.js';
 import { postScrollTop } from './embed/resize.js';
 import type { LeadTags } from './lib/door.js';
+import { gaEvent } from './lib/ga.js';
 import { buildRequest, EMPTY_FORM, normaliseUrlInput, type FormValues } from './lib/form.js';
 import { markUnavailable, mergeAi, mergeBuyerFit } from './lib/report.js';
 import { browserOpenerEnv, openPrintWindow } from './lib/printBridge.js';
@@ -105,6 +106,7 @@ export const App = ({ embedded, devAutorun, ai = false, tags }: { embedded: bool
       setAgentsRequest(0);
       setAgentsReady(false);
       setState({ phase: 'report', report, request, session: sessionRef.current, features: features ?? null });
+      gaEvent('audit_complete', {}, true);
       scrollToTop();
       followUp(gen, report);
     } catch (err) {

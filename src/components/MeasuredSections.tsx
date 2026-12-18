@@ -1,5 +1,6 @@
 import { bookingUrl, serviceUrl } from '../../shared/services.js';
 import type { AuditReport } from '../../shared/types.js';
+import { track } from '../api.js';
 import { COPY } from '../content/copy.js';
 import { hasOmittedChecks, healthGroups, sectionSummary } from '../lib/report.js';
 import { CheckList } from './CheckList.js';
@@ -14,9 +15,9 @@ const summaryLine = (checks: AuditReport['security']['checks']): string => {
   return s.startWith ? `${counts}. ${COPY.tiles.startWith} ${s.startWith}` : counts;
 };
 
-const HelpLink = ({ path }: { path: string }) => (
+const HelpLink = ({ path, onClick }: { path: string; onClick?: () => void }) => (
   <p class="oa-helplink">
-    <ExternalLink href={path}>{COPY.offshorlyCanHelp} →</ExternalLink>
+    <ExternalLink href={path} onClick={onClick}>{COPY.offshorlyCanHelp} →</ExternalLink>
   </p>
 );
 
@@ -28,7 +29,7 @@ export const SecuritySection = ({ report }: { report: AuditReport }) => {
       {wp && <WpPanel wp={wp} />}
       <CheckList checks={report.security.checks} />
       {hasOmittedChecks(report, 'security') && <p class="oa-muted oa-omitted">{COPY.omittedChecks}</p>}
-      <HelpLink path={wp ? bookingUrl('foundry') : serviceUrl('websites')} />
+      <HelpLink path={wp ? bookingUrl('foundry') : serviceUrl('websites')} onClick={wp ? () => track('cta_click', 'foundry') : undefined} />
     </Collapsible>
   );
 };

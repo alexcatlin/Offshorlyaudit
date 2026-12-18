@@ -44,21 +44,25 @@ export interface HeaderPolicy {
 }
 
 const TYPEKIT_HOSTS = 'https://use.typekit.net https://p.typekit.net';
+const GA_SCRIPT = 'https://*.googletagmanager.com';
+const GA_IMG = 'https://*.google-analytics.com https://*.googletagmanager.com';
+const GA_CONNECT = 'https://*.google-analytics.com https://*.google.com https://*.googletagmanager.com';
 
 /** Content-Security-Policy for the widget. frame-ancestors replaces X-Frame-Options. */
 export const buildCsp = (p: HeaderPolicy): string => {
   const tk = p.typekit ? ` ${TYPEKIT_HOSTS}` : '';
+  const fa = p.frameAncestors.length ? ` ${p.frameAncestors.join(' ')}` : '';
   return [
     "default-src 'self'",
-    "script-src 'self'",
+    `script-src 'self' ${GA_SCRIPT}`,
     `style-src 'self'${tk}`,
     `font-src 'self' data:${tk}`,
-    `img-src 'self' data:${tk}`,
-    "connect-src 'self'",
+    `img-src 'self' data:${tk} ${GA_IMG}`,
+    `connect-src 'self' ${GA_CONNECT}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    `frame-ancestors 'self'${p.frameAncestors.length ? ` ${p.frameAncestors.join(' ')}` : ''}`,
+    `frame-ancestors 'self'${fa}`,
   ].join('; ');
 };
 

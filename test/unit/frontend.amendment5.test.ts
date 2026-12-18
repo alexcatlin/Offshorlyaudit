@@ -296,7 +296,9 @@ describe('new error codes', () => {
     expect(COPY.feedback).toMatchObject({ question: 'Was this idea useful?', up: 'Useful', down: 'Not useful', thanks: 'Thanks for telling us.' });
     // The folded footer keeps every earlier privacy sentence unchanged (fable review §6).
     expect(COPY.footer.ratings).toBe("If you rate an idea, we keep your rating, the idea and the site's address for up to a year, with no email attached.");
-    expect(COPY.footer.counts).toBe('We also count audits, report views and booking-button clicks as daily totals, with nothing that identifies you.');
+    expect(COPY.footer.counts).toBe(
+      'We also count audits, report views and booking-button clicks as daily totals, with nothing that identifies you. If you accept analytics cookies on offshorly.com, Google Analytics also records when you start the audit, each quiz step, when your report is ready and booking clicks, with the campaign you arrived from.',
+    );
     expect(COPY.footer.savedOff).toBe("We don't save reports or create share links. Results are otherwise held briefly in memory.");
     expect(COPY.footer.savedOn(30)).toBe(
       'We only save a report if you share or email it. A saved report has no email address attached, can be seen by anyone with its link, is hidden from search engines, and is deleted after 30 days or as soon as you delete the link. Otherwise results are held briefly in memory.',
