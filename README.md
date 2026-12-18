@@ -152,6 +152,7 @@ All variables are listed in [`.env.example`](.env.example) with defaults. Secret
 | `MAIL_FOOTER_LINE` | `Offshorly Ltd` | Company name line of the email footer, ≤200 characters (longer is cut, warned). Registered number and office are built in. |
 | `MAIL_DAILY_MAX` | 90 | Report emails and sales alerts per UTC day. Resend free tier: 100/day. |
 | `SALES_ALERT_TO` | none (off) | Internal address for a sales alert per new lead. Needs `MAIL_*`. Invalid or without `MAIL_*` → off (warned). |
+| `ERROR_ALERT_TO` | none (off) | Internal address that gets an email when the app logs an error (message and error/status code only). At most 1 per hour and 6 per day, counted towards the Resend limit. Needs `MAIL_*`. Invalid or without `MAIL_*` → off (warned). |
 | `SEARCH_PROVIDER` | none (search off) | `serpapi`, or `fixture` outside production. See "Web-search grounding". |
 | `SEARCH_API_KEY` | none | Secret. Missing with `serpapi` → search off (warned). |
 | `SEARCH_CACHE_PATH` | none (memory) | Render: `/var/data/search-cache.json`. |
@@ -219,6 +220,8 @@ After the first deploy:
 Read idea feedback: `curl -H "Authorization: Bearer $ADMIN_TOKEN" https://<app>/api/admin/feedback.csv > feedback.csv`. `idea_feedback` lines also show in the Render logs. Delete a shared report on request: `curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" https://<app>/api/admin/share/<shareId>`.
 
 Custom domain: add `audit.offshorly.com` in Render, CNAME it, then set `PUBLIC_ORIGIN` (share links then use it).
+
+Uptime: `.github/workflows/uptime.yml` checks `/healthz` every 15 minutes and fails (GitHub notifies per the Actions notification settings of the account that last edited the workflow's schedule) if the app is down, `mail` is off, a store fell back to `memory`, or `aiConfigError` shows.
 
 Keep the instance count at 1. Scaling out needs a shared store (Redis or Postgres) for limits, cache and the ledger, which also brings back zero-downtime deploys.
 

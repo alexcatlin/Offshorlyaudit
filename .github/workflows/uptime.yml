@@ -1,0 +1,24 @@
+name: uptime
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  healthz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fetch /healthz
+        run: curl -fsS --max-time 20 --retry 2 --retry-delay 10 --retry-all-errors https://audit.offshorly.com/healthz -o h.json
+      - name: Check body
+        run: |
+          set -eu
+          grep -q '"ok":true' h.json || { echo 'healthz check failed: "ok":true missing'; exit 1; }
+          grep -q '"mail":true' h.json || { echo 'healthz check failed: "mail":true missing'; exit 1; }
+          if grep -q '"memory"' h.json; then echo 'healthz check failed: a store fell back to "memory"'; exit 1; fi
+          if grep -q 'aiConfigError' h.json; then echo 'healthz check failed: aiConfigError present'; exit 1; fi
+          echo 'healthz ok'

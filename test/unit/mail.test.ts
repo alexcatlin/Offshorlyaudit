@@ -605,6 +605,16 @@ describe('config: MAIL_*', () => {
     expect(noMail.warnings.join(' ')).toContain('SALES_ALERT_TO is set but report email (MAIL_*) is not configured: sales alerts are off.');
   });
 
+  it('ERROR_ALERT_TO: valid → errorAlertTo; invalid → null + warning; set without MAIL_* → warning', () => {
+    expect(loadConfig({ ...MAIL_ENV, ERROR_ALERT_TO: 'ops@offshorly.com' }).errorAlertTo).toBe('ops@offshorly.com');
+    expect(loadConfig({}).errorAlertTo).toBeNull();
+    const bad = loadConfig({ ...MAIL_ENV, ERROR_ALERT_TO: 'not an address' });
+    expect(bad.errorAlertTo).toBeNull();
+    expect(bad.warnings).toContain('ERROR_ALERT_TO is not a valid address: error alerts are off.');
+    const noMail = loadConfig({ ERROR_ALERT_TO: 'ops@offshorly.com' });
+    expect(noMail.warnings).toContain('ERROR_ALERT_TO is set but report email (MAIL_*) is not configured: error alerts are off.');
+  });
+
   it('FEEDBACK_RETENTION_DAYS is capped at 365 (the copy promises "up to a year")', () => {
     expect(loadConfig({ FEEDBACK_RETENTION_DAYS: '365' }).feedbackRetentionDays).toBe(365);
     expect(() => loadConfig({ FEEDBACK_RETENTION_DAYS: '366' })).toThrow(/between 1 and 365/);

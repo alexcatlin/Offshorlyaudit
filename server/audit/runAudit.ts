@@ -209,6 +209,11 @@ const newAuditId = (): string => randomBytes(16).toString('base64url');
 
 const noopLog: AuditLog = () => undefined;
 
+export const toAuditLog =
+  (log: (level: 'info' | 'warn', msg: string, extra?: Record<string, unknown>) => void): AuditLog =>
+  (msg, extra) =>
+    log(msg === 'audit measured' ? 'info' : 'warn', msg, extra);
+
 const defaultCostLog: NonNullable<AuditDeps['costLog']> = (entry) => console.info(JSON.stringify(entry));
 
 const LATE = Symbol('late');
@@ -409,7 +414,7 @@ export const runAudit = async (request: AuditRequest, deps: AuditDeps): Promise<
       emailChecks(new URL(finalUrl).hostname, deps.resolveTxt ? { resolveTxt: deps.resolveTxt } : {}),
       null,
     ),
-    deps.pagespeed ? settle<CheckResult[] | null>('pagespeed', runPageSpeed(finalUrl, deps.pagespeed), null) : Promise.resolve(null),
+    deps.pagespeed ? settle<CheckResult[] | null>('pagespeed', runPageSpeed(finalUrl, { ...deps.pagespeed, log: (m, x) => log(m, { ...logMeta, ...x }) }), null) : Promise.resolve(null),
     settle<CmsResult | null>(
       'wordpress',
       analyseCms(site.home, { fetchSafe, wpOrg: deps.wpOrg, wordfence: deps.wordfence ?? null, now }),

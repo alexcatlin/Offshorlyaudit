@@ -14,6 +14,7 @@ export interface PageSpeedDeps {
   apiKey: string;
   fetchImpl?: PlainFetch;
   timeoutMs?: number;
+  log?: (msg: string, extra?: Record<string, unknown>) => void;
 }
 
 interface CruxBlock {
@@ -118,10 +119,14 @@ export const runPageSpeed = async (url: string, deps: PageSpeedDeps): Promise<Ch
     const res = await fetchImpl(`${PAGESPEED_ENDPOINT}?${q.toString()}`, {
       signal: AbortSignal.timeout(deps.timeoutMs ?? PAGESPEED_TIMEOUT_MS),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      deps.log?.('pagespeed failed', { status: res.status });
+      return null;
+    }
     const checks = pageSpeedChecks(await res.json());
     return checks.length ? checks : null;
-  } catch {
+  } catch (e) {
+    deps.log?.('pagespeed failed', { error: e instanceof Error ? e.name : 'error' });
     return null;
   }
 };
