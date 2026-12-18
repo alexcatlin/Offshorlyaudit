@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AiEngine } from '../../server/audit/aiEngine.js';
 import { AI_SLOT_HOLD_MS, AiSlotTimeoutError, limitAiConcurrency } from '../../server/audit/aiEngine.js';
 import { Semaphore } from '../../server/http/limits.js';
-import { runAudit, validateAuditRequest } from '../../server/audit/runAudit.js';
+import { runAudit, toAuditLog, validateAuditRequest } from '../../server/audit/runAudit.js';
 import type { Region } from '../../shared/types.js';
 import { SiteReadError } from '../../server/site/errors.js';
 import { auditDeps, controlledEngine, sampleAi, sampleBuyerFit, siteRoutes, thinRoutes } from './_appMock.js';
@@ -417,6 +417,13 @@ describe('spd-ttfb source', () => {
     expect(run.report.health.measuredByGoogle).toBe(false);
   });
 
+  it('PageSpeed failure line carries the audit id and domain', async () => {
+    const fetchImpl = async () => ({ ok: false, status: 429, json: async () => ({}) });
+    const log = vi.fn();
+    await runAudit({ url: 'acme.example' }, auditDeps(siteRoutes(), { ai: null, log, pagespeed: { apiKey: 'K', fetchImpl } }));
+    expect(log).toHaveBeenCalledWith('pagespeed failed', expect.objectContaining({ status: 429, domain: expect.any(String), auditId: expect.any(String) }));
+  });
+
   it('PageSpeed late past deadline falls back', async () => {
     const fetchImpl = () => new Promise<never>(() => undefined);
     const run = await runAudit(
@@ -425,5 +432,18 @@ describe('spd-ttfb source', () => {
     );
     expect(run.report.omitted).toContain('pagespeed');
     expect(ttfbs(run)[0]!.detail).toMatch(/Germany/);
+  });
+});
+
+describe('toAuditLog', () => {
+  it('maps runAudit lines to levels: success is info, everything else warn', () => {
+    const out: [string, string][] = [];
+    const log = toAuditLog((level, msg) => out.push([level, msg]));
+    log('audit measured', { ms: 1 });
+    log('daily AI cap reached');
+    expect(out).toEqual([
+      ['info', 'audit measured'],
+      ['warn', 'daily AI cap reached'],
+    ]);
   });
 });

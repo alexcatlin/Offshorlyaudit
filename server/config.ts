@@ -77,6 +77,7 @@ export interface Config {
   /** Company name line at the foot of the report email (registered details are built in). */
   mailFooterLine: string;
   salesAlertTo: string | null;
+  errorAlertTo: string | null;
   /**
    * Provider, key, From and an https PUBLIC_ORIGIN are all in place. The email feature also needs
    * the share store, which is only known at boot (see server/index.ts and buildApp).
@@ -178,14 +179,14 @@ export const sanitiseFooterLine = (raw: string): string =>
 /** CSP host-source: scheme://host[:port] with an optional leading "*." wildcard. No quotes, semicolons or paths. */
 const FRAME_SOURCE_RE = /^https?:\/\/(\*\.)?[a-z0-9.-]+(:\d{1,5})?$/i;
 
-const parseSalesAlertTo = (env: Env, warnings: string[], mailConfigured: boolean): string | null => {
-  const raw = str(env, 'SALES_ALERT_TO');
+const parseAlertTo = (env: Env, warnings: string[], mailConfigured: boolean, key: string, label: string): string | null => {
+  const raw = str(env, key);
   if (!raw) return null;
   if (!EMAIL_RE.test(raw)) {
-    warnings.push('SALES_ALERT_TO is not a valid address: sales alerts are off.');
+    warnings.push(`${key} is not a valid address: ${label} are off.`);
     return null;
   }
-  if (!mailConfigured) warnings.push('SALES_ALERT_TO is set but report email (MAIL_*) is not configured: sales alerts are off.');
+  if (!mailConfigured) warnings.push(`${key} is set but report email (MAIL_*) is not configured: ${label} are off.`);
   return raw;
 };
 
@@ -296,7 +297,8 @@ export const loadConfig = (env: Env = process.env): Config => {
     } else mailConfigured = true;
     if (replyRaw && !mailReplyTo) warnings.push('MAIL_REPLY_TO is not a valid address and is ignored.');
   }
-  const salesAlertTo = parseSalesAlertTo(env, warnings, mailConfigured);
+  const salesAlertTo = parseAlertTo(env, warnings, mailConfigured, 'SALES_ALERT_TO', 'sales alerts');
+  const errorAlertTo = parseAlertTo(env, warnings, mailConfigured, 'ERROR_ALERT_TO', 'error alerts');
 
   // ----- Web-search grounding (Phase 5). Problems switch search off with a warning; never fatal. -----
   const searchRaw = str(env, 'SEARCH_PROVIDER')?.toLowerCase() ?? null;
@@ -369,6 +371,7 @@ export const loadConfig = (env: Env = process.env): Config => {
     mailDailyMax: int(env, 'MAIL_DAILY_MAX', 90, 0, 1_000_000),
     mailFooterLine: footer || DEFAULT_MAIL_FOOTER,
     salesAlertTo,
+    errorAlertTo,
     mailConfigured,
     searchProvider,
     searchApiKey,

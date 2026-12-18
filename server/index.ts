@@ -2,6 +2,7 @@
 import { resolve } from 'node:path';
 import { initAi } from './ai/init.js';
 import { buildApp } from './app.js';
+import { toAuditLog } from './audit/runAudit.js';
 import { createWordfence } from './cms/wordfence.js';
 import { createWpOrgClient } from './cms/wordpressOrg.js';
 import { ConfigError, loadConfig, loadLocalEnv } from './config.js';
@@ -13,6 +14,7 @@ import { createFeedbackStore } from './feedback/store.js';
 import { createMetricsStore } from './metrics/store.js';
 import { createLedger } from './lead/ledger.js';
 import type { LedgerLog } from './lead/ledger.js';
+import { createErrorAlert, errorAlertHooks } from './mail/errorAlert.js';
 import { createResendMailer } from './mail/resend.js';
 import { createFixtureSearchProvider } from './search/fixture.js';
 import { createIndustryResearch } from './search/industryResearch.js';
@@ -22,6 +24,7 @@ import { createFetchSafe } from './site/fetchSafe.js';
 
 /** Drain budget for queued CRM jobs on shutdown (the force-exit timer is 10 s). */
 const CRM_DRAIN_MS = 7_000;
+const ALERT_FLUSH_MS = 2_000;
 
 loadLocalEnv();
 let config: Config;
@@ -34,8 +37,6 @@ try {
   }
   throw e;
 }
-
-const logger = { level: config.logLevel };
 
 // Until the app's logger exists, log JSON lines to stdout; rebound to app.log below.
 type Level = 'info' | 'warn' | 'error';
@@ -78,6 +79,14 @@ const mailer =
         userAgent: `offshorly-audit/${config.version}`,
       })
     : null;
+const errorAlert =
+  mailer && config.errorAlertTo
+    ? createErrorAlert({ mailer, to: config.errorAlertTo, warn: (msg, extra) => log('warn', msg, extra) })
+    : null;
+const logger = {
+  level: config.logLevel,
+  ...(errorAlert ? { hooks: errorAlertHooks(errorAlert) } : {}),
+};
 if (mailer && !reports) log('warn', 'Report email needs share links (SHARE_LINKS=on): report email is off');
 
 // Phase 5: industry web search. SerpApi with a key, or the dev/test fixture; otherwise off.
@@ -111,6 +120,7 @@ const app = await buildApp({
     pagespeed: config.pagespeedApiKey ? { apiKey: config.pagespeedApiKey } : null,
     ai,
     research,
+    log: toAuditLog((level, msg, extra) => log(level, msg, extra)),
   },
   ledger,
   mailer,
@@ -140,15 +150,9 @@ const shutdown = (signal: string) => {
   reports?.close();
   const force = setTimeout(() => process.exit(1), 10_000);
   force.unref();
-  Promise.all([
-    app.close(),
-    crm
-      ? crm.drain(CRM_DRAIN_MS).then((dropped) => {
-          if (dropped) app.log.warn({ dropped }, 'crm jobs dropped at shutdown');
-        })
-      : null,
-  ])
+  Promise.all([app.close(), crm?.drain(CRM_DRAIN_MS)])
     .then(() => Promise.all([ledger.close(), feedback.close(), metrics.close(), research?.close()]))
+    .then(() => errorAlert?.flush(ALERT_FLUSH_MS))
     .then(
       () => process.exit(0),
       () => process.exit(1),
@@ -169,6 +173,7 @@ app.log.info(
     ledger: ledger.kind,
     crm: crm ? 'on' : 'off',
     salesAlert: mailer && config.salesAlertTo ? 'on' : 'off',
+    errorAlert: mailer && config.errorAlertTo ? 'on' : 'off',
     feedback: feedback.kind,
     metrics: metrics.kind,
     shares: reports ? reports.kind : 'off',

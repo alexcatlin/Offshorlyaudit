@@ -518,6 +518,24 @@ describe('pagespeed', () => {
     };
     await expect(runPageSpeed('https://a.test/', { apiKey: 'K', fetchImpl })).resolves.toBeNull();
   });
+  it('runPageSpeed: failures are logged without the key or URL', async () => {
+    const lines: [string, Record<string, unknown> | undefined][] = [];
+    const log = (msg: string, extra?: Record<string, unknown>) => lines.push([msg, extra]);
+    const marker = 'zq9marker';
+    await runPageSpeed('https://secret-site.test/', { apiKey: marker, log, fetchImpl: async () => ({ ok: false, status: 429, json: async () => ({}) }) });
+    await runPageSpeed('https://secret-site.test/', {
+      apiKey: marker,
+      log,
+      fetchImpl: async () => {
+        throw new DOMException('timed out', 'TimeoutError');
+      },
+    });
+    expect(lines).toEqual([
+      ['pagespeed failed', { status: 429 }],
+      ['pagespeed failed', { error: 'TimeoutError' }],
+    ]);
+    expect(JSON.stringify(lines)).not.toMatch(/zq9marker|secret-site/);
+  });
 });
 
 describe('check fetches', () => {

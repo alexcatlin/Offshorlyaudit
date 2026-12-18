@@ -88,7 +88,14 @@ const jobMeta = (job: Job) =>
 
 const isSharedLine = (line: string) => line.startsWith('**Shared report:') || line.startsWith(String.raw`\*\*Shared report:`);
 
-class StepFailed extends Error {}
+class StepFailed extends Error {
+  constructor(
+    readonly step: string,
+    readonly status: string | number,
+  ) {
+    super(step);
+  }
+}
 
 export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
   const { client, log } = opts;
@@ -103,6 +110,7 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
   const seen = new Map<string, number>();
   const notes = new Map<string, string>();
   let running = false;
+  let current: Job | null = null;
   let idle: (() => void)[] = [];
 
   const sameMailbox = async (email: string): Promise<TwentyPerson | null> => {
@@ -135,7 +143,7 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
           continue;
         }
         log('warn', 'crm step failed', { ...meta, step: name, status });
-        throw new StepFailed(name);
+        throw new StepFailed(name, status);
       }
     }
   };
@@ -186,21 +194,6 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
   const run = async ({ lead, entry, cacheHit }: Extract<Job, { kind: 'audit' }>): Promise<void> => {
     const report = entry.report;
     const meta = { emailHash: logHash(lead.emailHash), domain: report.domain };
-    const [buyerFit, ai, cost] = await Promise.all([
-      wait<BuyerFitResult>(entry.buyerFit, resultWait),
-      wait<AiResult>(entry.ai, resultWait),
-      // A cache hit cost nothing new: no cost line rather than the original run's cost.
-      wait<AiCostSummary>(cacheHit ? null : (entry.aiCost ?? null), resultWait),
-    ]);
-    const note = buildNote({
-      lead,
-      report,
-      buyerFit,
-      ai,
-      ...(entry.request ? { request: entry.request } : {}),
-      costUsd: cost?.cost_usd ?? null,
-    });
-
     const siteDomain = report.domain.toLowerCase().replace(/^www\./, '');
     const companyDomain = isFreemailDomain(siteDomain) ? null : siteDomain;
     const linkCompany = isFreemailDomain(emailDomain(lead.email)) || companyDomainFor(lead.email, report.domain) !== null;
@@ -234,6 +227,20 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
 
     const opportunityId = lead.test ? undefined : await syncOpportunity(meta, `${report.domain}: website audit`, personId, companyId);
 
+    const [buyerFit, ai, cost] = await Promise.all([
+      wait<BuyerFitResult>(entry.buyerFit, resultWait),
+      wait<AiResult>(entry.ai, resultWait),
+      wait<AiCostSummary>(cacheHit ? null : (entry.aiCost ?? null), resultWait),
+    ]);
+    const note = buildNote({
+      lead,
+      report,
+      buyerFit,
+      ai,
+      ...(entry.request ? { request: entry.request } : {}),
+      costUsd: cost?.cost_usd ?? null,
+    });
+
     const noteId = await step('note', meta, () => client.createNote({ title: note.title, markdown: note.markdown }));
     const nk = `${lead.emailHash}|${report.domain}`;
     notes.delete(nk);
@@ -258,27 +265,35 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
     return runAdvanced(job);
   };
 
+  const failJob = (job: Job, e: unknown): void => {
+    const m = jobMeta(job);
+    let step = 'job';
+    let status: string | number = 'error';
+    if (e instanceof StepFailed) {
+      step = e.step;
+      status = e.status;
+    } else if (e instanceof Error) {
+      status = e.name;
+    }
+    log('error', 'crm job failed', { emailHash: logHash(m.emailHash), domain: m.domain, error: step, step, status });
+    if (job.kind === 'audit') seen.delete(`${job.lead.emailHash}|${job.entry.report.domain}`);
+  };
+
   const pump = async (): Promise<void> => {
     if (running) return;
     running = true;
     try {
       for (let job = queue.shift(); job; job = queue.shift()) {
+        current = job;
         try {
           await runJob(job);
         } catch (e) {
-          if (!(e instanceof StepFailed)) {
-            const m = jobMeta(job);
-            log('error', 'crm job failed', {
-              emailHash: logHash(m.emailHash),
-              domain: m.domain,
-              step: 'job',
-              status: e instanceof Error ? e.name : 'error',
-            });
-          }
+          failJob(job, e);
         }
       }
     } finally {
       running = false;
+      current = null;
       const waiters = idle;
       idle = [];
       for (const w of waiters) w();
@@ -326,6 +341,14 @@ export const createCrmSync = (opts: CrmSyncOptions): CrmSync => {
         }),
       ]);
       clearTimeout(timer);
+      const left = [...(running && current ? [current] : []), ...queue];
+      if (left.length) {
+        log('error', 'crm jobs dropped at shutdown', { dropped: left.length });
+        for (const job of left) {
+          const m = jobMeta(job);
+          log('error', 'crm job dropped at shutdown', { emailHash: logHash(m.emailHash), domain: m.domain });
+        }
+      }
       return queue.length + (running ? 1 : 0);
     },
   };

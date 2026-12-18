@@ -1,5 +1,5 @@
 // CRM sync tests. Twenty is a fake fetch: no network, no credentials.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { AdvancedAgentResult, AdvancedBlueprint, AiResult, AuditReport, BuyerFitResult } from '../../shared/types.js';
 import { CTA } from '../../shared/services.js';
 import { advancedNoteBlock, buildNote } from '../../server/crm/summary.js';
@@ -762,7 +762,42 @@ describe('CRM sync', () => {
     sync.enqueue(lead(), entry());
     await sync.drain(1_000);
     expect(sleeps).toEqual([2_000, 10_000, 60_000]);
-    expect(logs.entries.at(-1)).toMatchObject({ msg: 'crm step failed', extra: { step: 'note', status: 'network' } });
+    expect(logs.entries.at(-2)).toMatchObject({ msg: 'crm step failed', extra: { step: 'note', status: 'network' } });
+  });
+
+  it('a failed job logs at error with its step and frees the dedupe key for a retry', async () => {
+    const h = baseHandlers();
+    let fail = true;
+    h['POST /rest/notes'] = () => (fail ? { status: 401 } : { status: 201, body: { data: { createNote: { id: ID(3) } } } });
+    const { sync, calls, logs } = setup(h);
+    sync.enqueue(lead(), entry());
+    await sync.drain(1_000);
+    expect(logs.entries).toContainEqual({
+      level: 'error',
+      msg: 'crm job failed',
+      extra: { emailHash: HASH.slice(0, 12), domain: 'acme.example', error: 'note', step: 'note', status: 401 },
+    });
+    expect(logs.text()).not.toContain(EMAIL);
+    fail = false;
+    sync.enqueue(lead(), entry());
+    await sync.drain(1_000);
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/rest/notes')).toHaveLength(2);
+    expect(logs.entries.at(-1)).toMatchObject({ msg: 'crm synced' });
+  });
+
+  it('Person, Company and Opportunity are written before the AI results resolve', async () => {
+    let release!: (r: AiResult) => void;
+    const ai = new Promise<AiResult>((r) => (release = r));
+    const { sync, calls } = setup(baseHandlers());
+    sync.enqueue(lead(), entry({ ai }));
+    await vi.waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/rest/opportunities')).toBe(true));
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/rest/people')).toBe(true);
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/rest/companies')).toBe(true);
+    expect(calls.some((c) => c.path === '/rest/notes')).toBe(false);
+    release(aiResult());
+    await sync.drain(1_000);
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/rest/notes')).toHaveLength(1);
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/rest/people')).toHaveLength(1);
   });
 
   it('jobs run one at a time, in order', async () => {
@@ -817,6 +852,21 @@ describe('CRM sync', () => {
     sync.enqueue(lead(), entry());
     sync.enqueue(lead({ emailHash: 'c'.repeat(32) }), entry());
     expect(await sync.drain(20)).toBe(2);
+  });
+
+  it('a drain timeout logs the count first, then each running and queued job by hash and domain', async () => {
+    const h = baseHandlers();
+    h['GET /rest/people'] = () => new Promise(() => undefined);
+    const { sync, logs } = setup(h);
+    sync.enqueue(lead(), entry());
+    sync.enqueue(lead({ emailHash: 'c'.repeat(32) }), entry());
+    await sync.drain(20);
+    expect(logs.entries.filter((e) => e.level === 'error')).toEqual([
+      { level: 'error', msg: 'crm jobs dropped at shutdown', extra: { dropped: 2 } },
+      { level: 'error', msg: 'crm job dropped at shutdown', extra: { emailHash: HASH.slice(0, 12), domain: 'acme.example' } },
+      { level: 'error', msg: 'crm job dropped at shutdown', extra: { emailHash: 'c'.repeat(12), domain: 'acme.example' } },
+    ]);
+    expect(logs.text()).not.toContain(EMAIL);
   });
 
   it('captured logs never contain the email, the name or a Twenty response body', async () => {
